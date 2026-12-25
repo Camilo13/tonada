@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <clipPath id="r"><rect width="512" height="512" rx="116"/></clipPath>
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#211e17"/><stop offset="1" stop-color="#121210"/></linearGradient>
+    <linearGradient id="sol" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc66b"/><stop offset="1" stop-color="#ee8a26"/></linearGradient>
+  </defs>
+  <g clip-path="url(#r)">
+    <rect width="512" height="512" fill="url(#cielo)"/>
+    <circle cx="256" cy="248" r="162" fill="url(#sol)"/>
+    <path d="M0 384c70-40 150-52 230-30s160 30 282-14v172H0z" fill="#3a8a5a"/>
+    <path d="M0 432c90-34 190-38 290-14s150 16 222-4v98H0z" fill="#235e3c"/>
+    <g fill="#16130d" transform="translate(12 6)">
+      <path d="M214 150l120-30v28l-120 30z"/>
+      <rect x="214" y="150" width="20" height="150" rx="4"/>
+      <rect x="314" y="122" width="20" height="150" rx="4"/>
+      <ellipse cx="196" cy="300" rx="40" ry="31" transform="rotate(-18 196 300)"/>
+      <ellipse cx="296" cy="272" rx="40" ry="31" transform="rotate(-18 296 272)"/>
+    </g>
+  </g>
+</svg>
