@@ -1,0 +1,437 @@
+package io.github.camilo13.tonada.reproductor
+
+import android.app.PendingIntent
+import android.content.Intent
+import android.os.Bundle
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.CommandButton
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSession.ConnectionResult
+import androidx.media3.session.MediaSession.ConnectionResult.AcceptedResultBuilder
+import androidx.media3.session.MediaSession.ControllerInfo
+import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import io.github.camilo13.tonada.contenedor
+import io.github.camilo13.tonada.datos.DondeIba
+import io.github.camilo13.tonada.datos.Vista
+import io.github.camilo13.tonada.reglas.Modo
+import io.github.camilo13.tonada.ui.MainActivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.guava.future
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/**
+ * El reproductor de Tonada. Vive en un servicio en primer plano, aparte de la pantalla: si
+ * Android cierra la ventana, la música sigue y pasa sola a la siguiente. La notificación, la
+ * pantalla bloqueada, los audífonos y el carro le hablan a este servicio.
+ */
+@OptIn(UnstableApi::class)
+class TonadaService : MediaLibraryService() {
+  private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+  private val biblioteca by lazy { contenedor.biblioteca }
+  private val preferencias by lazy { contenedor.preferencias }
+
+  private var sesion: MediaLibrarySession? = null
+  private lateinit var jugador: ExoPlayer
+  private lateinit var reglas: ReglasDeReproduccion
+  private lateinit var contador: ContadorDeEscuchas
+  private lateinit var temporizador: Temporizador
+  private var favoritas: Set<String> = emptySet()
+  private var botonesPuestos: Pair<Boolean, Modo>? = null
+  private var guardadoPeriodico: Job? = null
+
+  override fun onCreate() {
+    super.onCreate()
+    jugador =
+      ExoPlayer.Builder(this)
+        .setAudioAttributes(
+          AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
+          /* handleAudioFocus= */ true, // pausa en las llamadas y cuando otra app suena
+        )
+        .setHandleAudioBecomingNoisy(true) // pausa al desconectar los audífonos
+        .setWakeMode(C.WAKE_MODE_LOCAL) // el celular no se duerme a mitad de canción
+        .build()
+    reglas = ReglasDeReproduccion(jugador) { alCambiar() }
+    contador =
+      ContadorDeEscuchas(jugador, alcance, duracionDe = { biblioteca.cancion(it)?.duracionMs ?: 0 }) { id ->
+        contenedor.alcance.launch { biblioteca.registrarReproduccion(id) }
+      }
+    temporizador = Temporizador(jugador, alcance) { a -> sesion?.setSessionExtras(Comandos.extrasDe(a)) }
+    jugador.addListener(
+      object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+          if (isPlaying) empezarGuardado() else detenerGuardado()
+        }
+      }
+    )
+    sesion =
+      MediaLibrarySession.Builder(this, jugador, Llamadas())
+        .setSessionActivity(abrirApp())
+        .setMediaButtonPreferences(botones())
+        .build()
+    alcance.launch {
+      biblioteca.vista.collect { v ->
+        favoritas = v?.favoritas?.mapTo(HashSet()) { it.id }.orEmpty()
+        refrescarBotones()
+        if (v != null) ponerAlDia(v)
+      }
+    }
+  }
+
+  /**
+   * Si la persona le cambió el nombre a una canción que está en la cola, la notificación, la
+   * pantalla bloqueada y la cola lo muestran ya. Es el mismo archivo, así que sigue sonando.
+   */
+  private fun ponerAlDia(v: Vista) {
+    for (i in 0 until jugador.mediaItemCount) {
+      val item = jugador.getMediaItemAt(i)
+      val c = v.cancion(item.mediaId) ?: continue
+      val m = item.mediaMetadata
+      if (m.title?.toString() != c.titulo || m.artist?.toString() != c.artista || m.albumTitle?.toString() != c.album) {
+        reglas.sinTocarElOrden { jugador.replaceMediaItem(i, c.comoItem()) }
+      }
+    }
+  }
+
+  override fun onGetSession(controllerInfo: ControllerInfo): MediaLibrarySession? = sesion
+
+  override fun onTaskRemoved(rootIntent: Intent?) {
+    // Deslizar Tonada fuera de Recientes: si suena, sigue sonando (Media3 se encarga).
+    guardar()
+    super.onTaskRemoved(rootIntent)
+  }
+
+  override fun onDestroy() {
+    guardar()
+    detenerGuardado()
+    contador.soltar()
+    temporizador.soltar()
+    reglas.soltar()
+    sesion?.run {
+      player.release()
+      release()
+    }
+    sesion = null
+    alcance.cancel()
+    super.onDestroy()
+  }
+
+  // ---------- Notificación ----------
+
+  private fun idActual(): String? = jugador.currentMediaItem?.mediaId
+
+  private fun botones(): List<CommandButton> =
+    listOf(botonMeGusta(idActual() in favoritas), botonModo(reglas.modo))
+
+  /** Solo se cambian si cambió algo: cambiarlos de más hace parpadear la notificación. */
+  private fun refrescarBotones() {
+    val ahora = (idActual() in favoritas) to reglas.modo
+    if (ahora == botonesPuestos) return
+    botonesPuestos = ahora
+    sesion?.setMediaButtonPreferences(botones())
+  }
+
+  private fun alCambiar() {
+    refrescarBotones()
+    guardar()
+  }
+
+  private fun abrirApp(): PendingIntent =
+    PendingIntent.getActivity(
+      this,
+      0,
+      Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+  // ---------- Dónde iba ----------
+
+  private fun guardar() {
+    if (!::jugador.isInitialized) return
+    val n = jugador.mediaItemCount
+    if (n == 0) return
+    val cola = (0 until n).map { jugador.getMediaItemAt(it).mediaId }
+    val d = DondeIba(cola, jugador.currentMediaItemIndex.coerceIn(0, n - 1), jugador.currentPosition, reglas.modo)
+    // En el alcance de la app, para que termine aunque el servicio se esté cerrando.
+    contenedor.alcance.launch { preferencias.guardarDondeIba(d) }
+  }
+
+  private fun empezarGuardado() {
+    if (guardadoPeriodico?.isActive == true) return
+    guardadoPeriodico =
+      alcance.launch {
+        while (isActive) {
+          delay(15_000)
+          guardar()
+        }
+      }
+  }
+
+  private fun detenerGuardado() {
+    guardadoPeriodico?.cancel()
+    guardadoPeriodico = null
+    guardar()
+  }
+
+  /**
+   * Arma la cola guardada, en pausa. Devuelve false si no había nada o ya no existe ninguna
+   * canción. Si mientras la buscaba ya se puso otra cola (tocaron una canción), deja esa.
+   */
+  private suspend fun restaurar(): Boolean {
+    val d = preferencias.leerDondeIba() ?: return false
+    val items = itemsDe(d) ?: return false
+    if (jugador.mediaItemCount > 0) return true
+    reglas.colaNueva()
+    jugador.setMediaItems(items.mediaItems, items.startIndex, items.startPositionMs)
+    reglas.ponerModo(d.modo)
+    return true
+  }
+
+  private suspend fun itemsDe(d: DondeIba): MediaItemsWithStartPosition? {
+    biblioteca.sincronizarSiHaceFalta()
+    val items = d.cola.mapNotNull { biblioteca.cancion(it)?.comoItem() }
+    if (items.isEmpty()) return null
+    val idQueSonaba = biblioteca.cancion(d.cola[d.indice])?.id
+    val indice = items.indexOfFirst { it.mediaId == idQueSonaba }
+    // Si la que sonaba ya no está, se empieza la cola desde el principio.
+    return if (indice >= 0) MediaItemsWithStartPosition(items, indice, d.posicionMs)
+    else MediaItemsWithStartPosition(items, 0, 0)
+  }
+
+  private suspend fun mezclarTodo(): Boolean {
+    val todas = biblioteca.sincronizarSiHaceFalta().canciones
+    if (todas.isEmpty()) return false
+    reglas.colaNueva()
+    jugador.setMediaItems(todas.map { it.comoItem() }, todas.indices.random(), 0)
+    reglas.ponerModo(Modo.ALEATORIO)
+    return true
+  }
+
+  /** «Que suene después» y «Añadir a la cola». Si no suena nada, suenan esas, desde la primera. */
+  private suspend fun meter(ids: List<String>, despues: Boolean): Boolean {
+    biblioteca.sincronizarSiHaceFalta()
+    val items = ids.mapNotNull { biblioteca.cancion(it)?.comoItem() }
+    if (items.isEmpty()) return false
+    if (jugador.mediaItemCount == 0) {
+      reglas.colaNueva()
+      jugador.setMediaItems(items, 0, 0)
+      jugador.prepare()
+      jugador.play()
+    } else {
+      reglas.insertar(items, despues)
+    }
+    return true
+  }
+
+  // ---------- Lo que piden los controles ----------
+
+  private inner class Llamadas : MediaLibrarySession.Callback {
+    // Cualquier app puede conectarse al reproductor. Las órdenes propias de Tonada (♥, modo,
+    // mezclar) solo las reciben Android (notificación, pantalla bloqueada, Bluetooth), las apps
+    // con permiso de controlar música y la propia Tonada. Las demás solo play, pausa y demás.
+    override fun onConnectAsync(session: MediaSession, controller: ControllerInfo): ListenableFuture<ConnectionResult> {
+      val base = ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
+      val comandos = if (controller.isTrusted) base.buildUpon().apply { Comandos.todos.forEach { add(it) } }.build() else base
+      val resultado = AcceptedResultBuilder(session, controller).setAvailableSessionCommands(comandos)
+      // Quien se conecta ya sabe si hay un temporizador puesto.
+      if (controller.isTrusted) resultado.setSessionExtras(Comandos.extrasDe(temporizador.estado))
+      return Futures.immediateFuture(resultado.build())
+    }
+
+    // Al abrir Tonada, la canción donde iba aparece en el reproductor (en pausa), como en la
+    // web. No suena hasta que toquen play.
+    override fun onPostConnect(session: MediaSession, controller: ControllerInfo) {
+      val esLaPantalla = controller.packageName == packageName && controller.connectionHints.getBoolean(Comandos.PISTA_PANTALLA)
+      if (esLaPantalla && jugador.mediaItemCount == 0) alcance.launch { restaurar() }
+    }
+
+    override fun onCustomCommand(
+      session: MediaSession,
+      controller: ControllerInfo,
+      customCommand: SessionCommand,
+      args: Bundle,
+    ): ListenableFuture<SessionResult> =
+      when (customCommand.customAction) {
+        Comandos.ME_GUSTA -> {
+          val id = idActual()
+          if (id != null) contenedor.alcance.launch { biblioteca.alternarFavorita(id) }
+          listo()
+        }
+        Comandos.MODO -> {
+          reglas.ponerModo(reglas.modo.siguienteEnBoton())
+          listo()
+        }
+        Comandos.PONER_MODO -> {
+          reglas.ponerModo(Modo.leer(args.getString(Comandos.ARG_MODO)))
+          listo()
+        }
+        Comandos.APAGAR -> {
+          val minutos = args.getInt(Comandos.ARG_MINUTOS).coerceIn(0, 24 * 60)
+          if (minutos > 0) temporizador.programar(minutos) else temporizador.alTerminarLaCancion()
+          listo()
+        }
+        Comandos.QUITAR_APAGADO -> {
+          temporizador.quitar()
+          listo()
+        }
+        Comandos.REANUDAR ->
+          alcance.future {
+            if (jugador.mediaItemCount == 0 && !restaurar() && !mezclarTodo()) {
+              SessionResult(SessionError.ERROR_INVALID_STATE)
+            } else {
+              jugador.prepare()
+              jugador.play()
+              SessionResult(SessionResult.RESULT_SUCCESS)
+            }
+          }
+        Comandos.MEZCLAR_TODO ->
+          alcance.future {
+            if (!mezclarTodo()) {
+              SessionResult(SessionError.ERROR_INVALID_STATE)
+            } else {
+              jugador.prepare()
+              jugador.play()
+              SessionResult(SessionResult.RESULT_SUCCESS)
+            }
+          }
+        Comandos.SONAR_DESPUES,
+        Comandos.A_LA_COLA ->
+          alcance.future {
+            val ids = args.getStringArray(Comandos.ARG_IDS)?.toList().orEmpty().take(MAXIMO_A_LA_VEZ)
+            if (meter(ids, despues = customCommand.customAction == Comandos.SONAR_DESPUES)) SessionResult(SessionResult.RESULT_SUCCESS)
+            else SessionResult(SessionError.ERROR_BAD_VALUE)
+          }
+        else -> Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+      }
+
+    private fun listo() = Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+
+    // Cada canción se busca por su número en la biblioteca y el archivo lo pone Tonada. Nunca se
+    // usa la dirección que mande el control: así otra app no puede hacer que Tonada abra
+    // archivos que no son canciones del celular, con el permiso de música de Tonada.
+    override fun onAddMediaItems(
+      mediaSession: MediaSession,
+      controller: ControllerInfo,
+      mediaItems: MutableList<MediaItem>,
+    ): ListenableFuture<MutableList<MediaItem>> =
+      alcance.future {
+        biblioteca.sincronizarSiHaceFalta()
+        mediaItems.mapNotNull { biblioteca.cancion(it.mediaId)?.comoItem() }.toMutableList()
+      }
+
+    // Una cola entera nueva (tocar una canción en la pantalla): en aleatorio se mezcla empezando
+    // por la elegida. Las que no se encuentren se saltan sin correr cuál empieza.
+    override fun onSetMediaItems(
+      mediaSession: MediaSession,
+      controller: ControllerInfo,
+      mediaItems: MutableList<MediaItem>,
+      startIndex: Int,
+      startPositionMs: Long,
+    ): ListenableFuture<MediaItemsWithStartPosition> =
+      alcance.future {
+        biblioteca.sincronizarSiHaceFalta()
+        val elegida = mediaItems.getOrNull(startIndex)?.mediaId
+        val items = mediaItems.mapNotNull { biblioteca.cancion(it.mediaId)?.comoItem() }
+        val hallada = items.indexOfFirst { it.mediaId == elegida }
+        reglas.colaNueva()
+        when {
+          startIndex == C.INDEX_UNSET -> MediaItemsWithStartPosition(items, C.INDEX_UNSET, C.TIME_UNSET)
+          hallada >= 0 -> MediaItemsWithStartPosition(items, hallada, startPositionMs)
+          else -> MediaItemsWithStartPosition(items, 0, C.TIME_UNSET)
+        }
+      }
+
+    // Reanudar desde el panel de música o los audífonos, con Tonada cerrada o tras reiniciar.
+    override fun onPlaybackResumption(
+      mediaSession: MediaSession,
+      controller: ControllerInfo,
+      isForPlayback: Boolean,
+    ): ListenableFuture<MediaItemsWithStartPosition> =
+      alcance.future {
+        val d = preferencias.leerDondeIba()
+        val items = d?.let { itemsDe(it) }
+        reglas.colaNueva()
+        if (d != null && items != null) {
+          reglas.ponerModo(d.modo)
+          items
+        } else {
+          val todas = biblioteca.sincronizarSiHaceFalta().canciones
+          if (todas.isEmpty()) throw IllegalStateException("No hay canciones para reanudar")
+          MediaItemsWithStartPosition(todas.map { it.comoItem() }, 0, 0)
+        }
+      }
+
+    // Para el carro y otros controles que recorren la música: por ahora, todas las canciones.
+    override fun onGetLibraryRoot(
+      session: MediaLibrarySession,
+      browser: ControllerInfo,
+      params: LibraryParams?,
+    ): ListenableFuture<LibraryResult<MediaItem>> = Futures.immediateFuture(LibraryResult.ofItem(raiz(), params))
+
+    override fun onGetChildren(
+      session: MediaLibrarySession,
+      browser: ControllerInfo,
+      parentId: String,
+      page: Int,
+      pageSize: Int,
+      params: LibraryParams?,
+    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
+      alcance.future {
+        if (parentId != RAIZ) return@future LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+        val todas = biblioteca.sincronizarSiHaceFalta().porTitulo
+        val desde = (page.toLong() * pageSize).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        LibraryResult.ofItemList(todas.drop(desde).take(pageSize).map { it.comoItem() }, params)
+      }
+
+    override fun onGetItem(
+      session: MediaLibrarySession,
+      browser: ControllerInfo,
+      mediaId: String,
+    ): ListenableFuture<LibraryResult<MediaItem>> =
+      alcance.future {
+        biblioteca.sincronizarSiHaceFalta()
+        val cancion = biblioteca.cancion(mediaId)
+        if (cancion != null) LibraryResult.ofItem(cancion.comoItem(), null)
+        else LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+      }
+  }
+
+  private fun raiz(): MediaItem =
+    MediaItem.Builder()
+      .setMediaId(RAIZ)
+      .setMediaMetadata(
+        MediaMetadata.Builder()
+          .setTitle("Toda tu música")
+          .setIsBrowsable(true)
+          .setIsPlayable(false)
+          .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+          .build()
+      )
+      .build()
+
+  private companion object {
+    const val RAIZ = "raiz"
+    /** Ningún control necesita meter más de esto de una vez (un álbum, una lista larga). */
+    const val MAXIMO_A_LA_VEZ = 5_000
+  }
+}

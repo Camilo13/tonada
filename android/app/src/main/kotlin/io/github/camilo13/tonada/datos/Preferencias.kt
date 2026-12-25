@@ -1,0 +1,80 @@
+package io.github.camilo13.tonada.datos
+
+import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import io.github.camilo13.tonada.reglas.Acento
+import io.github.camilo13.tonada.reglas.Modo
+import io.github.camilo13.tonada.reglas.Tema
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.almacen by preferencesDataStore(name = "tonada")
+
+/**
+ * Dónde iba la música: para seguir ahí al abrir de nuevo o al reanudar desde el panel. La cola
+ * son ids de canción (las colas que guardó la Etapa 1 traen números de MediaStore).
+ */
+data class DondeIba(val cola: List<String>, val indice: Int, val posicionMs: Long, val modo: Modo)
+
+/** Cómo se ve la app: el modo de la pantalla y el color (Ajustes). */
+data class Apariencia(val tema: Tema = Tema.OSCURO, val acento: Acento = Acento.AZUL)
+
+/** Lo que no va en la base: dónde iba y cómo se ve. Las canciones, ♥, conteos y listas viven en Room. */
+class Preferencias(private val contexto: Context) {
+  val apariencia: Flow<Apariencia> =
+    contexto.almacen.data.map { Apariencia(Tema.leer(it[TEMA]), Acento.leer(it[ACENTO])) }.distinctUntilChanged()
+
+  suspend fun ponerTema(t: Tema) {
+    contexto.almacen.edit { it[TEMA] = t.clave }
+  }
+
+  suspend fun ponerAcento(a: Acento) {
+    contexto.almacen.edit { it[ACENTO] = a.clave }
+  }
+
+  /** Los ♥ que guardó la Etapa 1, por número de MediaStore. Se pasan a la base una vez. */
+  suspend fun favoritasViejas(): Set<Long> =
+    contexto.almacen.data.first()[FAVORITAS].orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
+
+  suspend fun olvidarFavoritasViejas() {
+    contexto.almacen.edit { it.remove(FAVORITAS) }
+  }
+
+  suspend fun guardarDondeIba(d: DondeIba) {
+    contexto.almacen.edit { p ->
+      p[COLA] = d.cola.joinToString(",")
+      p[INDICE] = d.indice
+      p[POSICION] = d.posicionMs
+      p[MODO] = d.modo.name
+    }
+  }
+
+  suspend fun leerDondeIba(): DondeIba? {
+    val p = contexto.almacen.data.first()
+    val cola = p[COLA]?.split(',')?.filter { it.isNotBlank() }.orEmpty()
+    if (cola.isEmpty()) return null
+    return DondeIba(
+      cola = cola,
+      indice = (p[INDICE] ?: 0).coerceIn(0, cola.lastIndex),
+      posicionMs = (p[POSICION] ?: 0L).coerceAtLeast(0L),
+      modo = Modo.leer(p[MODO]),
+    )
+  }
+
+  private companion object {
+    val FAVORITAS = stringSetPreferencesKey("favoritas")
+    val COLA = stringPreferencesKey("cola")
+    val INDICE = intPreferencesKey("indice")
+    val POSICION = longPreferencesKey("posicion")
+    val MODO = stringPreferencesKey("modo")
+    val TEMA = stringPreferencesKey("tema")
+    val ACENTO = stringPreferencesKey("acento")
+  }
+}

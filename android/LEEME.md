@@ -1,0 +1,94 @@
+# Tonada nueva (app nativa)
+
+La app de Android hecha en Kotlin + Jetpack Compose. El plan está en `../PLAN-APP-NATIVA.md` y
+las decisiones técnicas en `../ARQUITECTURA-APP-NATIVA.md`. La web de siempre (`../js`, `../css`)
+no se toca.
+
+## Qué hay
+
+**Etapa 1** (medida en el TECNO): la música sigue con la pantalla apagada, la notificación y la
+pantalla bloqueada traen anterior, play, siguiente, ♥ y modo, y sigue donde iba al abrir otra
+vez o con el play de los audífonos aunque la app esté cerrada.
+
+**Etapa 2, parte 1** (la biblioteca de verdad, igual que la web):
+
+- Una base Room con las canciones del celular (30 s o más), sus ♥, cuántas veces y cuándo se
+  escucharon, y las listas. Se pone al día sola al abrir la app y cuando llega música nueva.
+  Si Android le cambia el número a un archivo, la canción se reconoce por su carpeta, nombre y
+  tamaño, y no pierde nada. Las que se borran quedan como «no encontradas», no se borran.
+- Inicio (saludo, accesos, Agregadas hace poco, Tus artistas, Volver a escuchar), Buscar y
+  Biblioteca con sus seis pestañas, más las pantallas de artista, álbum, carpeta y lista.
+- Carátulas sacadas del propio archivo y, si no tiene, el cuadro de color de la web.
+- El menú ⋮ de cada canción: que suene después, añadir a la cola, Me gusta, ver artista y álbum.
+- Cuenta como escuchada a los 30 s de sonar (o a la mitad si es más corta), como la web.
+
+**Etapa 2, parte 2** (el reproductor grande, igual que la web):
+
+- Se abre tocando la canción de abajo y se cierra con la flecha, el botón atrás o bajando el
+  dedo. El fondo toma el color de la carátula.
+- Aleatorio y repetir son botones aparte pero hay un solo modo a la vez, con los mismos avisos
+  de la web («Aleatorio. Repetir se apagó»…).
+- La cola muestra lo que va a sonar en ese orden, también en aleatorio: tocar una la pone a
+  sonar, el ⊖ la quita y «Vaciar» deja solo la actual.
+- Apagar: en 15, 30, 45, 60 o 90 min (baja el volumen en 5 s y pausa) o al terminar la
+  canción. Lo lleva el servicio, así que sigue aunque se cierre la app; el botón muestra los
+  minutos que faltan.
+
+**Etapa 2, parte 3** (listas, nombres, temas y ajustes, igual que la web):
+
+- Listas propias: «Crear una lista» en Biblioteca → Listas y «Nueva lista» al agregar desde el ⋮
+  de una canción. Dentro de la lista: «Agregar canciones» (hoja con buscador, ✓ para quitar),
+  «Quitar de esta lista» en el ⋮ de cada una, y en el ⋮ de arriba cambiar el nombre o
+  eliminarla («Solo se borra la lista. Las canciones siguen en el celular.»). No se repiten
+  canciones y las nuevas van al final; los avisos son los de la web («Ya estaba en «X»»…).
+- «Cambiar nombre o artista» en el ⋮ de cada canción (nombre, artista y álbum). Si está en la
+  cola, el reproductor y la notificación se ponen al día sin cortar la canción ni contarla otra vez.
+- Ajustes (la rueda de Inicio): Oscuro, Modo sol o Automático (como el celular) y los seis colores
+  de la web (Azul, Naranja, Verde, Morado, Rosa, Turquesa), con los mismos tonos para cada modo.
+  También dice si Tonada puede sonar con la pantalla apagada, cuánta música hay y qué es Tonada.
+- A propósito **no** están «Eliminar del celular», «Empezar de cero» ni «Instalar la app»: la app
+  nueva no es dueña de los archivos (son los de WhatsApp, Descargas…), así que borrar música aquí
+  borraría los archivos de verdad; y ya es una app instalada.
+
+| Carpeta | Qué tiene |
+| --- | --- |
+| `app/src/main/kotlin/…/reglas` | Las reglas de la web, en Kotlin puro y con pruebas: modos, aleatorio, textos, orden. |
+| `…/datos` | La base (Room), la lectura de MediaStore, las consultas de la biblioteca y dónde iba. |
+| `…/reproductor` | El servicio que suena aunque se cierre la pantalla (Media3), sus botones y el conteo. |
+| `…/ui` | Las pantallas (Compose + Navigation 3), las carátulas, los íconos de la web y los colores. |
+| `app/schemas` | El esquema de cada versión de la base, para revisar y probar sus migraciones. |
+| `herramientas` | El script que mide si aguanta. |
+
+## Compilar e instalar por cable
+
+```bash
+cd android
+JAVA_HOME=~/.local/share/jdk/21 ANDROID_HOME=~/Android/Sdk ./gradlew assembleDebug testDebugUnitTest
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+La versión de prueba se llama «Tonada (prueba)» y es otro paquete
+(`io.github.camilo13.tonada.nativa.debug`): convive con la Tonada de siempre y con la nueva firmada.
+
+## Medir si aguanta
+
+```bash
+android/herramientas/medir-aguante.sh empezar
+```
+
+Desconecta el cable, pon música, apaga la pantalla y deja pasar el tiempo. Al volver:
+
+```bash
+android/herramientas/medir-aguante.sh terminar
+```
+
+El CSV queda en `herramientas/mediciones/` (no se sube a git) y el resumen dice cuánto tiempo
+sonó de verdad y si Android cerró la app. Para medir la Tonada de ahora, igual pero con
+`empezar com.android.chrome` (su música suena dentro de Chrome).
+
+## Versión firmada
+
+El workflow `../.github/workflows/apk-nativa.yml` la compila y la firma con la llave de siempre
+al subir una etiqueta `nativa-v0.1`, y la publica en Releases como versión de prueba
+(`TonadaNueva.apk`). La llave y su clave solo existen como secretos de GitHub: nunca en este
+proyecto.
