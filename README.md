@@ -1,10 +1,10 @@
 # Tonada
 
 Tu música en el celular: suena sin internet, sin cuentas, sin claves y sin publicidad.
-Es una app web instalable (PWA): no se baja de ninguna tienda, no manda nada a ningún
-servidor y las canciones quedan guardadas dentro del celular.
+Es una app web instalable (PWA), también disponible como APK para Android: no manda nada
+a ningún servidor y las canciones quedan guardadas dentro del celular.
 
-**Dirección:** https://camilo13.github.io/tonada/ (ábrela en Chrome del celular e instálala).
+**Dirección:** https://camilo13.github.io/tonada/
 
 ## Qué hace
 
@@ -25,42 +25,32 @@ servidor y las canciones quedan guardadas dentro del celular.
 - **Modo sol**: colores claros de alto contraste para ver la pantalla al aire libre.
 - **Color a tu gusto** (*Ajustes → Color*): azul, naranja, verde, morado, rosa o turquesa.
 
-## 1. Publicarla (una sola vez, gratis)
+## Instalarla en el celular (Android)
 
-Para instalarse y funcionar sin internet tiene que estar en una dirección `https://`.
-Abrir `index.html` con doble clic **no** funciona. Con GitHub Pages:
+**Opción A — la APK** (lo más rápido para pasársela a alguien):
 
-1. Crea un repositorio nuevo en GitHub, por ejemplo `tonada`. En el plan gratis
-   tiene que ser público: eso publica solo el código de la app, **nunca tu música**,
-   que se queda en el celular.
-2. Sube esta carpeta:
+1. En el celular, descarga
+   **[Tonada.apk](https://github.com/Camilo13/tonada/releases/latest/download/Tonada.apk)**
+   (pesa 1,5 MB).
+2. Ábrela y toca **Instalar**. Si Android pregunta, permite instalar apps desde Chrome o
+   desde *Archivos* (solo esa vez). Como no viene de Play Store, Play Protect puede decir
+   que es una app desconocida: toca *Más detalles → Instalar de todas formas*.
+3. Ábrela una vez con internet. Desde ahí funciona sin señal.
 
-   ```bash
-   cd ~/Escritorio/Reproductor1.1
-   git init -b main
-   git add .
-   git commit -m "Tonada 1.1"
-   git remote add origin https://github.com/TU_USUARIO/tonada.git
-   git push -u origin main
-   ```
+La APK es la misma app de la página, abierta dentro de Chrome a pantalla completa: necesita
+**Google Chrome** instalado. Para actualizarla se instala la APK nueva encima y la música
+se conserva.
 
-3. En GitHub: *Settings → Pages → Build and deployment → Deploy from a branch*,
-   rama `main`, carpeta `/ (root)` y *Save*.
-4. En uno o dos minutos queda en `https://TU_USUARIO.github.io/tonada/`.
+**Opción B — desde Chrome:** abre la dirección en Chrome y toca **Instalar** en la pantalla
+de Inicio de Tonada (o en el menú ⋮, «Instalar aplicación»).
 
-## 2. Instalarla en el celular (Android)
+Con cualquiera de las dos, en *Ajustes* toca **Proteger mi música** para que el celular no
+la borre si se queda sin espacio.
 
-1. Con internet, abre esa dirección en **Chrome**.
-2. Toca **Instalar** en la pantalla de Inicio de Tonada, o en el menú ⋮ de Chrome
-   «Instalar aplicación» / «Agregar a la pantalla principal».
-3. Ábrela una vez con internet. Desde ahí ya funciona sin señal.
-4. En *Ajustes*, toca **Proteger mi música** para que el celular no la borre si se
-   queda sin espacio.
+En iPhone también funciona (Safari → Compartir → «Agregar a inicio»), pero allá no hay APK
+ni aparece en el menú *Compartir* de otras apps.
 
-En iPhone también funciona (Safari → Compartir → «Agregar a inicio»), pero allá no
-aparece en el menú *Compartir* de otras apps. Está pensada para Android con Chrome.
-
-## 3. En el campo
+## En el campo
 
 - Descarga cuando tengas señal. En *Agregar → Para descargar mejor* puedes activar
   **Ahorrar datos** (archivos hasta 3 veces más livianos) y **Pantalla encendida**
@@ -80,9 +70,23 @@ aparece en el menú *Compartir* de otras apps. Está pensada para Android con Ch
 
 ## Actualizar la app
 
-Si cambias cualquier archivo, sube `VERSION` en `sw.js` (por ejemplo a `tonada-v2`)
-antes de publicar. La app avisa «Hay una versión nueva» y se actualiza al tocar.
-La música guardada no se toca.
+1. Cambia los archivos y sube `VERSION` en `sw.js` (por ejemplo a `tonada-v4`). Si cambia
+   el número que muestra *Ajustes*, cámbialo en `js/vistas.js` («Versión 1.2»).
+2. `git commit` y `git push`: GitHub Pages publica la página en un par de minutos y la app
+   avisa «Hay una versión nueva».
+3. Para sacar también una APK nueva, crea una etiqueta con la versión:
+
+   ```bash
+   git tag v1.3 && git push --tags
+   ```
+
+   GitHub Actions (`.github/workflows/apk.yml`) la construye, la firma y la publica en
+   *Releases*; el enlace de descarga de arriba siempre apunta a la última.
+
+**La llave de firma** está en `~/Escritorio/Tonada-firma` (y en GitHub como secretos
+`TONADA_LLAVE` y `TONADA_CLAVE`). Guárdala en otro lado también: sin ella no se puede
+actualizar la APK ya instalada. El archivo `/.well-known/assetlinks.json` del repositorio
+`Camilo13.github.io` es el que deja abrir la APK sin barra de navegador; no lo borres.
 
 ## Probarla en el computador
 
@@ -103,5 +107,6 @@ Y abre `http://localhost:8090` en Chrome.
 | `js/importar.js`, `js/etiquetas.js` | Agregar archivos y leer nombre, artista y carátula |
 | `js/descargas.js`, `js/archive.js` | Descargas reanudables y música libre |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Funcionar sin internet, instalarse y el ícono |
+| `.github/workflows/apk.yml`, `.github/android/` | Construir y firmar la APK en GitHub |
 
-Sin librerías ni servicios externos: solo archivos estáticos.
+La app no usa librerías ni servicios externos: solo archivos estáticos. Bubblewrap (de Google) se usa únicamente en GitHub para armar la APK.

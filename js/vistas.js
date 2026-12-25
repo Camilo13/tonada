@@ -1062,6 +1062,8 @@ function actualizarBotones(cuerpo) {
 
 // ---------- Ajustes ----------
 
+const APK = 'https://github.com/Camilo13/tonada/releases/latest/download/Tonada.apk';
+
 export function ajustes() {
   const tema = sis.temaGuardado();
   const opcionesTema = h(
@@ -1149,9 +1151,15 @@ export function ajustes() {
 
   const instalacion = sis.esInstalada()
     ? h('p', { class: 'nota nota-exito' }, icono('checkCirculo'), 'Tonada está instalada en este celular.')
-    : sis.puedeInstalar()
-      ? h('button', { class: 'boton', onclick: () => sis.instalar().then(() => refrescarVista()) }, icono('instalar'), 'Instalar Tonada')
-      : h('p', { class: 'nota' }, 'En Chrome, abre el menú (los tres puntos de arriba) y toca «Instalar aplicación» o «Agregar a la pantalla principal».');
+    : h(
+        'div',
+        { class: 'datos' },
+        sis.puedeInstalar()
+          ? h('button', { class: 'boton', onclick: () => sis.instalar().then(() => refrescarVista()) }, icono('instalar'), 'Instalar Tonada')
+          : h('p', { class: 'nota' }, 'En Chrome, abre el menú (los tres puntos de arriba) y toca «Instalar aplicación» o «Agregar a la pantalla principal».'),
+        h('p', { class: 'nota' }, '¿Prefieres la APK para Android? Es la misma app; necesita tener Chrome en el celular.'),
+        h('a', { class: 'boton boton-sec boton-chico', href: APK, rel: 'noopener' }, icono('descargar'), 'Descargar Tonada.apk'),
+      );
 
   const el = h(
     'div',
