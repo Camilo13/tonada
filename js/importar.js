@@ -152,7 +152,11 @@ function contar(res, r, nombre) {
   else res.incompatibles.push(nombre);
 }
 
-export async function importarArchivos(archivos, alProgreso) {
+export function importarArchivos(archivos, alProgreso) {
+  return bib.enLote(() => importarVarios(archivos, alProgreso));
+}
+
+async function importarVarios(archivos, alProgreso) {
   const res = resumenVacio();
   let i = 0;
   for (const archivo of archivos) {
@@ -176,7 +180,11 @@ export async function importarArchivos(archivos, alProgreso) {
 }
 
 // Audios que llegaron con «Compartir → Tonada». El service worker los deja en la base.
-export async function procesarEntrantes(alProgreso) {
+export function procesarEntrantes(alProgreso) {
+  return bib.enLote(() => procesarVarios(alProgreso));
+}
+
+async function procesarVarios(alProgreso) {
   const entrantes = await db.todos('entrantes');
   if (!entrantes.length) return null;
   const res = resumenVacio();

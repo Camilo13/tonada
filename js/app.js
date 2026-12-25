@@ -62,6 +62,8 @@ function render({ conservar = false } = {}) {
   }
   if (!vista) vista = vistas.inicio();
 
+  // Volver a dibujar la misma pantalla (porque cambió la biblioteca) va sin animación de entrada.
+  if (conservar && hash === rutaActual) vista.el.classList.add('refresco');
   vistaActual = vista;
   rutaActual = hash;
   main.replaceChildren(vista.el);
@@ -128,7 +130,11 @@ function construirMini() {
       contenedor.hidden = !cancion;
       document.body.classList.toggle('con-mini', Boolean(cancion));
       if (!cancion) return;
-      arte.replaceChildren(portada(cancion, { inmediata: true }));
+      const clave = `${cancion.id}:${cancion.tieneCaratula ? 1 : 0}`;
+      if (arte.dataset.clave !== clave) {
+        arte.replaceChildren(portada(cancion, { inmediata: true }));
+        arte.dataset.clave = clave;
+      }
       titulo.textContent = cancion.titulo;
       artista.textContent = cancion.artista;
       fav.replaceChildren(icono(cancion.favorita ? 'corazonLleno' : 'corazon'));
@@ -284,14 +290,19 @@ function construirReproductor() {
         if (sec.classList.contains('abierto')) cerrarCapa();
         return;
       }
-      arte.replaceChildren(portada(cancion, { tamano: 'grande', inmediata: true }));
+      const clave = `${cancion.id}:${cancion.tieneCaratula ? 1 : 0}`;
+      const otra = arte.dataset.clave !== clave;
+      if (otra) {
+        arte.replaceChildren(portada(cancion, { tamano: 'grande', inmediata: true }));
+        arte.dataset.clave = clave;
+      }
       titulo.textContent = cancion.titulo;
       artista.textContent = cancion.artista;
       origen.textContent = o || 'Tu música';
       fav.replaceChildren(icono(cancion.favorita ? 'corazonLleno' : 'corazon'));
       fav.setAttribute('aria-pressed', String(Boolean(cancion.favorita)));
       fav.classList.toggle('activo', Boolean(cancion.favorita));
-      await colorear(cancion);
+      if (otra) await colorear(cancion);
     },
     estado() {
       const { reproduciendo } = rep.estado();

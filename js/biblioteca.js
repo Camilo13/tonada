@@ -14,7 +14,41 @@ export function alCambiar(fn) {
   return () => oyentes.delete(fn);
 }
 
+// Al agregar muchas canciones seguidas (una carpeta entera) no se avisa de cada una: las
+// pantallas se volverían a dibujar cientos de veces. Se avisa a lo sumo cada 1,5 s y al final.
+let enCurso = 0;
+let pendiente = false;
+let espera = null;
+
+function soltarPendiente() {
+  espera = null;
+  if (!pendiente) return;
+  pendiente = false;
+  emitir('canciones');
+}
+
+export async function enLote(fn) {
+  enCurso++;
+  try {
+    return await fn();
+  } finally {
+    if (--enCurso === 0) {
+      clearTimeout(espera);
+      soltarPendiente();
+    }
+  }
+}
+
 function avisar(tipo) {
+  if (enCurso && tipo === 'canciones') {
+    pendiente = true;
+    espera ??= setTimeout(soltarPendiente, 1500);
+    return;
+  }
+  emitir(tipo);
+}
+
+function emitir(tipo) {
   for (const fn of oyentes) {
     try {
       fn(tipo);

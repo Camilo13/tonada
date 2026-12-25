@@ -3,7 +3,7 @@
 //
 // Al cambiar cualquier archivo de la app, sube VERSION para que los celulares se actualicen.
 
-const VERSION = 'tonada-v5';
+const VERSION = 'tonada-v6';
 
 const ARCHIVOS = [
   './',

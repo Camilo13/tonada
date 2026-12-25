@@ -1242,7 +1242,7 @@ export function ajustes() {
         marca('marca-acerca'),
         h('p', {}, 'Una tonada es una canción del campo. Esta app es tuya: no tiene publicidad, ni cuentas, ni rastreo. Las canciones viven en tu celular y nada sale de él, salvo cuando tú descargas música.'),
         h('p', {}, 'La música libre viene de Internet Archive (archive.org), con las licencias que eligieron sus autores.'),
-        h('p', { class: 'pie' }, 'Versión 1.4'),
+        h('p', { class: 'pie' }, 'Versión 1.4.1'),
       ),
     ),
   );

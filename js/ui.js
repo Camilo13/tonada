@@ -302,7 +302,13 @@ export function portada(c, { tamano = 'mini', clase = '', redonda = false, inmed
   if (c?.tieneCaratula) {
     el.dataset.portada = c.id;
     el.dataset.tamano = tamano;
-    if (observador && !inmediata) observador.observe(el);
+    const yaCargada = urls.get(`${c.id}:${tamano}`);
+    if (yaCargada) {
+      // Ya se vio antes: se pone enseguida, sin el ícono ni el fundido, para que la
+      // pantalla no parpadee cuando se vuelve a dibujar.
+      el.append(h('img', { src: yaCargada, alt: '', decoding: 'async', draggable: 'false' }));
+      el.classList.add('con-imagen');
+    } else if (observador && !inmediata) observador.observe(el);
     else pintarPortada(el);
   }
   return el;

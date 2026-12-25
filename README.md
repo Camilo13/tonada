@@ -80,8 +80,8 @@ ni aparece en el menú *Compartir* de otras apps.
 
 ## Actualizar la app
 
-1. Cambia los archivos y sube `VERSION` en `sw.js` (por ejemplo a `tonada-v6`). Si cambia
-   el número que muestra *Ajustes*, cámbialo en `js/vistas.js` («Versión 1.4»).
+1. Cambia los archivos y sube `VERSION` en `sw.js` (por ejemplo a `tonada-v7`). Si cambia
+   el número que muestra *Ajustes*, cámbialo en `js/vistas.js` («Versión 1.4.1»).
 2. `git commit` y `git push`: GitHub Pages publica la página en un par de minutos y la app
    avisa «Hay una versión nueva».
 3. Para sacar también una APK nueva, crea una etiqueta con la versión:

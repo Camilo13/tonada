@@ -323,6 +323,10 @@ body.con-mini main {
   animation: aparecer 0.2s ease-out;
 }
 
+.vista.refresco {
+  animation: none;
+}
+
 @keyframes aparecer {
   from {
     opacity: 0.4;
