@@ -1,4 +1,4 @@
-# Tonada
+<p align="center"><img src="icons/portada.png" alt="Tonada: tu música sin internet, sin cuentas y sin publicidad" width="720"></p>
 
 Tu música en el celular: suena sin internet, sin cuentas, sin claves y sin publicidad.
 Es una app web instalable (PWA), también disponible como APK para Android: no manda nada
@@ -70,14 +70,14 @@ ni aparece en el menú *Compartir* de otras apps.
 
 ## Actualizar la app
 
-1. Cambia los archivos y sube `VERSION` en `sw.js` (por ejemplo a `tonada-v4`). Si cambia
-   el número que muestra *Ajustes*, cámbialo en `js/vistas.js` («Versión 1.2»).
+1. Cambia los archivos y sube `VERSION` en `sw.js` (por ejemplo a `tonada-v5`). Si cambia
+   el número que muestra *Ajustes*, cámbialo en `js/vistas.js` («Versión 1.3»).
 2. `git commit` y `git push`: GitHub Pages publica la página en un par de minutos y la app
    avisa «Hay una versión nueva».
 3. Para sacar también una APK nueva, crea una etiqueta con la versión:
 
    ```bash
-   git tag v1.3 && git push --tags
+   git tag v1.4 && git push --tags
    ```
 
    GitHub Actions (`.github/workflows/apk.yml`) la construye, la firma y la publica en
@@ -106,7 +106,8 @@ Y abre `http://localhost:8090` en Chrome.
 | `js/biblioteca.js`, `js/db.js` | Canciones y listas guardadas en el celular (IndexedDB) |
 | `js/importar.js`, `js/etiquetas.js` | Agregar archivos y leer nombre, artista y carátula |
 | `js/descargas.js`, `js/archive.js` | Descargas reanudables y música libre |
-| `sw.js`, `manifest.webmanifest`, `icons/` | Funcionar sin internet, instalarse y el ícono |
+| `sw.js`, `manifest.webmanifest` | Funcionar sin internet e instalarse |
+| `icons/` | Logo (`logo-1024.png` es el original), íconos y `letras.svg`, el nombre «Tonada» en trazo (letra Cantarell ExtraBold) |
 | `.github/workflows/apk.yml`, `.github/android/` | Construir y firmar la APK en GitHub |
 
 La app no usa librerías ni servicios externos: solo archivos estáticos. Bubblewrap (de Google) se usa únicamente en GitHub para armar la APK.

@@ -41,6 +41,15 @@ function saludo() {
   return 'Buenas noches';
 }
 
+// El logo con el nombre «Tonada» (el nombre es un dibujo: ver .letras en app.css).
+const marca = (clase) =>
+  h(
+    'div',
+    { class: `marca ${clase}` },
+    h('img', { src: 'icons/logo.webp', alt: '', width: '36', height: '36' }),
+    h('span', { class: 'letras', role: 'img', 'aria-label': 'Tonada' }),
+  );
+
 const enlaceArtista = (nombre) => '#/artista/' + encodeURIComponent(nombre);
 const enlaceAlbum = (nombre) => '#/album/' + encodeURIComponent(nombre);
 
@@ -53,8 +62,8 @@ export function inicio() {
     { class: 'vista' },
     h(
       'header',
-      { class: 'cabecera' },
-      h('h1', {}, saludo()),
+      { class: 'cabecera cabecera-inicio' },
+      h('div', { class: 'cabecera-titulo' }, marca('marca-inicio'), h('h1', {}, saludo())),
       h(
         'div',
         { class: 'cabecera-acciones' },
@@ -161,7 +170,7 @@ function bienvenida() {
   return h(
     'section',
     { class: 'bienvenida' },
-    h('div', { class: 'bienvenida-arte' }, icono('nota')),
+    h('img', { class: 'bienvenida-logo', src: 'icons/logo.webp', alt: '', width: '148', height: '148' }),
     h('h2', {}, 'Tu música, siempre contigo'),
     h('p', {}, 'Tonada guarda las canciones dentro del celular. Suenan sin internet, sin cuentas y sin publicidad.'),
     h(
@@ -1200,9 +1209,10 @@ export function ajustes() {
       h(
         'div',
         { class: 'acerca' },
+        marca('marca-acerca'),
         h('p', {}, 'Una tonada es una canción del campo. Esta app es tuya: no tiene publicidad, ni cuentas, ni rastreo. Las canciones viven en tu celular y nada sale de él, salvo cuando tú descargas música.'),
         h('p', {}, 'La música libre viene de Internet Archive (archive.org), con las licencias que eligieron sus autores.'),
-        h('p', { class: 'pie' }, 'Versión 1.2'),
+        h('p', { class: 'pie' }, 'Versión 1.3'),
       ),
     ),
   );

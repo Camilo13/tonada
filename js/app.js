@@ -94,7 +94,6 @@ function marcarSonando() {
 function pintarNav() {
   const nav = document.querySelector('.nav');
   for (const a of nav.querySelectorAll('[data-icono]')) a.prepend(icono(a.dataset.icono));
-  nav.querySelector('.nav-marca')?.prepend(h('img', { src: 'icons/icono.svg', alt: '', width: '32', height: '32' }));
 }
 
 // ---------- Mini reproductor ----------

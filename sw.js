@@ -3,7 +3,7 @@
 //
 // Al cambiar cualquier archivo de la app, sube VERSION para que los celulares se actualicen.
 
-const VERSION = 'tonada-v3';
+const VERSION = 'tonada-v4';
 
 const ARCHIVOS = [
   './',
@@ -25,11 +25,11 @@ const ARCHIVOS = [
   './js/importar.js',
   './js/descargas.js',
   './js/archive.js',
-  './icons/icono.svg',
+  './icons/logo.webp',
+  './icons/letras.svg',
+  './icons/favicon.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './icons/maskable-512.png',
-  './icons/apple-touch-icon.png',
 ];
 
 // Copia del esquema de js/db.js: si cambia allá, cambia aquí.
