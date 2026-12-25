@@ -1066,7 +1066,7 @@ export function ajustes() {
   const tema = sis.temaGuardado();
   const opcionesTema = h(
     'div',
-    { class: 'opciones-tema', role: 'radiogroup', 'aria-label': 'Colores de la app' },
+    { class: 'opciones-tema', role: 'radiogroup', 'aria-label': 'Modo de la pantalla' },
     [
       ['oscuro', 'luna', 'Oscuro', 'Gasta menos batería'],
       ['sol', 'sol', 'Modo sol', 'Se ve mejor al aire libre'],
@@ -1086,6 +1086,28 @@ export function ajustes() {
         icono(ico),
         h('span', {}, nombre),
         h('small', {}, ayuda),
+      ),
+    ),
+  );
+
+  const acento = sis.acentoGuardado();
+  const opcionesAcento = h(
+    'div',
+    { class: 'opciones-acento', role: 'radiogroup', 'aria-label': 'Color de la app' },
+    sis.ACENTOS.map(([clave, nombre]) =>
+      h(
+        'button',
+        {
+          class: 'opcion-acento',
+          role: 'radio',
+          'aria-checked': String(clave === acento),
+          onclick: () => {
+            sis.aplicarAcento(clave);
+            refrescarVista();
+          },
+        },
+        h('span', { class: 'muestra-color', dataset: { acento: clave } }, clave === acento ? icono('check') : null),
+        h('span', {}, nombre),
       ),
     ),
   );
@@ -1136,7 +1158,8 @@ export function ajustes() {
     { class: 'vista' },
     h('div', { class: 'barra-superior' }, botonVolver('#/inicio')),
     h('header', { class: 'cabecera' }, h('h1', {}, 'Ajustes')),
-    seccion('Colores', opcionesTema),
+    seccion('Modo', opcionesTema),
+    seccion('Color', opcionesAcento),
     seccion('Espacio en el celular', almacenamiento),
     seccion('Instalar la app', instalacion),
     seccion(
@@ -1171,7 +1194,7 @@ export function ajustes() {
         { class: 'acerca' },
         h('p', {}, 'Una tonada es una canción del campo. Esta app es tuya: no tiene publicidad, ni cuentas, ni rastreo. Las canciones viven en tu celular y nada sale de él, salvo cuando tú descargas música.'),
         h('p', {}, 'La música libre viene de Internet Archive (archive.org), con las licencias que eligieron sus autores.'),
-        h('p', { class: 'pie' }, 'Versión 1.1'),
+        h('p', { class: 'pie' }, 'Versión 1.2'),
       ),
     ),
   );

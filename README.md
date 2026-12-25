@@ -23,6 +23,7 @@ servidor y las canciones quedan guardadas dentro del celular.
   bajando despacio), búsqueda, lectura de nombre, artista y carátula de MP3, M4A,
   FLAC, OGG y Opus.
 - **Modo sol**: colores claros de alto contraste para ver la pantalla al aire libre.
+- **Color a tu gusto** (*Ajustes → Color*): azul, naranja, verde, morado, rosa o turquesa.
 
 ## 1. Publicarla (una sola vez, gratis)
 

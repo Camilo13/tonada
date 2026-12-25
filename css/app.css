@@ -2,31 +2,89 @@
    Oscuro por defecto (gasta menos batería) y «Modo sol», claro y de alto contraste,
    para leer al aire libre. Botones grandes: se usan con una mano y a veces con guantes. */
 
+/* Color de acento que elige la persona (Ajustes → Color). Cada uno trae su versión para
+   fondo oscuro (--a-o…) y para fondo claro (--a-c…), revisadas para que el texto se lea:
+   4,5:1 o más en textos y 3:1 o más en botones. */
+:root,
+[data-acento='azul'] {
+  --a-o: #4d8dff;
+  --a-o-texto: #80acff;
+  --a-o-sobre: #04112e;
+  --a-c: #2f6bea;
+  --a-c-texto: #1c4fc0;
+  --a-c-sobre: #ffffff;
+}
+
+[data-acento='naranja'] {
+  --a-o: #f2a43a;
+  --a-o-texto: #f6b558;
+  --a-o-sobre: #1d1305;
+  --a-c: #c97910;
+  --a-c-texto: #8f4700;
+  --a-c-sobre: #1d1305;
+}
+
+[data-acento='verde'] {
+  --a-o: #3ecf7a;
+  --a-o-texto: #62dc95;
+  --a-o-sobre: #03200e;
+  --a-c: #20a157;
+  --a-c-texto: #116b38;
+  --a-c-sobre: #03200e;
+}
+
+[data-acento='morado'] {
+  --a-o: #a68bff;
+  --a-o-texto: #bca8ff;
+  --a-o-sobre: #170d3a;
+  --a-c: #6d45e8;
+  --a-c-texto: #5531c9;
+  --a-c-sobre: #ffffff;
+}
+
+[data-acento='rosa'] {
+  --a-o: #ff6fae;
+  --a-o-texto: #ff93c3;
+  --a-o-sobre: #33061c;
+  --a-c: #d63677;
+  --a-c-texto: #a8195a;
+  --a-c-sobre: #ffffff;
+}
+
+[data-acento='turquesa'] {
+  --a-o: #2dd4c4;
+  --a-o-texto: #5fe0d4;
+  --a-o-sobre: #032624;
+  --a-c: #129c8e;
+  --a-c-texto: #0b6e64;
+  --a-c-sobre: #032624;
+}
+
 :root,
 [data-tema='oscuro'] {
-  --fondo: #121210;
-  --superficie-0: #0c0c0b;
-  --superficie: #1b1b18;
-  --superficie-2: #262521;
-  --superficie-3: #34332d;
-  --borde: #2f2e29;
-  --borde-fuerte: #75705f;
-  --texto: #f4f1e8;
-  --texto-2: #bdb8aa;
-  --texto-3: #9a9588;
-  --acento: #f2a43a;
-  --acento-texto: #f6b558;
-  --acento-suave: rgb(242 164 58 / 0.16);
-  --sobre-acento: #1d1305;
+  --fondo: #0f1115;
+  --superficie-0: #0a0b0e;
+  --superficie: #181a20;
+  --superficie-2: #22252c;
+  --superficie-3: #30343c;
+  --borde: #2a2d34;
+  --borde-fuerte: #6f7581;
+  --texto: #f2f4f8;
+  --texto-2: #b6bcc8;
+  --texto-3: #959baa;
+  --acento: var(--a-o);
+  --acento-texto: var(--a-o-texto);
+  --acento-suave: color-mix(in srgb, var(--a-o) 16%, transparent);
+  --sobre-acento: var(--a-o-sobre);
   --peligro: #ff7a6b;
   --sobre-peligro: #1d0603;
   --exito: #6fd99b;
   --exito-suave: rgb(111 217 155 / 0.14);
-  --nav-fondo: rgb(18 18 16 / 0.94);
+  --nav-fondo: rgb(15 17 21 / 0.94);
   --pista-vacia: rgb(255 255 255 / 0.22);
-  --aviso-fondo: #f4f1e8;
-  --aviso-texto: #14130f;
-  --aviso-accion: #8a4600;
+  --aviso-fondo: #f2f4f8;
+  --aviso-texto: #101217;
+  --aviso-accion: var(--a-c-texto);
   --portada-s: 30%;
   --portada-l: 25%;
   --portada-icono: 70%;
@@ -36,67 +94,67 @@
 }
 
 [data-tema='sol'] {
-  --fondo: #f7f4ec;
-  --superficie-0: #efebe0;
+  --fondo: #f4f5f7;
+  --superficie-0: #eceef2;
   --superficie: #ffffff;
-  --superficie-2: #ebe6d9;
-  --superficie-3: #dcd6c5;
-  --borde: #ddd7c8;
-  --borde-fuerte: #7d7768;
-  --texto: #12110d;
-  --texto-2: #46423a;
-  --texto-3: #5c574d;
-  --acento: #e58a12;
-  --acento-texto: #8f4700;
-  --acento-suave: rgb(229 138 18 / 0.16);
-  --sobre-acento: #1d1305;
+  --superficie-2: #e6e8ed;
+  --superficie-3: #d5d9e0;
+  --borde: #d8dbe2;
+  --borde-fuerte: #6b7280;
+  --texto: #0c0e13;
+  --texto-2: #3d4350;
+  --texto-3: #525968;
+  --acento: var(--a-c);
+  --acento-texto: var(--a-c-texto);
+  --acento-suave: color-mix(in srgb, var(--a-c) 14%, transparent);
+  --sobre-acento: var(--a-c-sobre);
   --peligro: #b42318;
   --sobre-peligro: #ffffff;
   --exito: #136c3a;
   --exito-suave: rgb(19 108 58 / 0.1);
-  --nav-fondo: rgb(247 244 236 / 0.95);
+  --nav-fondo: rgb(244 245 247 / 0.95);
   --pista-vacia: rgb(0 0 0 / 0.18);
-  --aviso-fondo: #1f1e1a;
-  --aviso-texto: #f4f1e8;
-  --aviso-accion: #f6b558;
+  --aviso-fondo: #1b1e25;
+  --aviso-texto: #f2f4f8;
+  --aviso-accion: var(--a-o-texto);
   --portada-s: 40%;
   --portada-l: 84%;
   --portada-icono: 32%;
-  --sombra: 0 10px 30px rgb(40 30 10 / 0.18);
-  --sombra-arte: 0 14px 34px rgb(40 30 10 / 0.25);
+  --sombra: 0 10px 30px rgb(15 20 35 / 0.16);
+  --sombra-arte: 0 14px 34px rgb(15 20 35 / 0.24);
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: light) {
   [data-tema='auto'] {
-    --fondo: #f7f4ec;
-    --superficie-0: #efebe0;
+    --fondo: #f4f5f7;
+    --superficie-0: #eceef2;
     --superficie: #ffffff;
-    --superficie-2: #ebe6d9;
-    --superficie-3: #dcd6c5;
-    --borde: #ddd7c8;
-    --borde-fuerte: #7d7768;
-    --texto: #12110d;
-    --texto-2: #46423a;
-    --texto-3: #5c574d;
-    --acento: #e58a12;
-    --acento-texto: #8f4700;
-    --acento-suave: rgb(229 138 18 / 0.16);
-    --sobre-acento: #1d1305;
+    --superficie-2: #e6e8ed;
+    --superficie-3: #d5d9e0;
+    --borde: #d8dbe2;
+    --borde-fuerte: #6b7280;
+    --texto: #0c0e13;
+    --texto-2: #3d4350;
+    --texto-3: #525968;
+    --acento: var(--a-c);
+    --acento-texto: var(--a-c-texto);
+    --acento-suave: color-mix(in srgb, var(--a-c) 14%, transparent);
+    --sobre-acento: var(--a-c-sobre);
     --peligro: #b42318;
     --sobre-peligro: #ffffff;
     --exito: #136c3a;
     --exito-suave: rgb(19 108 58 / 0.1);
-    --nav-fondo: rgb(247 244 236 / 0.95);
+    --nav-fondo: rgb(244 245 247 / 0.95);
     --pista-vacia: rgb(0 0 0 / 0.18);
-    --aviso-fondo: #1f1e1a;
-    --aviso-texto: #f4f1e8;
-    --aviso-accion: #f6b558;
+    --aviso-fondo: #1b1e25;
+    --aviso-texto: #f2f4f8;
+    --aviso-accion: var(--a-o-texto);
     --portada-s: 40%;
     --portada-l: 84%;
     --portada-icono: 32%;
-    --sombra: 0 10px 30px rgb(40 30 10 / 0.18);
-    --sombra-arte: 0 14px 34px rgb(40 30 10 / 0.25);
+    --sombra: 0 10px 30px rgb(15 20 35 / 0.16);
+    --sombra-arte: 0 14px 34px rgb(15 20 35 / 0.24);
     color-scheme: light;
   }
 }
@@ -105,7 +163,7 @@
   --fuente: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', Ubuntu, sans-serif;
   --nav-alto: 66px;
   --mini-alto: 64px;
-  --rp-color: hsl(32 35% 38%);
+  --rp-color: hsl(222 30% 34%);
 }
 
 /* ---------- Base ---------- */
@@ -858,8 +916,8 @@ body.reproduciendo .fila.sonando .fila-titulo::before {
   width: 112px;
   height: 112px;
   border-radius: 30px;
-  background: linear-gradient(145deg, var(--acento), #b8452c);
-  color: #1d1305;
+  background: linear-gradient(145deg, var(--acento), color-mix(in srgb, var(--acento) 55%, #000));
+  color: var(--sobre-acento);
   box-shadow: var(--sombra-arte);
 }
 
@@ -1635,6 +1693,77 @@ body.sin-red .franja-red {
   font-weight: 500;
   line-height: 1.3;
   text-align: center;
+}
+
+/* Muestras de color: cada botón lleva su data-acento y pinta su propio color. */
+.opciones-acento {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+
+.opcion-acento {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  border-radius: 14px;
+  color: var(--texto-2);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.opcion-acento[aria-checked='true'] {
+  color: var(--texto);
+}
+
+.muestra-color {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--a-o);
+  color: var(--a-o-sobre);
+  box-shadow: 0 0 0 3px var(--fondo), 0 0 0 3px transparent;
+  transition: box-shadow 0.15s ease;
+}
+
+.opcion-acento[aria-checked='true'] .muestra-color {
+  box-shadow: 0 0 0 3px var(--fondo), 0 0 0 5.5px var(--a-o);
+}
+
+.muestra-color .ico {
+  width: 22px;
+  height: 22px;
+}
+
+[data-tema='sol'] .muestra-color {
+  background: var(--a-c);
+  color: var(--a-c-sobre);
+}
+
+[data-tema='sol'] .opcion-acento[aria-checked='true'] .muestra-color {
+  box-shadow: 0 0 0 3px var(--fondo), 0 0 0 5.5px var(--a-c);
+}
+
+@media (prefers-color-scheme: light) {
+  [data-tema='auto'] .muestra-color {
+    background: var(--a-c);
+    color: var(--a-c-sobre);
+  }
+
+  [data-tema='auto'] .opcion-acento[aria-checked='true'] .muestra-color {
+    box-shadow: 0 0 0 3px var(--fondo), 0 0 0 5.5px var(--a-c);
+  }
+}
+
+@media (max-width: 340px) {
+  .opciones-acento {
+    grid-template-columns: repeat(3, 1fr);
+    row-gap: 8px;
+  }
 }
 
 .datos {

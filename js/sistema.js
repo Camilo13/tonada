@@ -57,7 +57,7 @@ export async function espacio() {
 
 // ---------- Tema ----------
 
-const COLOR_BARRA = { oscuro: '#121210', sol: '#f7f4ec' };
+const COLOR_BARRA = { oscuro: '#0f1115', sol: '#f4f5f7' };
 
 export const temaGuardado = () => localStorage.getItem('tonada-tema') || 'oscuro';
 
@@ -70,6 +70,26 @@ export function aplicarTema(t) {
   localStorage.setItem('tonada-tema', t);
   document.documentElement.dataset.tema = t;
   pintarBarra();
+}
+
+// Color de acento: los valores de cada uno están en css/app.css ([data-acento='…']).
+export const ACENTOS = [
+  ['azul', 'Azul'],
+  ['naranja', 'Naranja'],
+  ['verde', 'Verde'],
+  ['morado', 'Morado'],
+  ['rosa', 'Rosa'],
+  ['turquesa', 'Turquesa'],
+];
+
+export function acentoGuardado() {
+  const a = localStorage.getItem('tonada-acento');
+  return ACENTOS.some(([clave]) => clave === a) ? a : 'azul';
+}
+
+export function aplicarAcento(a) {
+  localStorage.setItem('tonada-acento', a);
+  document.documentElement.dataset.acento = a;
 }
 
 export function pintarBarra() {

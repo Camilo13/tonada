@@ -2,6 +2,7 @@
 (function () {
   try {
     document.documentElement.dataset.tema = localStorage.getItem('tonada-tema') || 'oscuro';
+    document.documentElement.dataset.acento = localStorage.getItem('tonada-acento') || 'azul';
   } catch (e) {
     /* sin almacenamiento: queda el tema oscuro */
   }
