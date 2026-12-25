@@ -1,0 +1,196 @@
+package io.github.camilo13.tonada.datos
+
+import io.github.camilo13.tonada.reglas.compararEspanol
+import io.github.camilo13.tonada.reglas.normalizar
+
+/**
+ * Las consultas de la biblioteca de la web (js/biblioteca.js), en Kotlin puro: agrupar por
+ * artista, álbum y carpeta, buscar y ordenar. Sin Android, para poder probarlas.
+ */
+
+/** Un artista o un álbum con sus canciones. La primera sirve de muestra para la carátula. */
+data class Grupo(val nombre: String, val canciones: List<Cancion>, val artista: String = "") {
+  val muestra: Cancion
+    get() = canciones.first()
+}
+
+data class Carpeta(val ruta: String, val nombre: String, val padre: String, val canciones: List<Cancion>)
+
+data class ListaArmada(val lista: Lista, val canciones: List<Cancion>)
+
+data class Resultados(
+  val canciones: List<Cancion> = emptyList(),
+  val artistas: List<Grupo> = emptyList(),
+  val albumes: List<Grupo> = emptyList(),
+  val listas: List<ListaArmada> = emptyList(),
+) {
+  val vacio: Boolean
+    get() = canciones.isEmpty() && artistas.isEmpty() && albumes.isEmpty() && listas.isEmpty()
+}
+
+const val VARIOS_ARTISTAS = "Varios artistas"
+
+private val porTituloComparador = Comparator<Cancion> { a, b -> compararEspanol(a.titulo, b.titulo) }
+
+/** Como en un álbum: por número de pista, y las que no tienen número al final, por título. */
+val ordenAlbum: Comparator<Cancion> = compareBy<Cancion> { it.pista ?: 999 }.then(porTituloComparador)
+
+fun porTitulo(canciones: List<Cancion>): List<Cancion> = canciones.sortedWith(porTituloComparador)
+
+fun recienAgregadas(canciones: List<Cancion>): List<Cancion> = canciones.sortedByDescending { it.agregada }
+
+private fun agrupar(canciones: List<Cancion>, clave: (Cancion) -> String?): Map<String, List<Cancion>> =
+  canciones.mapNotNull { c -> clave(c)?.trim()?.takeIf { it.isNotEmpty() }?.let { it to c } }.groupBy({ it.first }, { it.second })
+
+fun artistas(canciones: List<Cancion>): List<Grupo> =
+  agrupar(canciones) { it.artista }
+    .map { (nombre, cs) -> Grupo(nombre, cs) }
+    .sortedWith { a, b -> compararEspanol(a.nombre, b.nombre) }
+
+fun albumes(canciones: List<Cancion>): List<Grupo> =
+  agrupar(canciones) { it.album }
+    .map { (nombre, cs) ->
+      val quienes = cs.map { it.artista }.toSet()
+      Grupo(nombre, cs.sortedWith(ordenAlbum), artista = quienes.singleOrNull() ?: VARIOS_ARTISTAS)
+    }
+    .sortedWith { a, b -> compararEspanol(a.nombre, b.nombre) }
+
+/** Las carpetas del celular de donde vienen las canciones, con las de cada una como en el administrador de archivos. */
+fun carpetas(canciones: List<Cancion>): List<Carpeta> =
+  agrupar(canciones) { it.carpeta }
+    .map { (ruta, cs) ->
+      val partes = ruta.split('/')
+      Carpeta(
+        ruta = ruta,
+        nombre = partes.last(),
+        padre = partes.dropLast(1).joinToString(" / "),
+        canciones = cs.sortedWith { a, b -> compararEspanol(a.nombreArchivo, b.nombreArchivo) },
+      )
+    }
+    .sortedWith { a, b -> compararEspanol(a.nombre, b.nombre).takeIf { it != 0 } ?: compararEspanol(a.ruta, b.ruta) }
+
+/** Las de un artista, álbum por álbum (las sueltas al final). */
+fun deArtista(canciones: List<Cancion>, nombre: String): List<Cancion> =
+  canciones
+    .filter { it.artista.trim() == nombre }
+    .sortedWith(
+      compareBy<Cancion> { it.album == null }
+        .then { a, b -> if (a.album != null && b.album != null) compararEspanol(a.album, b.album) else 0 }
+        .then(ordenAlbum)
+    )
+
+fun favoritas(canciones: List<Cancion>): List<Cancion> =
+  canciones.filter { it.favorita }.sortedByDescending { it.favoritaEn }
+
+fun recientes(canciones: List<Cancion>, n: Int = 50): List<Cancion> =
+  canciones.filter { it.ultimaVez > 0 }.sortedByDescending { it.ultimaVez }.take(n)
+
+fun masEscuchadas(canciones: List<Cancion>, n: Int = 50): List<Cancion> =
+  canciones
+    .filter { it.reproducciones > 0 }
+    .sortedWith(compareByDescending<Cancion> { it.reproducciones }.thenByDescending { it.ultimaVez })
+    .take(n)
+
+/** Cada palabra tiene que aparecer, sin importar tildes, mayúsculas ni el orden. */
+fun buscar(
+  texto: String,
+  canciones: List<Cancion>,
+  artistas: List<Grupo>,
+  albumes: List<Grupo>,
+  listas: List<ListaArmada>,
+): Resultados {
+  val palabras = normalizar(texto).split(Regex("\\s+")).filter { it.isNotEmpty() }
+  if (palabras.isEmpty()) return Resultados()
+  fun coincide(vararg campos: String?): Boolean {
+    val todo = normalizar(campos.filterNotNull().joinToString(" "))
+    return palabras.all { it in todo }
+  }
+  return Resultados(
+    canciones = porTitulo(canciones.filter { coincide(it.titulo, it.artista, it.album) }),
+    artistas = artistas.filter { coincide(it.nombre) },
+    albumes = albumes.filter { coincide(it.nombre, it.artista) },
+    listas = listas.filter { coincide(it.lista.nombre) },
+  )
+}
+
+/**
+ * Los puestos nuevos al agregar canciones a una lista, como en la web: las que ya estaban no
+ * se repiten y las nuevas van al final, en el orden en que llegaron.
+ */
+fun nuevosPuestos(listaId: String, yaEstan: Collection<String>, ids: List<String>, desde: Int): List<ListaCancion> {
+  val vistas = HashSet(yaEstan)
+  return ids.filter { vistas.add(it) }.mapIndexed { i, id -> ListaCancion(listaId, desde + i, id) }
+}
+
+/** Lo que hay que escribir en la base para que quede igual a MediaStore. */
+data class Fusion(
+  /** Primero: soltar los números de MediaStore que cambian (en la base cada número es de una sola fila). */
+  val antes: List<Cancion>,
+  /** Después: las nuevas, las que cambiaron y las que ya no se encuentran. */
+  val despues: List<Cancion>,
+) {
+  val vacia: Boolean
+    get() = antes.isEmpty() && despues.isEmpty()
+}
+
+/**
+ * Junta lo que ya sabe Tonada con lo que hay hoy en MediaStore. Una canción se reconoce por su
+ * número de MediaStore (si sigue siendo el mismo archivo: mismo nombre o mismo tamaño) o, si
+ * Android se lo cambió, por su carpeta, nombre y tamaño: así no se pierden ♥ ni conteos. Las
+ * que ya no aparecen quedan como no encontradas, sin borrarse.
+ */
+fun fusionar(actuales: List<Cancion>, archivos: List<Archivo>, nuevoId: () -> String): Fusion {
+  val porNumero = actuales.filter { it.mediaStoreId != null }.associateBy { it.mediaStoreId!! }
+  val porArchivo = actuales.associateBy { Triple(it.rutaRelativa, it.nombreArchivo, it.tamano) }
+  val usadas = HashSet<String>()
+  val despues = mutableListOf<Cancion>()
+  for (a in archivos) {
+    val previa =
+      porNumero[a.mediaStoreId]?.takeIf { it.id !in usadas && (it.nombreArchivo == a.nombreArchivo || it.tamano == a.tamano) }
+        ?: porArchivo[Triple(a.rutaRelativa, a.nombreArchivo, a.tamano)]?.takeIf { it.id !in usadas }
+    val c =
+      if (previa == null) {
+        Cancion(
+          id = nuevoId(),
+          mediaStoreId = a.mediaStoreId,
+          rutaRelativa = a.rutaRelativa,
+          nombreArchivo = a.nombreArchivo,
+          tamano = a.tamano,
+          titulo = a.titulo,
+          artista = a.artista,
+          album = a.album,
+          albumId = a.albumId,
+          pista = a.pista,
+          duracionMs = a.duracionMs,
+          agregada = a.agregada,
+        )
+      } else {
+        previa.copy(
+          mediaStoreId = a.mediaStoreId,
+          rutaRelativa = a.rutaRelativa,
+          nombreArchivo = a.nombreArchivo,
+          tamano = a.tamano,
+          titulo = if (previa.editada) previa.titulo else a.titulo,
+          artista = if (previa.editada) previa.artista else a.artista,
+          album = if (previa.editada) previa.album else a.album,
+          albumId = a.albumId,
+          pista = a.pista,
+          duracionMs = a.duracionMs,
+          disponible = true,
+        )
+      }
+    usadas += c.id
+    if (c != previa) despues += c
+  }
+  for (c in actuales) {
+    if (c.id !in usadas && c.origen == Cancion.ORIGEN_CELULAR && (c.disponible || c.mediaStoreId != null)) {
+      despues += c.copy(disponible = false, mediaStoreId = null)
+    }
+  }
+  val previas = actuales.associateBy { it.id }
+  val antes =
+    despues.mapNotNull { c ->
+      previas[c.id]?.takeIf { it.mediaStoreId != null && it.mediaStoreId != c.mediaStoreId }?.copy(mediaStoreId = null)
+    }
+  return Fusion(antes, despues)
+}

@@ -1,0 +1,139 @@
+package io.github.camilo13.tonada.datos
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ConsultasTest {
+  private fun archivo(n: Long, nombre: String, tamano: Long = n * 1000, ruta: String = "Music/", titulo: String = nombre, artista: String = "X", album: String? = null, pista: Int? = null) =
+    Archivo(n, ruta, "$nombre.mp3", tamano, titulo, artista, album, 1, pista, 200_000, 1_000 * n)
+
+  private fun cancion(id: String, a: Archivo) =
+    Cancion(id, a.mediaStoreId, a.rutaRelativa, a.nombreArchivo, a.tamano, a.titulo, a.artista, a.album, a.albumId, a.pista, a.duracionMs, a.agregada)
+
+  private fun ids(): () -> String {
+    var n = 0
+    return { "nueva${++n}" }
+  }
+
+  @Test
+  fun `las nuevas entran con id propio`() {
+    val f = fusionar(emptyList(), listOf(archivo(1, "a"), archivo(2, "b")), ids())
+    assertEquals(listOf("nueva1", "nueva2"), f.despues.map { it.id })
+    assertTrue(f.antes.isEmpty())
+  }
+
+  @Test
+  fun `lo que no cambio no se vuelve a escribir`() {
+    val a = archivo(1, "a")
+    val f = fusionar(listOf(cancion("x", a)), listOf(a), ids())
+    assertTrue(f.vacia)
+  }
+
+  @Test
+  fun `si Android le cambia el numero se reconoce por el archivo y conserva el corazon`() {
+    val vieja = cancion("x", archivo(1, "a")).copy(favorita = true, reproducciones = 9)
+    val f = fusionar(listOf(vieja), listOf(archivo(50, "a", tamano = 1000)), ids())
+    val c = f.despues.single()
+    assertEquals("x", c.id)
+    assertEquals(50L, c.mediaStoreId)
+    assertTrue(c.favorita)
+    assertEquals(9, c.reproducciones)
+    // Antes de tomar el 50, suelta el 1.
+    assertEquals(listOf<Long?>(null), f.antes.map { it.mediaStoreId })
+  }
+
+  @Test
+  fun `un numero reusado por otro archivo no hereda el corazon`() {
+    val vieja = cancion("x", archivo(1, "a")).copy(favorita = true)
+    val f = fusionar(listOf(vieja), listOf(archivo(1, "otra", tamano = 777)), ids())
+    val nueva = f.despues.first { it.id == "nueva1" }
+    assertFalse(nueva.favorita)
+    val perdida = f.despues.first { it.id == "x" }
+    assertFalse(perdida.disponible)
+    assertEquals(null, perdida.mediaStoreId)
+    assertTrue(perdida.favorita) // si el archivo vuelve, vuelve con su ♥
+  }
+
+  @Test
+  fun `las que faltan quedan como no encontradas sin borrarse`() {
+    val f = fusionar(listOf(cancion("x", archivo(1, "a"))), emptyList(), ids())
+    val c = f.despues.single()
+    assertEquals("x", c.id)
+    assertFalse(c.disponible)
+  }
+
+  @Test
+  fun `la que vuelve recupera su lugar`() {
+    val perdida = cancion("x", archivo(1, "a")).copy(mediaStoreId = null, disponible = false, reproducciones = 3)
+    val f = fusionar(listOf(perdida), listOf(archivo(80, "a", tamano = 1000)), ids())
+    val c = f.despues.single()
+    assertEquals("x", c.id)
+    assertTrue(c.disponible)
+    assertEquals(3, c.reproducciones)
+  }
+
+  @Test
+  fun `dos que se intercambian el numero no chocan`() {
+    val a = cancion("a", archivo(1, "a"))
+    val b = cancion("b", archivo(2, "b"))
+    val f = fusionar(listOf(a, b), listOf(archivo(2, "a", tamano = 1000), archivo(1, "b", tamano = 2000)), ids())
+    assertEquals(setOf("a", "b"), f.antes.map { it.id }.toSet())
+    assertEquals(mapOf("a" to 2L, "b" to 1L), f.despues.associate { it.id to it.mediaStoreId })
+  }
+
+  @Test
+  fun `el nombre editado a mano no lo pisa MediaStore`() {
+    val editada = cancion("x", archivo(1, "a")).copy(titulo = "Mi nombre", editada = true)
+    val f = fusionar(listOf(editada), listOf(archivo(1, "a", titulo = "Otro")), ids())
+    assertTrue(f.vacia)
+  }
+
+  @Test
+  fun `artistas albumes y carpetas`() {
+    val cs =
+      listOf(
+        cancion("1", archivo(1, "z", artista = "Maná", album = "Sueños", pista = 2)),
+        cancion("2", archivo(2, "y", artista = "Maná", album = "Sueños", pista = 1)),
+        cancion("3", archivo(3, "x", artista = "Ábaco", album = "Sueños", ruta = "Download/WhatsApp/")),
+        cancion("4", archivo(4, "w", artista = "Ábaco")),
+      )
+    assertEquals(listOf("Ábaco", "Maná"), artistas(cs).map { it.nombre })
+    val album = albumes(cs).single()
+    assertEquals(VARIOS_ARTISTAS, album.artista)
+    assertEquals(listOf("2", "1", "3"), album.canciones.map { it.id })
+    val carpetas = carpetas(cs)
+    assertEquals(listOf("Music", "WhatsApp"), carpetas.map { it.nombre })
+    assertEquals("Download", carpetas[1].padre)
+    assertEquals(listOf("3", "4"), deArtista(cs, "Ábaco").map { it.id })
+  }
+
+  @Test
+  fun `buscar pide todas las palabras sin tildes`() {
+    val cs =
+      listOf(
+        cancion("1", archivo(1, "a", titulo = "Llorando se fue", artista = "Los Kjarkas")),
+        cancion("2", archivo(2, "b", titulo = "Fue mentira", artista = "Otro")),
+      )
+    val r = buscar("FUE kjarkas", cs, artistas(cs), albumes(cs), emptyList())
+    assertEquals(listOf("1"), r.canciones.map { it.id })
+    assertTrue(buscar("   ", cs, emptyList(), emptyList(), emptyList()).vacio)
+    assertEquals(listOf("2", "1"), buscar("fué", cs, emptyList(), emptyList(), emptyList()).canciones.map { it.id })
+  }
+
+  @Test
+  fun `el nombre del archivo da titulo y artista cuando no hay etiquetas`() {
+    assertEquals("Llorando se fue" to "Los Kjarkas", nombreYArtista("Los Kjarkas - Llorando se fue", null, "Los Kjarkas - Llorando se fue.mp3"))
+    assertEquals("Mi canción" to ARTISTA_DESCONOCIDO, nombreYArtista("Mi canción", "<unknown>", "grabacion.mp3"))
+    assertEquals("Tema" to "Grupo", nombreYArtista("Tema", "Grupo", "x.mp3"))
+    assertEquals("x" to ARTISTA_DESCONOCIDO, nombreYArtista(null, null, "x.mp3"))
+  }
+
+  @Test
+  fun `agregar a una lista no repite y sigue despues de la ultima`() {
+    val p = nuevosPuestos("l", yaEstan = listOf("a", "b"), ids = listOf("b", "c", "c", "d"), desde = 7)
+    assertEquals(listOf(ListaCancion("l", 7, "c"), ListaCancion("l", 8, "d")), p)
+    assertTrue(nuevosPuestos("l", listOf("a"), listOf("a"), 1).isEmpty())
+  }
+}

@@ -1,0 +1,483 @@
+package io.github.camilo13.tonada.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.camilo13.tonada.datos.Cancion
+import io.github.camilo13.tonada.datos.Resultados
+import io.github.camilo13.tonada.datos.Vista
+import io.github.camilo13.tonada.datos.buscar
+import io.github.camilo13.tonada.reglas.formatoTamano
+import io.github.camilo13.tonada.reglas.letraDe
+import io.github.camilo13.tonada.reglas.plural
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.util.Calendar
+
+/**
+ * Arriba de cada pestaña: el título grande, como la cabecera de la web, y a la derecha un botón.
+ * El margen de la barra del celular lo pone la pantalla, para que al bajar nada pase por debajo de la hora.
+ */
+@Composable
+private fun Cabecera(titulo: String, boton: (@Composable () -> Unit)? = null) {
+  Row(
+    Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 16.dp, bottom = 12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(titulo, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+    boton?.invoke()
+  }
+}
+
+private fun saludo(): String {
+  val hora = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+  return when (hora) {
+    in 5..11 -> "Buenos días"
+    in 12..18 -> "Buenas tardes"
+    else -> "Buenas noches"
+  }
+}
+
+// ---------- Inicio ----------
+
+@Composable
+fun PantallaInicio(vista: Vista, sinRestriccion: Boolean, margen: PaddingValues) {
+  val acciones = LocalAcciones.current
+  val nav = acciones.navegador
+  LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = margen) {
+    item(key = "cabecera") {
+      Cabecera(saludo()) { IconButton(onClick = { nav.ir(Ruta.Ajustes) }) { Icon(Iconos.ajustes, "Ajustes") } }
+    }
+    if (!sinRestriccion) item(key = "bateria") { AvisoBateria() }
+    if (vista.canciones.isEmpty()) {
+      item(key = "bienvenida") {
+        Vacio(
+          Iconos.nota,
+          "Tu música, siempre contigo",
+          "Aquí aparecen las canciones que ya tienes en el celular: las de WhatsApp, Bluetooth, Descargas o la tarjeta. Cuando llegue alguna, se verá sola.",
+        )
+      }
+      return@LazyColumn
+    }
+    item(key = "accesos") { Accesos(vista) }
+    item(key = "nuevas") {
+      val nuevas = vista.canciones.take(12)
+      Seccion("Agregadas hace poco", verTodas = { nav.abrirBiblioteca(Pestana.RECIENTES) }) {
+        Carrusel(nuevas, { it.id }) { c ->
+          Tarjeta(c.titulo, c.artista, { acciones.reproducir(nuevas, nuevas.indexOf(c), "Agregadas hace poco") }) { Portada(c, it, RoundedCornerShape(8.dp)) }
+        }
+      }
+    }
+    val artistas = vista.artistas.sortedByDescending { it.canciones.size }.take(12)
+    if (artistas.size > 1) {
+      item(key = "artistas") {
+        Seccion("Tus artistas", verTodas = { nav.abrirBiblioteca(Pestana.ARTISTAS) }, textoVerTodas = "Ver todos") {
+          Carrusel(artistas, { it.nombre }) { a ->
+            Tarjeta(a.nombre, plural(a.canciones.size, "canción", "canciones"), { nav.ir(Ruta.Artista(a.nombre)) }, redonda = true) {
+              Portada(a.muestra, it, CircleShape)
+            }
+          }
+        }
+      }
+    }
+    if (vista.recientes.size > 3) {
+      item(key = "volver") {
+        val pocas = vista.recientes.take(12)
+        Seccion("Volver a escuchar") {
+          Carrusel(pocas, { it.id }) { c ->
+            Tarjeta(c.titulo, c.artista, { acciones.reproducir(pocas, pocas.indexOf(c), "Escuchadas hace poco") }) { Portada(c, it, RoundedCornerShape(8.dp)) }
+          }
+        }
+      }
+    }
+    item(key = "pie") {
+      Text(
+        "${plural(vista.canciones.size, "canción", "canciones")} en el celular · ${formatoTamano(vista.tamanoTotal)}",
+        color = MaterialTheme.colorScheme.outline,
+        fontSize = 14.sp,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+      )
+    }
+  }
+}
+
+/** Los accesos rápidos de arriba: Me gusta, las escuchadas, las más escuchadas y las listas. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Accesos(vista: Vista) {
+  val nav = LocalAcciones.current.navegador
+  class Acceso(val titulo: String, val ruta: Ruta.Lista, val arte: @Composable (Modifier) -> Unit)
+  val accesos =
+    buildList {
+        add(Acceso("Me gusta", Ruta.Lista(Ruta.FAVORITAS)) { ArteDe(ArteEspecial.FAVORITAS, it, redondeo = 0) })
+        if (vista.recientes.isNotEmpty()) add(Acceso("Escuchadas hace poco", Ruta.Lista(Ruta.RECIENTES)) { ArteDe(ArteEspecial.RECIENTES, it, redondeo = 0) })
+        if (vista.masEscuchadas.isNotEmpty()) add(Acceso("Las que más escuchas", Ruta.Lista(Ruta.MAS)) { ArteDe(ArteEspecial.MAS, it, redondeo = 0) })
+        vista.listas.forEach { l -> add(Acceso(l.lista.nombre, Ruta.Lista(l.lista.id)) { ArteDeLista(l.canciones, it, redondeo = 0) }) }
+      }
+      .take(6)
+  FlowRow(
+    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+    maxItemsInEachRow = 2,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    accesos.forEach { a ->
+      Row(
+        Modifier.weight(1f)
+          .heightIn(min = 58.dp)
+          .clip(RoundedCornerShape(8.dp))
+          .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+          .clickable { nav.ir(a.ruta) },
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        a.arte(Modifier.size(58.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(a.titulo, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp, modifier = Modifier.padding(end = 8.dp))
+      }
+    }
+    if (accesos.size % 2 == 1) Spacer(Modifier.weight(1f))
+  }
+}
+
+// ---------- Buscar ----------
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
+  val acciones = LocalAcciones.current
+  val nav = acciones.navegador
+  val estado = LocalEstado.current
+  val foco = LocalFocusManager.current
+  var texto by rememberSaveable { mutableStateOf("") }
+  // Se busca un instante después de dejar de escribir, como en la web.
+  var consulta by remember { mutableStateOf(texto) }
+  LaunchedEffect(texto) {
+    delay(150)
+    consulta = texto.trim()
+  }
+  val r: Resultados = remember(consulta, vista) { buscar(consulta, vista.canciones, vista.artistas, vista.albumes, vista.listas) }
+
+  LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = margen) {
+    item(key = "cabecera") { Cabecera("Buscar") }
+    item(key = "entrada") {
+      OutlinedTextField(
+        value = texto,
+        onValueChange = { texto = it },
+        placeholder = { Text("¿Qué quieres escuchar?") },
+        leadingIcon = { Icon(Iconos.buscar, null) },
+        trailingIcon = {
+          if (texto.isNotEmpty()) IconButton(onClick = { texto = "" }) { Icon(Iconos.cerrar, "Borrar") }
+        },
+        singleLine = true,
+        shape = RoundedCornerShape(8.dp),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { foco.clearFocus() }),
+        colors =
+          OutlinedTextFieldDefaults.colors(
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            unfocusedBorderColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+          ),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+      )
+    }
+    when {
+      vista.canciones.isEmpty() ->
+        item(key = "vacio") {
+          Vacio(Iconos.buscar, "Todavía no hay canciones", "Cuando tengas música en el celular, aquí podrás buscarla por nombre, artista o álbum.")
+        }
+      consulta.isEmpty() -> {
+        val artistas = vista.artistas.sortedByDescending { it.canciones.size }.take(30)
+        item(key = "chips") {
+          Seccion("Tus artistas") {
+            FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              artistas.forEach { a -> SuggestionChip(onClick = { nav.ir(Ruta.Artista(a.nombre)) }, label = { Text(a.nombre) }) }
+            }
+          }
+        }
+      }
+      r.vacio ->
+        item(key = "nada") {
+          Vacio(
+            Iconos.buscar,
+            "No tienes «$consulta» en el celular",
+            "Busca por el nombre de la canción, el artista o el álbum. Las canciones que te lleguen o descargues aparecen solas.",
+          )
+        }
+      else -> {
+        if (r.artistas.isNotEmpty()) {
+          item(key = "t-artistas") { Titulo("Artistas") }
+          items(r.artistas.take(5), key = { "a:" + it.nombre }) { a ->
+            FilaEnlace(a.nombre, plural(a.canciones.size, "canción", "canciones"), { nav.ir(Ruta.Artista(a.nombre)) }, redonda = true) { Portada(a.muestra, it, CircleShape) }
+          }
+        }
+        if (r.canciones.isNotEmpty()) {
+          val origen = "Búsqueda «$consulta»"
+          val canciones = r.canciones.take(100)
+          item(key = "t-canciones") { Titulo("Canciones") }
+          itemsIndexed(canciones, key = { _, c -> "c:" + c.id }) { i, c ->
+            FilaCancion(c, suena = c.id == estado.idActual, alTocar = { acciones.reproducir(canciones, i, origen) })
+          }
+        }
+        if (r.albumes.isNotEmpty()) {
+          item(key = "t-albumes") { Titulo("Álbumes") }
+          items(r.albumes.take(5), key = { "l:" + it.nombre }) { a ->
+            FilaEnlace(a.nombre, a.artista, { nav.ir(Ruta.Album(a.nombre)) }) { Portada(a.muestra, it) }
+          }
+        }
+        if (r.listas.isNotEmpty()) {
+          item(key = "t-listas") { Titulo("Listas") }
+          items(r.listas, key = { "p:" + it.lista.id }) { l ->
+            FilaEnlace(l.lista.nombre, plural(l.canciones.size, "canción", "canciones"), { nav.ir(Ruta.Lista(l.lista.id)) }) { ArteDeLista(l.canciones, it) }
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun Titulo(texto: String) {
+  Text(texto, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 8.dp))
+}
+
+// ---------- Biblioteca ----------
+
+@Composable
+fun PantallaBiblioteca(vista: Vista, margen: PaddingValues) {
+  val acciones = LocalAcciones.current
+  val nav = acciones.navegador
+  val pestana = nav.pestanaBiblioteca
+  Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Cabecera("Biblioteca")
+    Row(
+      Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Pestana.entries.forEach { p ->
+        FilterChip(selected = p == pestana, onClick = { nav.pestanaBiblioteca = p }, label = { Text(p.nombre) })
+      }
+    }
+    Spacer(Modifier.height(4.dp))
+    Box(Modifier.weight(1f)) {
+      when (pestana) {
+        Pestana.RECIENTES -> ListaDeCanciones(vista.canciones, "Recientes", margen)
+        Pestana.CANCIONES -> ListaConLetras(vista.porTitulo, "Todas las canciones", margen)
+        Pestana.ARTISTAS ->
+          LazyColumn(Modifier.fillMaxSize(), contentPadding = margen) {
+            if (vista.artistas.isEmpty()) item { Vacio(Iconos.persona, "Todavía no hay artistas") }
+            items(vista.artistas, key = { it.nombre }) { a ->
+              FilaEnlace(a.nombre, plural(a.canciones.size, "canción", "canciones"), { nav.ir(Ruta.Artista(a.nombre)) }, redonda = true) { Portada(a.muestra, it, CircleShape) }
+            }
+          }
+        Pestana.ALBUMES ->
+          LazyVerticalGrid(
+            GridCells.Adaptive(146.dp),
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = margen.calculateBottomPadding() + 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+          ) {
+            if (vista.albumes.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Vacio(Iconos.disco, "Todavía no hay álbumes", "Aparecen cuando las canciones dicen de qué álbum son.") }
+            items(vista.albumes, key = { it.nombre }) { a ->
+              TarjetaRejilla(a.nombre, a.artista, { nav.ir(Ruta.Album(a.nombre)) }) { Portada(a.muestra, it, RoundedCornerShape(8.dp)) }
+            }
+          }
+        Pestana.LISTAS ->
+          LazyColumn(Modifier.fillMaxSize(), contentPadding = margen) {
+            item(key = "crear") {
+              Row(
+                Modifier.fillMaxWidth().clickable { acciones.capa = Capa.NuevaLista(abrir = true) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                ArteNueva(Modifier.size(50.dp))
+                Spacer(Modifier.width(12.dp))
+                Text("Crear una lista", fontWeight = FontWeight.SemiBold)
+              }
+            }
+            item(key = "favoritas") {
+              FilaEnlace("Me gusta", plural(vista.favoritas.size, "canción", "canciones"), { nav.ir(Ruta.Lista(Ruta.FAVORITAS)) }) { ArteDe(ArteEspecial.FAVORITAS, it) }
+            }
+            item(key = "recientes") {
+              FilaEnlace("Escuchadas hace poco", plural(vista.recientes.size, "canción", "canciones"), { nav.ir(Ruta.Lista(Ruta.RECIENTES)) }) { ArteDe(ArteEspecial.RECIENTES, it) }
+            }
+            item(key = "mas") {
+              FilaEnlace("Las que más escuchas", plural(vista.masEscuchadas.size, "canción", "canciones"), { nav.ir(Ruta.Lista(Ruta.MAS)) }) { ArteDe(ArteEspecial.MAS, it) }
+            }
+            items(vista.listas, key = { it.lista.id }) { l ->
+              FilaEnlace(l.lista.nombre, plural(l.canciones.size, "canción", "canciones"), { nav.ir(Ruta.Lista(l.lista.id)) }) { ArteDeLista(l.canciones, it) }
+            }
+          }
+        Pestana.CARPETAS ->
+          LazyColumn(Modifier.fillMaxSize(), contentPadding = margen) {
+            if (vista.carpetas.isEmpty()) item { Vacio(Iconos.carpeta, "Todavía no hay carpetas") }
+            items(vista.carpetas, key = { it.ruta }) { c ->
+              val cuantas = plural(c.canciones.size, "canción", "canciones")
+              FilaEnlace(c.nombre, if (c.padre.isNotEmpty()) "$cuantas · en ${c.padre}" else cuantas, { nav.ir(Ruta.Carpeta(c.ruta)) }) { ArteDe(ArteEspecial.CARPETA, it) }
+            }
+          }
+      }
+    }
+  }
+}
+
+@Composable
+private fun TarjetaRejilla(titulo: String, sub: String?, alTocar: () -> Unit, arte: @Composable (Modifier) -> Unit) {
+  Column(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = alTocar)) {
+    arte(Modifier.fillMaxWidth().aspectRatio(1f))
+    Spacer(Modifier.height(10.dp))
+    Text(titulo, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 19.sp)
+    if (sub != null) Text(sub, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+  }
+}
+
+@Composable
+private fun ListaDeCanciones(
+  canciones: List<Cancion>,
+  origen: String,
+  margen: PaddingValues,
+  estadoLista: LazyListState = rememberLazyListState(),
+  conLetras: Boolean = false,
+) {
+  val acciones = LocalAcciones.current
+  val estado = LocalEstado.current
+  LazyColumn(Modifier.fillMaxSize(), state = estadoLista, contentPadding = margen) {
+    item(key = "barra") { BarraTodas(canciones, origen, estado.aleatorio && estado.origen == origen) }
+    if (canciones.isEmpty()) item(key = "vacio") { Vacio(Iconos.nota, "Todavía no hay canciones") }
+    itemsIndexed(canciones, key = { _, c -> c.id }) { i, c ->
+      FilaCancion(c, suena = c.id == estado.idActual, alTocar = { acciones.reproducir(canciones, i, origen) }, margenDerecho = if (conLetras) 26.dp else 4.dp)
+    }
+  }
+}
+
+/**
+ * Canciones de la A a la Z con la barra de letras a la derecha: tocar o arrastrar sobre una
+ * letra salta a las canciones que empiezan por ella, como en la web.
+ */
+@Composable
+private fun ListaConLetras(canciones: List<Cancion>, origen: String, margen: PaddingValues) {
+  val estadoLista = rememberLazyListState()
+  val alcance = rememberCoroutineScope()
+  val primeras by remember(canciones) {
+    derivedStateOf {
+      val m = LinkedHashMap<String, Int>()
+      canciones.forEachIndexed { i, c -> m.putIfAbsent(letraDe(c.titulo), i) }
+      m
+    }
+  }
+  val letras = primeras.keys.toList()
+  var burbuja by remember { mutableStateOf<String?>(null) }
+  Box(Modifier.fillMaxSize()) {
+    ListaDeCanciones(canciones, origen, margen, estadoLista, conLetras = letras.size >= 3)
+    if (letras.size >= 3) {
+      var alto by remember { mutableIntStateOf(1) }
+      fun ir(y: Float) {
+        val i = (y / alto * letras.size).toInt().coerceIn(0, letras.lastIndex)
+        val l = letras[i]
+        burbuja = l
+        // +1 por la barra de arriba (cuántas son y los botones).
+        alcance.launch { estadoLista.scrollToItem(primeras.getValue(l) + 1) }
+      }
+      Column(
+        Modifier.align(Alignment.CenterEnd)
+          .padding(top = 56.dp, bottom = margen.calculateBottomPadding() + 8.dp, end = 2.dp)
+          .fillMaxHeight()
+          .width(24.dp)
+          .onSizeChanged { alto = it.height.coerceAtLeast(1) }
+          .pointerInput(letras) {
+            detectVerticalDragGestures(
+              onDragStart = { ir(it.y) },
+              onDragEnd = { burbuja = null },
+              onDragCancel = { burbuja = null },
+            ) { cambio, _ -> ir(cambio.position.y) }
+          }
+          .pointerInput(letras) {
+            detectTapGestures(onTap = {
+              ir(it.y)
+              alcance.launch {
+                delay(500)
+                burbuja = null
+              }
+            })
+          },
+        verticalArrangement = Arrangement.SpaceEvenly,
+        horizontalAlignment = Alignment.CenterHorizontally,
+      ) {
+        letras.forEach { l -> Text(l, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+      }
+      burbuja?.let { l ->
+        Box(
+          Modifier.align(Alignment.Center).size(72.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+          contentAlignment = Alignment.Center,
+        ) {
+          Text(l, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools">
+
+  <!-- «Música y audio»: para ver las canciones del celular (Android 13 o más nuevo). -->
+  <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+  <!-- Lo mismo en Android 8 a 12. -->
+  <uses-permission
+    android:name="android.permission.READ_EXTERNAL_STORAGE"
+    android:maxSdkVersion="32" />
+  <!-- El servicio de reproducción en primer plano. Estos no se le preguntan a la persona. -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+  <!-- Que el celular no se duerma a la mitad de una canción con la pantalla apagada. -->
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <!-- Sin INTERNET: en la Etapa 1 nada sale del celular. -->
+
+  <!-- Respaldo apagado por ahora: en Android 11 o más viejo con allowBackup y fullBackupContent;
+       en 12 o más nuevo, con las reglas de xml/respaldo.xml. -->
+  <application
+    android:name=".TonadaApp"
+    android:allowBackup="false"
+    android:dataExtractionRules="@xml/respaldo"
+    android:fullBackupContent="false"
+    android:icon="@mipmap/ic_launcher"
+    android:label="${nombreApp}"
+    android:roundIcon="@mipmap/ic_launcher"
+    android:supportsRtl="true"
+    android:theme="@style/Tema">
+
+    <activity
+      android:name=".ui.MainActivity"
+      android:exported="true"
+      android:launchMode="singleTop">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+
+    <!-- El reproductor. Va exportado porque la notificación, la pantalla bloqueada, los
+         audífonos Bluetooth y el carro se conectan a él. No lleva permiso porque esos
+         controles no tendrían cómo pedirlo: las órdenes propias de Tonada solo se le dan a
+         Android y a la propia app (TonadaService.onConnectAsync). -->
+    <service
+      android:name=".reproductor.TonadaService"
+      android:exported="true"
+      android:foregroundServiceType="mediaPlayback"
+      tools:ignore="ExportedService">
+      <intent-filter>
+        <action android:name="androidx.media3.session.MediaLibraryService" />
+        <action android:name="android.media.browse.MediaBrowserService" />
+      </intent-filter>
+    </service>
+
+    <!-- Reanudar: el botón de play de los audífonos o del panel de música vuelve a arrancar
+         Tonada donde iba, aunque HiOS la haya cerrado o el celular se haya reiniciado. -->
+    <receiver
+      android:name="androidx.media3.session.MediaButtonReceiver"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MEDIA_BUTTON" />
+      </intent-filter>
+    </receiver>
+  </application>
+</manifest>
