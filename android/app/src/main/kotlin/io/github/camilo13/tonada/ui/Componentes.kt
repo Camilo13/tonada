@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,6 +35,11 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -257,7 +263,20 @@ fun Tarjeta(titulo: String, sub: String?, alTocar: () -> Unit, redonda: Boolean 
 
 @Composable
 fun <T> Carrusel(elementos: List<T>, llave: (T) -> Any, contenido: @Composable (T) -> Unit) {
+  val estado = rememberLazyListState()
+  // Una lista se queda en la tarjeta que mostraba, por su llave: la que llega de primera (una
+  // canción compartida) quedaría escondida a la izquierda. Al cambiar la primera, se vuelve al
+  // principio; al volver a la pantalla no, porque la primera es la misma de antes.
+  val primera = elementos.firstOrNull()?.let { llave(it).toString() }
+  var vistaPrimera by rememberSaveable { mutableStateOf(primera) }
+  LaunchedEffect(primera) {
+    if (primera != vistaPrimera) {
+      if (vistaPrimera != null) estado.scrollToItem(0)
+      vistaPrimera = primera
+    }
+  }
   LazyRow(
+    state = estado,
     contentPadding = PaddingValues(horizontal = 16.dp),
     horizontalArrangement = Arrangement.spacedBy(14.dp),
   ) {

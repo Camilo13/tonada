@@ -41,6 +41,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -74,19 +76,37 @@ import androidx.navigation3.ui.NavDisplay
 import io.github.camilo13.tonada.contenedor
 import io.github.camilo13.tonada.datos.Apariencia
 import io.github.camilo13.tonada.datos.Cancion
+import io.github.camilo13.tonada.datos.PERMISO_MUSICA
+import io.github.camilo13.tonada.datos.puedeLeerMusica
+import io.github.camilo13.tonada.importar.Evento
+import io.github.camilo13.tonada.importar.Pedido
+import io.github.camilo13.tonada.importar.pedidoDe
 import io.github.camilo13.tonada.reglas.Apagado
 import io.github.camilo13.tonada.reglas.Modo
 import io.github.camilo13.tonada.reproductor.Comandos
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * La única ventana de Tonada. Pide el permiso de la música la primera vez y después muestra
  * Inicio, Buscar y Biblioteca, con el mini reproductor siempre abajo.
  */
 class MainActivity : ComponentActivity() {
+  /** En Android 9 o antes, lo compartido espera aquí mientras se pide el permiso de guardar. */
+  private var esperando: Pedido? = null
+
+  private val pedirGuardar =
+    registerForActivityResult(ActivityResultContracts.RequestPermission()) { dio ->
+      val pedido = esperando ?: return@registerForActivityResult
+      esperando = null
+      if (dio) contenedor.importador.recibir(pedido) else contenedor.importador.sinPermisoParaGuardar()
+    }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     // Barras del sistema transparentes y con íconos claros, sobre el fondo oscuro.
     enableEdgeToEdge(
@@ -94,6 +114,8 @@ class MainActivity : ComponentActivity() {
       navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
     )
     super.onCreate(savedInstanceState)
+    // Al girar o al volver después de que Android cerró la app, lo compartido ya se guardó.
+    if (savedInstanceState == null) recibir(intent)
     val preferencias = contenedor.preferencias
     setContent {
       // El modo y el color guardados llegan en un instante; mientras, se ve el fondo de la ventana.
@@ -104,6 +126,27 @@ class MainActivity : ComponentActivity() {
           Pantalla(a)
         }
       }
+    }
+  }
+
+  /** Si Tonada ya estaba abierta, lo compartido llega aquí, con las mismas revisiones. */
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    recibir(intent)
+  }
+
+  /** Compartir → Tonada y Abrir con → Tonada. Lo demás (el ícono, el panel de música) no trae nada. */
+  private fun recibir(intent: Intent) {
+    // Desde «Recientes» Android repite lo que abrió la app la primera vez: eso ya se guardó.
+    if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+    val pedido = pedidoDe(this, intent) ?: return
+    val permiso = Manifest.permission.WRITE_EXTERNAL_STORAGE
+    if (Build.VERSION.SDK_INT < 29 && ContextCompat.checkSelfPermission(this, permiso) != PackageManager.PERMISSION_GRANTED) {
+      esperando = pedido
+      pedirGuardar.launch(permiso)
+    } else {
+      contenedor.importador.recibir(pedido)
     }
   }
 
@@ -121,12 +164,6 @@ class MainActivity : ComponentActivity() {
   }
 }
 
-private val PERMISO_MUSICA =
-  if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
-
-private fun tienePermiso(c: Context) =
-  ContextCompat.checkSelfPermission(c, PERMISO_MUSICA) == PackageManager.PERMISSION_GRANTED
-
 fun abrirAjustesDeLaApp(c: Context) {
   c.startActivity(
     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", c.packageName, null))
@@ -137,11 +174,11 @@ fun abrirAjustesDeLaApp(c: Context) {
 @Composable
 private fun Pantalla(apariencia: Apariencia) {
   val contexto = LocalContext.current
-  var permiso by remember { mutableStateOf(tienePermiso(contexto)) }
+  var permiso by remember { mutableStateOf(puedeLeerMusica(contexto)) }
   var sinRestriccion by remember { mutableStateOf(true) }
   // Al volver de los ajustes del celular se revisa otra vez.
   LifecycleResumeEffect(Unit) {
-    permiso = tienePermiso(contexto)
+    permiso = puedeLeerMusica(contexto)
     sinRestriccion = contexto.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(contexto.packageName)
     onPauseOrDispose {}
   }
@@ -215,18 +252,26 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
   val avisos = remember { SnackbarHostState() }
   val estadoNav = rememberEstadoNavegacion()
   val navegador = remember(estadoNav) { Navegador(estadoNav) }
-  val acciones =
-    remember(navegador) {
-      Acciones({ controladorActual }, biblioteca, alcance, navegador) { texto, ms ->
-        alcance.launch {
-          avisos.currentSnackbarData?.dismiss()
-          // Se quita solo a los [ms]: cancelar la espera quita el aviso.
-          val mostrando = launch { avisos.showSnackbar(texto, duration = SnackbarDuration.Indefinite) }
-          delay(ms)
-          mostrando.cancel()
-        }
+  // Un aviso nuevo reemplaza al que se ve, aunque lleguen los dos en el mismo instante (si no,
+  // el segundo esperaría en fila a que se acabe el primero). Se quita solo a los [ms].
+  val avisar: (String, Long, String?, () -> Unit) -> Unit =
+    remember(avisos) {
+      var ultimo: Job? = null
+      { texto, ms, accion, alTocar ->
+        ultimo?.cancel()
+        ultimo =
+          alcance.launch {
+            val r =
+              withTimeoutOrNull(ms) { avisos.showSnackbar(texto, actionLabel = accion, duration = SnackbarDuration.Indefinite) }
+            if (r == SnackbarResult.ActionPerformed) alTocar()
+          }
       }
     }
+  val acciones =
+    remember(navegador) {
+      Acciones({ controladorActual }, biblioteca, alcance, navegador) { texto, ms -> avisar(texto, ms, null) {} }
+    }
+  RecibirCompartido(acciones, navegador, { controladorActual }, avisar)
 
   CompositionLocalProvider(LocalAcciones provides acciones, LocalEstado provides estado) {
    Box(Modifier.fillMaxSize()) {
@@ -293,6 +338,52 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
    }
     acciones.menu?.let { c -> MenuCancion(vista?.cancion(c.id) ?: c, acciones.menuEnLista) { acciones.menu = null } }
     vista?.let { Capas(it) }
+  }
+}
+
+/** Cómo dice la web de dónde viene lo que suena, cuando llega compartido. */
+private const val ORIGEN_COMPARTIDA = "Compartida contigo"
+
+/**
+ * Lo que llega por Compartir o Abrir con: se va a Inicio con todo cerrado y se dice qué pasó,
+ * con «Escuchar» si fue una sola. Si fue «Abrir con», suena enseguida en el reproductor grande.
+ */
+@Composable
+private fun RecibirCompartido(
+  acciones: Acciones,
+  navegador: Navegador,
+  controlador: () -> MediaController?,
+  avisar: (String, Long, String?, () -> Unit) -> Unit,
+) {
+  val importador = LocalContext.current.contenedor.importador
+  LaunchedEffect(importador) {
+    importador.eventos.collect { e ->
+      when (e) {
+        is Evento.Guardando -> {
+          acciones.menu = null
+          acciones.capa = null
+          acciones.reproductorAbierto = false
+          navegador.alInicio()
+          // Se queda hasta que llega el resultado, que lo reemplaza.
+          avisar(e.texto, 120_000, null) {}
+        }
+        is Evento.Listo -> {
+          val c = e.cancion
+          if (e.abrir && c != null) {
+            // Recién abierta, la conexión con el reproductor tarda un instante.
+            snapshotFlow { controlador() }.first { it != null }
+            acciones.reproducir(listOf(c), 0, ORIGEN_COMPARTIDA)
+            acciones.reproductorAbierto = true
+          }
+          // El resultado reemplaza al «Guardando…». Si ya suena, no hace falta el botón.
+          if (c != null && !e.abrir) {
+            avisar(e.texto, e.ms, "Escuchar") { acciones.reproducir(listOf(c), 0, ORIGEN_COMPARTIDA) }
+          } else {
+            avisar(e.texto, e.ms, null) {}
+          }
+        }
+      }
+    }
   }
 }
 

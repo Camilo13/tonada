@@ -10,6 +10,8 @@
   canciones con el buscador, cámbiales el nombre o elimínalas (las canciones no se borran).
 - Cambia el nombre, el artista o el álbum de una canción desde su ⋮.
 - Ajustes (la rueda de Inicio): Oscuro, Modo sol o Automático, y seis colores para la app.
+- Compártele audios o videos desde WhatsApp o Archivos (*Compartir → Tonada*): quedan en
+  Música/Tonada, y de los videos solo el sonido. También sirve *Abrir con → Tonada*.
 - No toca tus canciones, tus listas ni tus favoritas de la Tonada de siempre.
 
 Para instalarla: descarga **TonadaNueva.apk** en el celular y ábrela. Android puede pedir permiso

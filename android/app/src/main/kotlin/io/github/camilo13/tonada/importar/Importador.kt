@@ -1,0 +1,465 @@
+package io.github.camilo13.tonada.importar
+
+import android.Manifest
+import android.content.ContentUris
+import android.content.ContentValues
+import android.content.Context
+import android.content.pm.PackageManager
+import android.media.MediaCodec
+import android.media.MediaCodecList
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.media.MediaMetadataRetriever
+import android.media.MediaMuxer
+import android.media.MediaScannerConnection
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.ParcelFileDescriptor
+import android.os.StatFs
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import android.system.ErrnoException
+import android.system.OsConstants
+import android.util.Log
+import androidx.annotation.RequiresApi
+import androidx.core.content.ContextCompat
+import io.github.camilo13.tonada.datos.Biblioteca
+import io.github.camilo13.tonada.datos.CARPETA_TONADA
+import io.github.camilo13.tonada.datos.Cancion
+import io.github.camilo13.tonada.datos.nombreYArtista
+import io.github.camilo13.tonada.datos.puedeLeerMusica
+import io.github.camilo13.tonada.datos.yaLaConvirtio
+import io.github.camilo13.tonada.datos.yaLaTiene
+import io.github.camilo13.tonada.reglas.BYTES_PARA_RECONOCER
+import io.github.camilo13.tonada.reglas.Caja
+import io.github.camilo13.tonada.reglas.Contenido
+import io.github.camilo13.tonada.reglas.Formato
+import io.github.camilo13.tonada.reglas.Llegada
+import io.github.camilo13.tonada.reglas.SIN_PERMISO_PARA_GUARDAR
+import io.github.camilo13.tonada.reglas.avisoDeLlegada
+import io.github.camilo13.tonada.reglas.nombreLibre
+import io.github.camilo13.tonada.reglas.nombreParaGuardar
+import io.github.camilo13.tonada.reglas.reconocer
+import io.github.camilo13.tonada.reglas.textoGuardando
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.nio.ByteBuffer
+import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/** Lo que la pantalla tiene que mostrar mientras llega lo compartido y cuando termina. */
+sealed interface Evento {
+  data class Guardando(val texto: String) : Evento
+
+  /** [cancion] es la que suena con «Escuchar» (o enseguida, si era «Abrir con»). */
+  data class Listo(val texto: String, val ms: Long, val cancion: Cancion?, val abrir: Boolean) : Evento
+}
+
+/**
+ * Guarda en Música/Tonada lo que comparten con Tonada, como hace la web (js/importar.js): los
+ * audios tal cual y de los videos solo el sonido. Si ya estaba en la biblioteca no lo copia otra
+ * vez. Corre en el alcance de la app, así que termina aunque se gire o se cierre la pantalla.
+ */
+class Importador(private val contexto: Context, private val biblioteca: Biblioteca, private val alcance: CoroutineScope) {
+  private val canal = Channel<Evento>(Channel.UNLIMITED)
+
+  /** Los avisos, en orden. Si la pantalla no está, esperan a que vuelva. */
+  val eventos: Flow<Evento> = canal.receiveAsFlow()
+
+  private val turno = Mutex()
+
+  fun recibir(pedido: Pedido) {
+    alcance.launch(Dispatchers.IO) { turno.withLock { procesar(pedido) } }
+  }
+
+  /** En Android 9 o antes, si la persona no dejó guardar archivos. */
+  fun sinPermisoParaGuardar() {
+    canal.trySend(Evento.Listo(SIN_PERMISO_PARA_GUARDAR, 10_000, null, false))
+  }
+
+  /** Lo que pasó con un archivo, con lo necesario para encontrarlo después en la biblioteca. */
+  private sealed interface Paso {
+    data class Guardada(val numero: Long, val titulo: String) : Paso
+
+    data class Tenia(val cancion: Cancion) : Paso
+
+    data class Otra(val llegada: Llegada) : Paso
+  }
+
+  private suspend fun procesar(p: Pedido) {
+    if (Build.VERSION.SDK_INT < 29 && !puedeEscribir()) {
+      sinPermisoParaGuardar()
+      return
+    }
+    // Sin el permiso de la música no se lee la biblioteca: se guarda igual y se verá al darlo.
+    val leer = puedeLeerMusica(contexto)
+    val conocidas =
+      if (leer) {
+        biblioteca.sincronizar()
+        biblioteca.cancionesAhora()
+      } else {
+        emptyList()
+      }
+    val pasos =
+      p.uris.mapIndexed { i, uri ->
+        canal.trySend(Evento.Guardando(textoGuardando(i + 1, p.uris.size, p.abrir)))
+        try {
+          guardar(uri, conocidas)
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          // Sin el nombre ni la dirección: solo qué clase de falla fue.
+          Log.w(TAG, "No se pudo guardar un audio compartido: ${e.javaClass.simpleName}")
+          Paso.Otra(if (faltaEspacio(e)) Llegada.SinEspacio else Llegada.NoLlego)
+        }
+      }
+    val numeros = pasos.filterIsInstance<Paso.Guardada>().map { it.numero }.toSet()
+    val nuevas =
+      if (numeros.isNotEmpty() && leer) {
+        biblioteca.sincronizar()
+        biblioteca.cancionesAhora().filter { it.mediaStoreId in numeros }.associateBy { it.mediaStoreId }
+      } else {
+        emptyMap()
+      }
+    val llegadas =
+      pasos.ifEmpty { listOf(Paso.Otra(Llegada.NoLlego)) }.map {
+        when (it) {
+          is Paso.Guardada -> Llegada.Nueva(nuevas[it.numero]?.titulo ?: it.titulo)
+          is Paso.Tenia -> Llegada.YaEstaba(it.cancion.titulo)
+          is Paso.Otra -> it.llegada
+        }
+      }
+    val aviso = avisoDeLlegada(llegadas)
+    val cancion =
+      when (val una = pasos.singleOrNull()) {
+        is Paso.Guardada -> nuevas[una.numero]
+        is Paso.Tenia -> una.cancion
+        else -> null
+      }
+    canal.trySend(Evento.Listo(aviso.texto, aviso.ms, cancion.takeIf { aviso.escuchar }, p.abrir))
+  }
+
+  private suspend fun guardar(uri: Uri, conocidas: List<Cancion>): Paso {
+    val (nombre, tamano) = datosDe(uri)
+    if (tamano != null && tamano > MAXIMO_BYTES) return Paso.Otra(Llegada.NoSeReproduce)
+    yaLaTiene(conocidas, tamano, nombre)?.let { return Paso.Tenia(it) }
+    val flujo = contexto.contentResolver.openInputStream(uri) ?: return Paso.Otra(Llegada.NoLlego)
+    return flujo.use {
+      val cabecera = leerCabecera(it)
+      if (cabecera.isEmpty()) return@use Paso.Otra(Llegada.NoLlego)
+      when (val c = reconocer(cabecera)) {
+        Contenido.NoEsAudio -> Paso.Otra(Llegada.NoEsAudio)
+        is Contenido.Audio -> guardarAudio(uri, it, cabecera, c.formato, nombre, tamano, conocidas)
+        is Contenido.EnCaja -> guardarCaja(it, cabecera, c.caja, nombre, tamano, conocidas)
+      }
+    }
+  }
+
+  /** MP3, AAC, OGG, Opus, FLAC, WAV y AMR: se copian tal cual. */
+  private suspend fun guardarAudio(
+    uri: Uri,
+    flujo: InputStream,
+    cabecera: ByteArray,
+    formato: Formato,
+    nombre: String?,
+    tamano: Long?,
+    conocidas: List<Cancion>,
+  ): Paso {
+    val destino = nombreParaGuardar(nombre, formato)
+    val (titulo, artista) = etiquetas(destino) { it.setDataSource(contexto, uri) }
+    if (tamano != null) yaLaTiene(conocidas, tamano, null, titulo, artista)?.let { return Paso.Tenia(it) }
+    if (!hayEspacio(tamano ?: 0)) return Paso.Otra(Llegada.SinEspacio)
+    val numero =
+      escribir(destino, formato) { pfd ->
+        ParcelFileDescriptor.AutoCloseOutputStream(pfd).use { salida ->
+          salida.write(cabecera)
+          flujo.copiarHasta(salida, MAXIMO_BYTES - cabecera.size)
+        }
+      }
+    return Paso.Guardada(numero, titulo)
+  }
+
+  /** MP4, M4A, 3GP, WebM y MKV: si es video se guarda solo el sonido. */
+  private suspend fun guardarCaja(
+    flujo: InputStream,
+    cabecera: ByteArray,
+    caja: Caja,
+    nombre: String?,
+    tamano: Long?,
+    conocidas: List<Cancion>,
+  ): Paso {
+    // El doble: la copia de paso y lo que queda guardado.
+    if (!hayEspacio((tamano ?: 0) * 2)) return Paso.Otra(Llegada.SinEspacio)
+    val temporal = File.createTempFile("compartido", ".tmp", contexto.cacheDir)
+    try {
+      temporal.outputStream().use { salida ->
+        salida.write(cabecera)
+        flujo.copiarHasta(salida, MAXIMO_BYTES - cabecera.size)
+      }
+      val pistas = mirar(temporal) ?: return Paso.Otra(Llegada.NoSeReproduce)
+      val mime = pistas.formato.getString(MediaFormat.KEY_MIME).orEmpty()
+      if (!hayDecodificador(mime)) return Paso.Otra(Llegada.NoSeReproduce)
+      val esOpus = mime == MediaFormat.MIMETYPE_AUDIO_OPUS
+      return when {
+        // M4A (o un MP4 que solo trae sonido): se guarda tal cual.
+        caja == Caja.MP4 && !pistas.hayVideo -> {
+          val destino = nombreParaGuardar(nombre, Formato.M4A)
+          val (titulo, artista) = etiquetas(destino) { it.setDataSource(temporal.path) }
+          yaLaTiene(conocidas, temporal.length(), null, titulo, artista)?.let { return Paso.Tenia(it) }
+          val numero = escribir(destino, Formato.M4A) { pfd -> ParcelFileDescriptor.AutoCloseOutputStream(pfd).use { s -> temporal.inputStream().use { it.copyTo(s) } } }
+          Paso.Guardada(numero, titulo)
+        }
+        caja == Caja.MP4 && mime == MediaFormat.MIMETYPE_AUDIO_AAC ->
+          guardarSonido(temporal, pistas, Formato.M4A, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4, nombre, conocidas)
+        // El Opus de un WebM queda en .opus; el muxer de Ogg llegó en Android 10.
+        esOpus && Build.VERSION.SDK_INT >= 29 ->
+          guardarSonido(temporal, pistas, Formato.OPUS, MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG, nombre, conocidas)
+        else -> Paso.Otra(Llegada.NoSeReproduce)
+      }
+    } finally {
+      temporal.delete()
+    }
+  }
+
+  /** Saca la pista de sonido sin volver a codificarla: es rápido y no pierde calidad. */
+  private suspend fun guardarSonido(
+    temporal: File,
+    pistas: Pistas,
+    formato: Formato,
+    salida: Int,
+    nombre: String?,
+    conocidas: List<Cancion>,
+  ): Paso {
+    val destino = nombreParaGuardar(nombre, formato)
+    yaLaConvirtio(conocidas, destino, pistas.duracionMs)?.let { return Paso.Tenia(it) }
+    val numero =
+      try {
+        escribir(destino, formato) { pfd -> copiarPista(temporal, pistas, pfd, salida) }
+      } catch (e: IllegalStateException) {
+        return Paso.Otra(Llegada.NoSeReproduce)
+      } catch (e: IllegalArgumentException) {
+        return Paso.Otra(Llegada.NoSeReproduce)
+      }
+    val (titulo, _) = etiquetas(destino) { it.setDataSource(temporal.path) }
+    return Paso.Guardada(numero, titulo)
+  }
+
+  private class Pistas(val indice: Int, val formato: MediaFormat, val hayVideo: Boolean, val duracionMs: Long)
+
+  private fun mirar(archivo: File): Pistas? {
+    val extractor = MediaExtractor()
+    return try {
+      extractor.setDataSource(archivo.path)
+      var indice = -1
+      var formato: MediaFormat? = null
+      var video = false
+      for (i in 0 until extractor.trackCount) {
+        val f = extractor.getTrackFormat(i)
+        val mime = f.getString(MediaFormat.KEY_MIME).orEmpty()
+        if (mime.startsWith("audio/") && indice < 0) {
+          indice = i
+          formato = f
+        }
+        if (mime.startsWith("video/")) video = true
+      }
+      val f = formato ?: return null
+      val duracion = if (f.containsKey(MediaFormat.KEY_DURATION)) f.getLong(MediaFormat.KEY_DURATION) / 1000 else 0
+      Pistas(indice, f, video, duracion)
+    } catch (e: IOException) {
+      null
+    } catch (e: RuntimeException) {
+      null
+    } finally {
+      extractor.release()
+    }
+  }
+
+  private fun copiarPista(origen: File, pistas: Pistas, destino: ParcelFileDescriptor, salida: Int) {
+    val extractor = MediaExtractor()
+    val muxer = MediaMuxer(destino.fileDescriptor, salida)
+    try {
+      extractor.setDataSource(origen.path)
+      extractor.selectTrack(pistas.indice)
+      val pista = muxer.addTrack(pistas.formato)
+      muxer.start()
+      val maximo =
+        if (pistas.formato.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) pistas.formato.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE) else 0
+      val buffer = ByteBuffer.allocateDirect(maxOf(maximo, 256 * 1024))
+      val info = MediaCodec.BufferInfo()
+      while (true) {
+        val n = extractor.readSampleData(buffer, 0)
+        if (n < 0) break
+        val clave = extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0
+        info.set(0, n, extractor.sampleTime, if (clave) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+        muxer.writeSampleData(pista, buffer, info)
+        extractor.advance()
+      }
+      muxer.stop()
+    } finally {
+      try {
+        muxer.release()
+      } catch (e: RuntimeException) {
+        // Ya falló antes; lo que importa es esa falla.
+      }
+      extractor.release()
+    }
+  }
+
+  private fun hayDecodificador(mime: String): Boolean =
+    MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
+      !info.isEncoder && info.supportedTypes.any { it.equals(mime, ignoreCase = true) }
+    }
+
+  /** El título y el artista como los vería la biblioteca: de las etiquetas o del nombre. */
+  private fun etiquetas(nombreArchivo: String, fuente: (MediaMetadataRetriever) -> Unit): Pair<String, String> {
+    val r = MediaMetadataRetriever()
+    val (titulo, artista) =
+      try {
+        fuente(r)
+        r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE) to r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
+      } catch (e: RuntimeException) {
+        null to null
+      } finally {
+        try {
+          r.release()
+        } catch (e: Exception) {
+          // Nada que hacer.
+        }
+      }
+    return nombreYArtista(titulo, artista, nombreArchivo)
+  }
+
+  private fun datosDe(uri: Uri): Pair<String?, Long?> =
+    try {
+      contexto.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+        if (!c.moveToFirst()) return@use null
+        val n = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+        val t = c.getColumnIndex(OpenableColumns.SIZE)
+        val nombre = if (n >= 0) c.getString(n) else null
+        val tamano = if (t >= 0 && !c.isNull(t)) c.getLong(t).takeIf { it > 0 } else null
+        nombre to tamano
+      } ?: (null to null)
+    } catch (e: RuntimeException) {
+      // Algunas apps no dejan preguntar: se sigue sin nombre ni tamaño.
+      null to null
+    }
+
+  private suspend fun escribir(nombre: String, formato: Formato, llenar: (ParcelFileDescriptor) -> Unit): Long =
+    if (Build.VERSION.SDK_INT >= 29) escribirEnMediaStore(nombre, formato, llenar) else escribirEnCarpeta(nombre, formato, llenar)
+
+  /** Android 10 en adelante: Tonada puede poner sus archivos en Música sin pedir permiso. */
+  @RequiresApi(29)
+  private fun escribirEnMediaStore(nombre: String, formato: Formato, llenar: (ParcelFileDescriptor) -> Unit): Long {
+    val resolver = contexto.contentResolver
+    val valores =
+      ContentValues().apply {
+        put(MediaStore.Audio.Media.DISPLAY_NAME, nombre)
+        put(MediaStore.Audio.Media.MIME_TYPE, formato.mime)
+        put(MediaStore.Audio.Media.RELATIVE_PATH, "$CARPETA_TONADA/")
+        // Mientras se copia nadie lo ve: ni Tonada ni otras apps lo encuentran a medias.
+        put(MediaStore.Audio.Media.IS_PENDING, 1)
+      }
+    val coleccion = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+    val destino = resolver.insert(coleccion, valores) ?: throw IOException("Android no dio dónde guardar")
+    try {
+      val pfd = resolver.openFileDescriptor(destino, "rw") ?: throw IOException("No se pudo abrir el archivo nuevo")
+      pfd.use(llenar)
+      resolver.update(destino, ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }, null, null)
+      return ContentUris.parseId(destino)
+    } catch (e: Throwable) {
+      try {
+        resolver.delete(destino, null, null)
+      } catch (borrar: RuntimeException) {
+        e.addSuppressed(borrar)
+      }
+      throw e
+    }
+  }
+
+  /** Android 8 y 9: se escribe en la carpeta Música y se le avisa a Android para que lo vea. */
+  @Suppress("DEPRECATION")
+  private suspend fun escribirEnCarpeta(nombre: String, formato: Formato, llenar: (ParcelFileDescriptor) -> Unit): Long {
+    val musica = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+    val carpeta = File(musica, CARPETA_TONADA.substringAfter('/'))
+    if (!carpeta.isDirectory && !carpeta.mkdirs()) throw IOException("No se pudo crear la carpeta")
+    val archivo = File(carpeta, nombreLibre(nombre) { File(carpeta, it).exists() })
+    try {
+      ParcelFileDescriptor.open(
+          archivo,
+          ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE,
+        )
+        .use(llenar)
+    } catch (e: Throwable) {
+      archivo.delete()
+      throw e
+    }
+    val uri =
+      suspendCancellableCoroutine<Uri?> { c ->
+        MediaScannerConnection.scanFile(contexto, arrayOf(archivo.path), arrayOf(formato.mime)) { _, u -> c.resume(u) }
+      }
+    return uri?.let(ContentUris::parseId) ?: throw IOException("Android no encontró el archivo guardado")
+  }
+
+  private fun puedeEscribir(): Boolean =
+    ContextCompat.checkSelfPermission(contexto, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+
+  private fun hayEspacio(bytes: Long): Boolean {
+    val libre =
+      try {
+        StatFs(Environment.getDataDirectory().path).availableBytes
+      } catch (e: IllegalArgumentException) {
+        return true
+      }
+    return libre > bytes + RESERVA
+  }
+
+  private companion object {
+    const val TAG = "TonadaImportar"
+
+    /** Un mix de tres horas en buena calidad pesa unos 400 MB; 2 GB es más que de sobra. */
+    const val MAXIMO_BYTES = 2L * 1024 * 1024 * 1024
+
+    /** Lo que se deja libre para que el celular no se quede sin espacio por una canción. */
+    const val RESERVA = 50L * 1024 * 1024
+  }
+}
+
+private fun leerCabecera(flujo: InputStream): ByteArray {
+  val b = ByteArray(BYTES_PARA_RECONOCER)
+  var n = 0
+  while (n < b.size) {
+    val leidos = flujo.read(b, n, b.size - n)
+    if (leidos < 0) break
+    n += leidos
+  }
+  return b.copyOf(n)
+}
+
+private fun InputStream.copiarHasta(salida: OutputStream, maximo: Long) {
+  val buffer = ByteArray(256 * 1024)
+  var total = 0L
+  while (true) {
+    val n = read(buffer)
+    if (n < 0) break
+    total += n
+    if (total > maximo) throw IOException("El archivo es demasiado grande")
+    salida.write(buffer, 0, n)
+  }
+}
+
+private fun faltaEspacio(e: Throwable): Boolean =
+  generateSequence(e) { it.cause }.any {
+    (it is ErrnoException && it.errno == OsConstants.ENOSPC) || it.message?.contains("ENOSPC") == true
+  }

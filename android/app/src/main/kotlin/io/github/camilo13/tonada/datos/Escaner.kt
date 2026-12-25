@@ -1,11 +1,14 @@
 package io.github.camilo13.tonada.datos
 
+import android.Manifest
 import android.content.ContentUris
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.core.content.ContextCompat
 import io.github.camilo13.tonada.reglas.desdeNombre
 import io.github.camilo13.tonada.reglas.repararTexto
 
@@ -30,12 +33,21 @@ const val DURACION_MINIMA_MS = 30_000L
 private val COLECCION: Uri
   get() = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
 
+/** El permiso para ver la música del celular: «Música y audio» desde Android 13. */
+val PERMISO_MUSICA: String =
+  if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+
+fun puedeLeerMusica(c: Context): Boolean =
+  ContextCompat.checkSelfPermission(c, PERMISO_MUSICA) == PackageManager.PERMISSION_GRANTED
+
 /** La dirección del archivo para que suene. */
 fun uriDe(mediaStoreId: Long): Uri = ContentUris.withAppendedId(COLECCION, mediaStoreId)
 
 /**
  * Lee lo que Android ya tiene indexado: lo que marca como música y dura 30 s o más. En el TECNO
  * deja por fuera tonos de llamada, grabaciones de voz y respaldos de otras apps sin duración.
+ * Lo que está en Música/Tonada entra siempre: es lo que la persona compartió con Tonada, aunque
+ * sea una nota de voz de 10 segundos.
  */
 fun leerMediaStore(contexto: Context): List<Archivo> {
   val nueva = Build.VERSION.SDK_INT >= 29
@@ -53,11 +65,14 @@ fun leerMediaStore(contexto: Context): List<Archivo> {
       MediaStore.Audio.Media.DATE_ADDED,
       if (nueva) MediaStore.Audio.Media.RELATIVE_PATH else @Suppress("DEPRECATION") MediaStore.Audio.Media.DATA,
     )
-  val filtro = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} >= ?"
+  val enTonada =
+    if (nueva) "${MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?" else "${@Suppress("DEPRECATION") MediaStore.Audio.Media.DATA} LIKE ?"
+  val filtro = "(${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} >= ?) OR $enTonada"
+  val valores = arrayOf(DURACION_MINIMA_MS.toString(), if (nueva) "$CARPETA_TONADA/%" else "%/$CARPETA_TONADA/%")
   val lista = mutableListOf<Archivo>()
   val raiz = @Suppress("DEPRECATION") Environment.getExternalStorageDirectory().absolutePath.trimEnd('/') + "/"
   contexto.contentResolver
-    .query(COLECCION, columnas.toTypedArray(), filtro, arrayOf(DURACION_MINIMA_MS.toString()), null)
+    .query(COLECCION, columnas.toTypedArray(), filtro, valores, null)
     ?.use { c ->
       val id = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
       val titulo = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)

@@ -125,6 +125,12 @@ class Biblioteca(
     awaitClose { contexto.contentResolver.unregisterContentObserver(observador) }
   }
 
+  /**
+   * Todas las canciones, leídas de la base. Justo después de [sincronizar] la [vista] todavía no
+   * se ha puesto al día (llega un instante después); esto sí.
+   */
+  suspend fun cancionesAhora(): List<Cancion> = canciones.todasAhora()
+
   /** Para el servicio: si la app no se ha abierto (reanudar desde el panel), sincroniza una vez. */
   suspend fun sincronizarSiHaceFalta(): Vista {
     if (!sincronizada) sincronizar()

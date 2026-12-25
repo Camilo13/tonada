@@ -101,6 +101,13 @@ class Navegador(private val estado: EstadoNavegacion) {
     }
   }
 
+  /** Al llegar algo compartido: a Inicio, al principio, como la web. */
+  fun alInicio() {
+    estado.pestana = Ruta.Inicio
+    val pila = estado.pilas.getValue(Ruta.Inicio)
+    while (pila.size > 1) pila.removeAt(pila.lastIndex)
+  }
+
   fun volver() {
     val pila = estado.pilas.getValue(estado.pestana)
     if (pila.last() == estado.pestana) estado.pestana = Ruta.Inicio else pila.removeAt(pila.lastIndex)
