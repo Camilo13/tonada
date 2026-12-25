@@ -18,6 +18,8 @@ const TIPOS = {
   webm: 'audio/webm',
   weba: 'audio/webm',
   '3gp': 'audio/3gpp',
+  m4v: 'video/mp4',
+  mkv: 'video/x-matroska',
 };
 
 export function extension(nombre = '') {
@@ -29,8 +31,11 @@ export function mimeDesdeNombre(nombre) {
   return TIPOS[extension(nombre)] || 'audio/mpeg';
 }
 
+// Audio, o un video del que solo se escucha el sonido: Snaptube y otras apps a veces guardan
+// los mixes como video (MP4). Se guarda el archivo entero, así que pesa lo mismo que el video.
 export function esAudio(archivo) {
-  return (archivo.type || '').startsWith('audio/') || extension(archivo.name) in TIPOS;
+  const tipo = archivo.type || '';
+  return tipo.startsWith('audio/') || tipo.startsWith('video/') || extension(archivo.name) in TIPOS;
 }
 
 // Devuelve la duración en segundos, o null si el celular no puede reproducir el archivo.

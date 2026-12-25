@@ -2178,6 +2178,31 @@ body.rp-abierto .avisos {
   height: 30px;
 }
 
+/* En el celular caben corazón, play, siguiente y modo: se achican un poco para que el
+   nombre de la canción no quede tan corto. */
+.mini-controles .boton-icono {
+  width: 42px;
+  height: 42px;
+}
+
+.sin-libre {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--superficie-2);
+}
+
+.sin-libre p + p {
+  color: var(--texto-2);
+  font-size: 15px;
+}
+
+.sin-libre .vacio-acciones {
+  margin-top: 4px;
+}
+
 .mini-tiempo {
   color: var(--texto-2);
   font-size: 13px;

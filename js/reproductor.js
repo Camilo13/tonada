@@ -243,6 +243,34 @@ export function alternarAleatorio() {
   guardarEstado();
 }
 
+// Un solo botón con tres modos (el del mini reproductor): en orden → aleatorio → repetir esta.
+let repetirAntes = 'no';
+
+export function modo() {
+  if (repetir === 'una') return 'una';
+  return aleatorio ? 'aleatorio' : 'orden';
+}
+
+export function siguienteModo() {
+  const actual = modo();
+  if (actual === 'orden') {
+    alternarAleatorio();
+  } else if (actual === 'aleatorio') {
+    repetirAntes = repetir;
+    repetir = 'una';
+    avisar('modo');
+    guardarEstado();
+  } else {
+    repetir = repetirAntes === 'una' ? 'no' : repetirAntes;
+    if (aleatorio) alternarAleatorio();
+    else {
+      avisar('modo');
+      guardarEstado();
+    }
+  }
+  return modo();
+}
+
 export function alternarRepetir() {
   repetir = repetir === 'no' ? 'todo' : repetir === 'todo' ? 'una' : 'no';
   avisar('modo');

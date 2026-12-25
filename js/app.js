@@ -111,11 +111,15 @@ function construirMini() {
   const play = h('button', { class: 'boton-icono mini-play', 'aria-label': 'Reproducir', onclick: () => rep.alternar() });
   const anterior = h('button', { class: 'boton-icono solo-ancho', 'aria-label': 'Anterior', onclick: () => rep.anterior() }, icono('anterior'));
   const siguiente = h('button', { class: 'boton-icono', 'aria-label': 'Siguiente', onclick: () => rep.siguiente() }, icono('siguiente'));
+  const modo = h('button', {
+    class: 'boton-icono mini-modo',
+    onclick: () => aviso(MODOS[rep.siguienteModo()].nombre, { duracion: 1800 }),
+  });
 
   contenedor.append(
     h('span', { class: 'mini-progreso', 'aria-hidden': 'true' }, lleno),
     h('button', { class: 'mini-abrir', 'aria-label': 'Abrir el reproductor', onclick: abrirReproductor }, arte, h('span', { class: 'mini-textos' }, titulo, artista)),
-    h('div', { class: 'mini-controles' }, tiempo, fav, anterior, play, siguiente),
+    h('div', { class: 'mini-controles' }, tiempo, fav, anterior, play, siguiente, modo),
   );
 
   mini = {
@@ -136,6 +140,12 @@ function construirMini() {
       play.replaceChildren(icono(reproduciendo ? 'pausa' : 'play'));
       play.setAttribute('aria-label', reproduciendo ? 'Pausar' : 'Reproducir');
     },
+    modo() {
+      const m = MODOS[rep.modo()];
+      modo.replaceChildren(icono(m.icono));
+      modo.setAttribute('aria-label', `Modo: ${m.nombre}. Toca para cambiar`);
+      modo.classList.toggle('activo', rep.modo() !== 'orden');
+    },
     tiempo() {
       const { posicion, duracion } = rep.estado();
       lleno.style.transform = `scaleX(${duracion ? Math.min(1, posicion / duracion) : 0})`;
@@ -144,8 +154,15 @@ function construirMini() {
   };
   mini.pista();
   mini.estado();
+  mini.modo();
   mini.tiempo();
 }
+
+const MODOS = {
+  orden: { icono: 'enOrden', nombre: 'En orden' },
+  aleatorio: { icono: 'aleatorio', nombre: 'Aleatorio' },
+  una: { icono: 'repetirUna', nombre: 'Repetir esta canción' },
+};
 
 function alternarFavoritaActual() {
   const { id } = rep.estado();
@@ -420,7 +437,10 @@ function escucharEventos() {
     } else if (tipo === 'tiempo') {
       mini.tiempo();
       rp.tiempo();
-    } else if (tipo === 'modo') rp.modo();
+    } else if (tipo === 'modo') {
+      mini.modo();
+      rp.modo();
+    }
     else if (tipo === 'temporizador') rp.temporizador();
     else if (tipo === 'error') aviso('No se pudo reproducir esta canción. Puede que el archivo esté dañado.', { tipo: 'error' });
   });
@@ -454,6 +474,12 @@ function escucharEventos() {
     const archivos = [...e.target.files];
     e.target.value = '';
     await importarConAviso(archivos);
+  });
+
+  document.getElementById('selector-carpeta').addEventListener('change', async (e) => {
+    const archivos = [...e.target.files];
+    e.target.value = '';
+    await importarConAviso(archivos, { carpeta: true });
   });
 
   // Atajos de teclado en computador: espacio para pausar, flechas para avanzar.

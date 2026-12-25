@@ -12,13 +12,22 @@ a ningún servidor y las canciones quedan guardadas dentro del celular.
   reproduce aunque no haya internet, también con la pantalla bloqueada (con controles
   en la notificación).
 - **Cuatro formas de agregar música:**
-  1. *Elegir canciones*: las que ya tienes en el celular (WhatsApp, Bluetooth, memoria).
+  1. *Elegir canciones* o *Agregar una carpeta*: las que ya tienes en el celular (WhatsApp,
+     Bluetooth, Snaptube, memoria). Con la carpeta, Tonada agrega todas las canciones que
+     tenga y se salta las que ya tienes; vuelve a elegirla cuando bajes música nueva
+     (necesita Chrome 143 o más nuevo). Android no deja elegir la carpeta *Descargas* entera
+     ni la raíz de la memoria, pero sí las carpetas que hay adentro.
   2. *Compartir → Tonada*: desde WhatsApp o el administrador de archivos (con la app instalada).
+  Los mixes guardados como video (MP4) también entran: se escucha solo el sonido, pero
+  ocupan lo mismo que el video.
   3. *Desde un enlace* directo a un archivo de audio.
   4. *Música libre*: busca y descarga música que los mismos artistas regalan
      (Jamendo, Free Music Archive y sellos netlabel, guardados en archive.org).
 - **Descargas que aguantan la mala señal**: si se cae el internet, la descarga
   queda en pausa y sigue sola donde iba cuando vuelve.
+- **Mini reproductor** con «Me gusta» y un botón de modo que cambia entre en orden,
+  aleatorio y repetir esta canción. La notificación de Android solo trae anterior, play y
+  siguiente: esa la dibuja Chrome y no deja poner más botones.
 - Listas, «Me gusta», aleatorio, repetir, cola, apagado programado (con la música
   bajando despacio), búsqueda, lectura de nombre, artista y carátula de MP3, M4A,
   FLAC, OGG y Opus.
@@ -63,6 +72,7 @@ ni aparece en el menú *Compartir* de otras apps.
   en ella.** Conserva los archivos originales en otra parte.
 - No descarga de YouTube ni de Spotify: sus reglas lo prohíben y Spotify cifra sus
   canciones. Lo que ya tengas como archivo en el celular sí se agrega.
+- Los artistas famosos no salen en *Música libre*: su música tiene dueño y no es libre.
 - *Música libre* busca solo donde los artistas publican su propia música. La
   sección de Internet Archive donde cualquiera sube cosas queda fuera a propósito:
   ahí hay discos comerciales marcados falsamente como libres. Cada álbum muestra su
@@ -70,14 +80,14 @@ ni aparece en el menú *Compartir* de otras apps.
 
 ## Actualizar la app
 
-1. Cambia los archivos y sube `VERSION` en `sw.js` (por ejemplo a `tonada-v5`). Si cambia
-   el número que muestra *Ajustes*, cámbialo en `js/vistas.js` («Versión 1.3»).
+1. Cambia los archivos y sube `VERSION` en `sw.js` (por ejemplo a `tonada-v6`). Si cambia
+   el número que muestra *Ajustes*, cámbialo en `js/vistas.js` («Versión 1.4»).
 2. `git commit` y `git push`: GitHub Pages publica la página en un par de minutos y la app
    avisa «Hay una versión nueva».
 3. Para sacar también una APK nueva, crea una etiqueta con la versión:
 
    ```bash
-   git tag v1.4 && git push --tags
+   git tag v1.5 && git push --tags
    ```
 
    GitHub Actions (`.github/workflows/apk.yml`) la construye, la firma y la publica en

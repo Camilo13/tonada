@@ -25,7 +25,7 @@
       "files": [
         {
           "name": "audio",
-          "accept": ["audio/*", ".mp3", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".flac", ".wav"]
+          "accept": ["audio/*", "video/*", ".mp3", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".flac", ".wav", ".mp4", ".webm"]
         }
       ]
     }

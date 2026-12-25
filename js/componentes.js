@@ -6,7 +6,7 @@ import { icono } from './iconos.js';
 import * as bib from './biblioteca.js';
 import * as rep from './reproductor.js';
 import * as sis from './sistema.js';
-import { importarArchivos } from './importar.js';
+import { esAudio, importarArchivos } from './importar.js';
 import { aviso, cerrarCapa, confirmar, formulario, hoja, menu, olvidarCaratula, portada, volver } from './ui.js';
 
 export const ids = (canciones) => canciones.map((c) => c.id);
@@ -318,6 +318,18 @@ export function elegirArchivos() {
   document.getElementById('selector').click();
 }
 
+// Elegir una carpeta entera (la de Snaptube, la de Música…). Chrome para Android lo permite
+// desde la versión 143; en las anteriores solo dejaba escoger archivos sueltos o se cerraba.
+export function puedeElegirCarpeta() {
+  if (!('webkitdirectory' in HTMLInputElement.prototype)) return false;
+  const m = navigator.userAgent.match(/Android.*Chrome\/(\d+)/);
+  return !m || Number(m[1]) >= 143;
+}
+
+export function elegirCarpeta() {
+  document.getElementById('selector-carpeta').click();
+}
+
 export function mostrarResumen(res) {
   if (!res) return;
   const partes = [];
@@ -332,7 +344,12 @@ export function mostrarResumen(res) {
   if (res.ok) sis.protegerAlmacenamiento();
 }
 
-export async function importarConAviso(archivos) {
+export async function importarConAviso(archivos, { carpeta = false } = {}) {
+  if (carpeta) {
+    // Una carpeta trae de todo (carátulas, textos…): se toman solo las canciones, sin avisar del resto.
+    archivos = archivos.filter((a) => esAudio(a) && !a.name.startsWith('.'));
+    if (!archivos.length) return aviso('En esa carpeta no encontré canciones. Prueba con otra.', { duracion: 6000 });
+  }
   if (!archivos.length) return;
   const a = aviso(`Agregando ${plural(archivos.length, 'canción', 'canciones')}…`, { duracion: 0 });
   const res = await importarArchivos(archivos, (i, n) => a.actualizar(`Agregando ${i} de ${n}…`));

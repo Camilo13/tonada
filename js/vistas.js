@@ -18,6 +18,8 @@ import {
   carrusel,
   crearLista,
   elegirArchivos,
+  elegirCarpeta,
+  puedeElegirCarpeta,
   elegirLista,
   eliminarCanciones,
   filaEnlace,
@@ -291,8 +293,11 @@ function contenidoBusqueda(q) {
       vacio({
         icono: 'buscar',
         titulo: `No tienes «${q}» guardada`,
-        texto: 'Si tienes internet, puedes buscarla entre la música libre para descargar.',
-        acciones: [h('a', { class: 'boton', href: '#/descargar?q=' + encodeURIComponent(q) }, icono('mundo'), 'Buscar en música libre')],
+        texto: 'Si la tienes en el celular, agrégala. Con internet también puedes buscar entre la música libre, aunque ahí casi nunca están los artistas famosos.',
+        acciones: [
+          h('button', { class: 'boton', onclick: elegirArchivos }, icono('celular'), 'Agregar del celular'),
+          h('a', { class: 'boton boton-sec', href: '#/descargar?q=' + encodeURIComponent(q) }, icono('mundo'), 'Buscar en música libre'),
+        ],
       }),
     );
   }
@@ -614,8 +619,15 @@ export function descargar(consulta) {
       'section',
       { class: 'panel' },
       h('div', { class: 'panel-cabecera' }, h('div', { class: 'panel-icono' }, icono('celular')), h('h2', {}, 'Desde tu celular')),
-      h('p', {}, 'Agrega canciones que ya tienes: las de WhatsApp, Bluetooth o la memoria. Se copian dentro de Tonada y funcionan sin internet.'),
-      h('button', { class: 'boton', onclick: elegirArchivos }, icono('agregar'), 'Elegir canciones'),
+      h('p', {}, 'Agrega canciones que ya tienes: las de WhatsApp, Bluetooth, Snaptube o la memoria. Se copian dentro de Tonada y funcionan sin internet.'),
+      h(
+        'div',
+        { class: 'vacio-acciones' },
+        h('button', { class: 'boton', onclick: elegirArchivos }, icono('agregar'), 'Elegir canciones'),
+        puedeElegirCarpeta() && h('button', { class: 'boton boton-sec', onclick: elegirCarpeta }, icono('biblioteca'), 'Agregar una carpeta'),
+      ),
+      puedeElegirCarpeta() &&
+        h('p', { class: 'nota' }, 'Con «Agregar una carpeta» eliges la carpeta donde guardas la música (por ejemplo la de Snaptube) y Tonada agrega todas las canciones que tenga. Las que ya tienes se saltan: vuelve a elegirla cuando bajes música nueva.'),
       sis.esInstalada() && h('p', { class: 'nota' }, 'Truco: en WhatsApp mantén presionado un audio, toca Compartir y elige Tonada.'),
     ),
     panelLibre(q),
@@ -698,6 +710,24 @@ function filaTarea(t) {
   return { el, actualizar };
 }
 
+// Sin resultados: casi siempre es un artista famoso, cuya música no es libre. Se explica y se
+// ofrece agregar la que la persona ya tenga en el celular.
+function sinMusicaLibre(consulta) {
+  return h(
+    'div',
+    { class: 'sin-libre' },
+    h('p', {}, h('strong', {}, `«${consulta}» no está en la música libre.`)),
+    h('p', {}, 'Aquí solo hay música que los mismos artistas regalan (Jamendo, Free Music Archive y sellos netlabel). Los artistas famosos casi nunca están, porque su música tiene dueño y no se puede bajar gratis.'),
+    h('p', {}, 'Si ya tienes sus canciones en el celular, agrégalas aquí. O busca por género o instrumento: cumbia, salsa, guitarra…'),
+    h(
+      'div',
+      { class: 'vacio-acciones' },
+      h('button', { class: 'boton boton-chico', onclick: elegirArchivos }, icono('celular'), 'Agregar del celular'),
+      puedeElegirCarpeta() && h('button', { class: 'boton boton-sec boton-chico', onclick: elegirCarpeta }, icono('biblioteca'), 'Agregar una carpeta'),
+    ),
+  );
+}
+
 function panelLibre(qInicial) {
   const entrada = h('input', { type: 'search', class: 'entrada', name: 'q', placeholder: 'Ej.: cumbia, guitarra, vallenato', 'aria-label': 'Buscar música libre', autocomplete: 'off', enterkeyhint: 'search', value: qInicial || cacheLibre.consulta });
   const resultados = h('div', { class: 'resultados-libre' });
@@ -705,7 +735,7 @@ function panelLibre(qInicial) {
   const pintarResultados = () => {
     const { items, total, consulta } = cacheLibre;
     if (!consulta) return resultados.replaceChildren();
-    if (!items.length) return resultados.replaceChildren(h('p', { class: 'nota' }, `No se encontró música libre para «${consulta}». Prueba con otra palabra, por ejemplo un género o un instrumento.`));
+    if (!items.length) return resultados.replaceChildren(sinMusicaLibre(consulta));
     resultados.replaceChildren(
       h('p', { class: 'contador' }, `${plural(total, 'resultado', 'resultados')} para «${consulta}»`),
       h(
@@ -1212,7 +1242,7 @@ export function ajustes() {
         marca('marca-acerca'),
         h('p', {}, 'Una tonada es una canción del campo. Esta app es tuya: no tiene publicidad, ni cuentas, ni rastreo. Las canciones viven en tu celular y nada sale de él, salvo cuando tú descargas música.'),
         h('p', {}, 'La música libre viene de Internet Archive (archive.org), con las licencias que eligieron sus autores.'),
-        h('p', { class: 'pie' }, 'Versión 1.3'),
+        h('p', { class: 'pie' }, 'Versión 1.4'),
       ),
     ),
   );
