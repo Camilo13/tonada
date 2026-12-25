@@ -74,7 +74,7 @@ export function listaCanciones(canciones, { origen = '', contexto = {}, numerada
   return cont;
 }
 
-// ---------- Lista con barra de letras a la izquierda (deslizar para saltar) ----------
+// ---------- Lista con barra de letras a la derecha (deslizar para saltar) ----------
 
 function letraDe(texto) {
   const ch = [...(texto || '').trim()][0] || '';
@@ -110,12 +110,12 @@ export function listaConLetras(canciones, opciones) {
     window.scrollTo({ top: fila.getBoundingClientRect().top + window.scrollY - margenArriba(), behavior: 'instant' });
   }
 
-  // La barra va fija a la izquierda: empieza donde empieza la lista y termina antes del mini reproductor.
+  // La barra va fija a la derecha: empieza donde empieza la lista y termina antes del mini reproductor.
   function acomodar() {
     if (arrastrando || !cont.isConnected) return;
     const r = cont.getBoundingClientRect();
     const main = document.querySelector('main');
-    const izquierda = r.left - (parseFloat(getComputedStyle(main).paddingLeft) || 16);
+    const derecha = Math.min(window.innerWidth, r.right + (parseFloat(getComputedStyle(main).paddingRight) || 16));
     let piso = window.innerHeight;
     for (const el of [document.querySelector('.nav'), document.getElementById('mini')]) {
       if (!el || el.hidden) continue;
@@ -125,7 +125,7 @@ export function listaConLetras(canciones, opciones) {
     const arriba = Math.max(r.top, margenArriba());
     const abajo = Math.min(piso - 10, r.bottom);
     const alto = abajo - arriba;
-    barra.style.left = `${Math.max(0, izquierda)}px`;
+    barra.style.left = `${derecha - barra.offsetWidth}px`;
     barra.style.top = `${arriba}px`;
     barra.style.height = `${Math.max(0, alto)}px`;
     barra.classList.toggle('oculta', alto < letras.length * 11);
@@ -155,7 +155,7 @@ export function listaConLetras(canciones, opciones) {
       barra.setPointerCapture(e.pointerId);
     } catch {}
     barra.classList.add('tocando');
-    burbuja.style.left = `${arrastrando.right + 14}px`;
+    burbuja.style.left = `${arrastrando.left - 14 - 64}px`;
     burbuja.classList.add('visible');
     mover(e);
   });
@@ -185,8 +185,15 @@ export function listaConLetras(canciones, opciones) {
   };
   window.addEventListener('scroll', alMover, { passive: true });
   window.addEventListener('resize', alMover);
-  let intentos = 0;
-  const arrancar = () => (cont.isConnected ? alMover() : intentos++ < 60 && requestAnimationFrame(arrancar));
+  // Al abrir la pantalla hay una animación de entrada: se acomoda en cada cuadro hasta que termine.
+  let cuadros = 0;
+  const arrancar = () => {
+    if (cont.isConnected) {
+      estuvo = true;
+      acomodar();
+    }
+    if (cuadros++ < 60) requestAnimationFrame(arrancar);
+  };
   requestAnimationFrame(arrancar);
   return cont;
 }
@@ -360,6 +367,40 @@ export function botonVolver(porDefecto) {
   return h('button', { class: 'boton-icono boton-volver', 'aria-label': 'Volver', onclick: () => volver(porDefecto) }, icono('atras'));
 }
 
+// Mezclar: se ve prendido si el aleatorio está prendido (igual que en el mini reproductor).
+// Prendido y sonando de aquí mismo, tocarlo lo apaga; si no, pone a sonar esto mezclado.
+export function botonMezclar(canciones, origen, etiqueta = 'Reproducir en orden aleatorio') {
+  const lista = ids(canciones);
+  const b = h(
+    'button',
+    {
+      class: 'boton-icono boton-icono-grande boton-mezclar',
+      'aria-label': etiqueta,
+      disabled: !lista.length,
+      onclick: () => {
+        const e = rep.estado();
+        if (e.aleatorio && e.origen === origen) {
+          rep.alternarAleatorio();
+          aviso('En orden', { duracion: 1600 });
+        } else rep.reproducirLista(lista, 0, { mezclar: true, origen });
+      },
+    },
+    icono('aleatorio'),
+  );
+  pintarUno(b);
+  return b;
+}
+
+function pintarUno(b) {
+  const prendido = rep.estado().aleatorio;
+  b.classList.toggle('activo', prendido);
+  b.setAttribute('aria-pressed', String(prendido));
+}
+
+export function pintarMezclar() {
+  document.querySelectorAll('.boton-mezclar').forEach(pintarUno);
+}
+
 export function cabeceraColeccion({ tipo, titulo, sub, arte, canciones, origen, opciones }) {
   const lista = ids(canciones);
   const hayCanciones = lista.length > 0;
@@ -373,16 +414,7 @@ export function cabeceraColeccion({ tipo, titulo, sub, arte, canciones, origen, 
       { class: 'coleccion-acciones' },
       opciones && h('button', { class: 'boton-icono', 'aria-label': 'Más opciones', onclick: () => menu({ titulo, opciones: opciones() }) }, icono('mas')),
       h('span', { class: 'espaciador' }),
-      h(
-        'button',
-        {
-          class: 'boton-icono boton-icono-grande',
-          'aria-label': 'Reproducir en orden aleatorio',
-          disabled: !hayCanciones,
-          onclick: () => rep.reproducirLista(lista, 0, { mezclar: true, origen }),
-        },
-        icono('aleatorio'),
-      ),
+      botonMezclar(canciones, origen),
       h(
         'button',
         {

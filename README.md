@@ -25,15 +25,17 @@ a ningún servidor y las canciones quedan guardadas dentro del celular.
      (Jamendo, Free Music Archive y sellos netlabel, guardados en archive.org).
 - **Descargas que aguantan la mala señal**: si se cae el internet, la descarga
   queda en pausa y sigue sola donde iba cuando vuelve.
-- **Mini reproductor** con «Me gusta» y un botón de modo que cambia entre en orden,
-  aleatorio y repetir esta canción. La notificación de Android solo trae anterior, play y
-  siguiente: esa la dibuja Chrome y no deja poner más botones.
-- **Biblioteca** por recientes, canciones (con una barra de letras a la izquierda para
+- **Mini reproductor** sencillo: anterior, play y siguiente. La notificación y la pantalla
+  bloqueada traen lo mismo: esas las dibuja Chrome y no deja poner más botones (ni «Me gusta»
+  ni una ✕). Al cambiar de canción, un silencio corto evita que la notificación se cierre y
+  vuelva a abrir.
+- **Biblioteca** por recientes, canciones (con una barra de letras a la derecha para
   saltar deslizando el dedo), artistas, álbumes, listas y **carpetas**: las canciones
   agregadas con *Agregar una carpeta* quedan agrupadas por la carpeta del celular de donde
   vienen. Las que se agregaron antes se ordenan volviendo a elegir esa carpeta (no se repiten).
 - Aleatorio, repetir toda la cola y repetir esta canción van de a uno: prender uno apaga
-  los otros. El aleatorio no se acaba: al terminar, vuelve a mezclar.
+  los otros. El aleatorio no se acaba: al terminar, vuelve a mezclar. El botón de mezclar de
+  cada artista, álbum, lista o carpeta se ve prendido cuando el aleatorio está prendido.
 - Listas, «Me gusta», cola, apagado programado (con la música
   bajando despacio), búsqueda, lectura de nombre, artista y carátula de MP3, M4A,
   FLAC, OGG y Opus.
@@ -86,8 +88,8 @@ ni aparece en el menú *Compartir* de otras apps.
 
 ## Actualizar la app
 
-1. Cambia los archivos y sube `VERSION` en `sw.js` (por ejemplo a `tonada-v9`). Si cambia
-   el número que muestra *Ajustes*, cámbialo en `js/vistas.js` («Versión 1.4.3»).
+1. Cambia los archivos y sube `VERSION` en `sw.js` (por ejemplo a `tonada-v10`). Si cambia
+   el número que muestra *Ajustes*, cámbialo en `js/vistas.js` («Versión 1.4.4»).
 2. `git commit` y `git push`: GitHub Pages publica la página en un par de minutos y la app
    avisa «Hay una versión nueva».
 3. Para sacar también una APK nueva, crea una etiqueta con la versión:

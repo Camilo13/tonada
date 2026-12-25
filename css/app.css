@@ -791,11 +791,12 @@ body.con-mini main {
   position: relative;
 }
 
+/* Deja libre el borde derecho para la barra (que no tape los botones ⋮). */
 .con-abecedario > .lista-canciones {
-  margin-left: 6px;
+  margin-right: 16px;
 }
 
-/* Fija a la izquierda; su alto y posición los pone el JS según dónde va la lista. */
+/* Fija a la derecha; su alto y posición los pone el JS según dónde va la lista. */
 .abecedario {
   position: fixed;
   z-index: 6;

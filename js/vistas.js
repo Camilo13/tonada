@@ -12,6 +12,7 @@ import * as sis from './sistema.js';
 import { aviso, confirmar, formulario, hoja, portada, refrescarVista, volver } from './ui.js';
 import {
   arteCarpeta,
+  botonMezclar,
   arteLista,
   botonVolver,
   cabeceraColeccion,
@@ -315,7 +316,7 @@ function barraTodas(canciones, origen) {
     { class: 'barra-acciones' },
     h('p', { class: 'contador' }, resumen(canciones)),
     h('span', { class: 'espaciador' }),
-    h('button', { class: 'boton-icono boton-icono-grande', 'aria-label': 'Reproducir todas en orden aleatorio', onclick: () => rep.reproducirLista(ids(canciones), 0, { mezclar: true, origen }) }, icono('aleatorio')),
+    botonMezclar(canciones, origen, 'Reproducir todas en orden aleatorio'),
     h('button', { class: 'boton-play', 'aria-label': 'Reproducir todas', onclick: () => rep.reproducirLista(ids(canciones), 0, { origen }) }, icono('play')),
   );
 }
@@ -1282,7 +1283,7 @@ export function ajustes() {
         marca('marca-acerca'),
         h('p', {}, 'Una tonada es una canción del campo. Esta app es tuya: no tiene publicidad, ni cuentas, ni rastreo. Las canciones viven en tu celular y nada sale de él, salvo cuando tú descargas música.'),
         h('p', {}, 'La música libre viene de Internet Archive (archive.org), con las licencias que eligieron sus autores.'),
-        h('p', { class: 'pie' }, 'Versión 1.4.3'),
+        h('p', { class: 'pie' }, 'Versión 1.4.4'),
       ),
     ),
   );

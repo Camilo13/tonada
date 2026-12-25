@@ -9,7 +9,7 @@ import * as sis from './sistema.js';
 import * as vistas from './vistas.js';
 import { procesarEntrantes } from './importar.js';
 import { abrirCapa, aviso, cerrarCapa, colorDeCaratula, definirRefresco, hoja, iniciarNavegacion, menu, portada, registrarNavegacion } from './ui.js';
-import { importarConAviso, menuCancion, mostrarResumen } from './componentes.js';
+import { importarConAviso, menuCancion, mostrarResumen, pintarMezclar } from './componentes.js';
 
 const main = document.getElementById('vista');
 
@@ -110,19 +110,14 @@ function construirMini() {
   const artista = h('span', { class: 'mini-artista' });
   const lleno = h('span', { class: 'mini-lleno' });
   const tiempo = h('span', { class: 'mini-tiempo solo-ancho' });
-  const fav = h('button', { class: 'boton-icono', 'aria-label': 'Me gusta', 'aria-pressed': 'false', onclick: () => alternarFavoritaActual() });
   const play = h('button', { class: 'boton-icono mini-play', 'aria-label': 'Reproducir', onclick: () => rep.alternar() });
-  const anterior = h('button', { class: 'boton-icono solo-ancho', 'aria-label': 'Anterior', onclick: () => rep.anterior() }, icono('anterior'));
+  const anterior = h('button', { class: 'boton-icono', 'aria-label': 'Anterior', onclick: () => rep.anterior() }, icono('anterior'));
   const siguiente = h('button', { class: 'boton-icono', 'aria-label': 'Siguiente', onclick: () => rep.siguiente() }, icono('siguiente'));
-  const modo = h('button', {
-    class: 'boton-icono mini-modo',
-    onclick: () => aviso(MODOS[rep.siguienteModo()].nombre, { duracion: 1800 }),
-  });
 
   contenedor.append(
     h('span', { class: 'mini-progreso', 'aria-hidden': 'true' }, lleno),
     h('button', { class: 'mini-abrir', 'aria-label': 'Abrir el reproductor', onclick: abrirReproductor }, arte, h('span', { class: 'mini-textos' }, titulo, artista)),
-    h('div', { class: 'mini-controles' }, tiempo, fav, anterior, play, siguiente, modo),
+    h('div', { class: 'mini-controles' }, tiempo, anterior, play, siguiente),
   );
 
   mini = {
@@ -138,20 +133,11 @@ function construirMini() {
       }
       titulo.textContent = cancion.titulo;
       artista.textContent = cancion.artista;
-      fav.replaceChildren(icono(cancion.favorita ? 'corazonLleno' : 'corazon'));
-      fav.setAttribute('aria-pressed', String(Boolean(cancion.favorita)));
-      fav.classList.toggle('activo', Boolean(cancion.favorita));
     },
     estado() {
       const { reproduciendo } = rep.estado();
       play.replaceChildren(icono(reproduciendo ? 'pausa' : 'play'));
       play.setAttribute('aria-label', reproduciendo ? 'Pausar' : 'Reproducir');
-    },
-    modo() {
-      const m = MODOS[rep.modo()];
-      modo.replaceChildren(icono(m.icono));
-      modo.setAttribute('aria-label', `Modo: ${m.nombre}. Toca para cambiar`);
-      modo.classList.toggle('activo', rep.modo() !== 'orden');
     },
     tiempo() {
       const { posicion, duracion } = rep.estado();
@@ -161,15 +147,8 @@ function construirMini() {
   };
   mini.pista();
   mini.estado();
-  mini.modo();
   mini.tiempo();
 }
-
-const MODOS = {
-  orden: { icono: 'enOrden', nombre: 'En orden' },
-  aleatorio: { icono: 'aleatorio', nombre: 'Aleatorio' },
-  una: { icono: 'repetirUna', nombre: 'Repetir esta canción' },
-};
 
 function alternarFavoritaActual() {
   const { id } = rep.estado();
@@ -470,8 +449,8 @@ function escucharEventos() {
       mini.tiempo();
       rp.tiempo();
     } else if (tipo === 'modo') {
-      mini.modo();
       rp.modo();
+      pintarMezclar();
     }
     else if (tipo === 'temporizador') rp.temporizador();
     else if (tipo === 'error') aviso('No se pudo reproducir esta canción. Puede que el archivo esté dañado.', { tipo: 'error' });

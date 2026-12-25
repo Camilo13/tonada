@@ -11,7 +11,6 @@ const ICONOS = {
   anterior: '<path class="relleno" d="M20 5.8v12.4a1 1 0 0 1-1.53.85l-9.9-6.2a1 1 0 0 1 0-1.7l9.9-6.2A1 1 0 0 1 20 5.8z"/><rect class="relleno" x="3.9" y="5" width="2.6" height="14" rx="1.1"/>',
   aleatorio: '<path d="M3 7h3l9 10h6"/><path d="M3 17h3l2.6-2.9"/><path d="M12.4 9.9 15 7h6"/><path d="m18 4 3 3-3 3"/><path d="m18 14 3 3-3 3"/>',
   repetir: '<path d="m17 2 3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="m7 22-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>',
-  enOrden: '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h13"/><path d="m16 15 3 3-3 3"/>',
   repetirUna: '<path d="m17 2 3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="m7 22-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/><path d="M11 10.6 12.6 9.5v5"/>',
   corazon: '<path d="M12 20s-7.5-4.6-9.2-9.4C1.6 7.2 3.9 4 7.2 4c2 0 3.6 1.1 4.8 2.9C13.2 5.1 14.8 4 16.8 4c3.3 0 5.6 3.2 4.4 6.6C19.5 15.4 12 20 12 20z"/>',
   corazonLleno: '<path class="relleno-trazo" d="M12 20s-7.5-4.6-9.2-9.4C1.6 7.2 3.9 4 7.2 4c2 0 3.6 1.1 4.8 2.9C13.2 5.1 14.8 4 16.8 4c3.3 0 5.6 3.2 4.4 6.6C19.5 15.4 12 20 12 20z"/>',

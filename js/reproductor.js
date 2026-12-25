@@ -97,8 +97,56 @@ export async function iniciar() {
 
 // ---------- Cargar y tocar ----------
 
+// Puente: un silencio que suena mientras carga la siguiente canción. Chrome quita la notificación
+// y el control de la pantalla bloqueada si pasa medio segundo sin nada sonando, y al cambiar de
+// canción se veía cerrar y volver a abrir. Dura más de 5 s porque Chrome no cuenta los sonidos cortos.
+let puente = null;
+let puenteSeguro = null;
+
+function silencio(segundos = 8) {
+  const tasa = 8000;
+  const n = tasa * segundos;
+  const v = new DataView(new ArrayBuffer(44 + n));
+  const texto = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  texto(0, 'RIFF');
+  v.setUint32(4, 36 + n, true);
+  texto(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); // PCM
+  v.setUint16(22, 1, true); // mono
+  v.setUint32(24, tasa, true);
+  v.setUint32(28, tasa, true);
+  v.setUint16(32, 1, true);
+  v.setUint16(34, 8, true);
+  texto(36, 'data');
+  v.setUint32(40, n, true);
+  new Uint8Array(v.buffer, 44).fill(128); // 8 bits: 128 es silencio
+  return new Blob([v.buffer], { type: 'audio/wav' });
+}
+
+function abrirPuente() {
+  if (!puente) {
+    puente = new Audio(URL.createObjectURL(silencio()));
+    puente.loop = true;
+  }
+  clearTimeout(puenteSeguro);
+  puenteSeguro = setTimeout(cerrarPuente, 5000); // por si la canción nunca arranca
+  if (puente.paused) puente.play().catch(() => {});
+}
+
+function cerrarPuente() {
+  clearTimeout(puenteSeguro);
+  if (puente && !puente.paused) puente.pause();
+}
+
+function parar() {
+  audio.pause();
+  cerrarPuente();
+}
+
 async function cargar(reproducir, posicion = 0) {
   const yo = ++cargaActual;
+  if (reproducir) abrirPuente();
   const id = cola[indice];
   if (!id) return detenerTodo();
   const fila = await db.obtener('audios', id).catch(() => null);
@@ -141,12 +189,15 @@ async function tocar() {
     await audio.play();
     errores = 0;
   } catch (e) {
-    if (e.name !== 'AbortError') console.warn(e);
+    if (e.name !== 'AbortError') {
+      console.warn(e);
+      cerrarPuente();
+    }
   }
 }
 
 function detenerTodo() {
-  audio.pause();
+  parar();
   audio.removeAttribute('src');
   audio.load();
   if (urlActual) URL.revokeObjectURL(urlActual);
@@ -197,11 +248,11 @@ export function alternar() {
     return;
   }
   if (audio.paused) tocar();
-  else audio.pause();
+  else parar();
 }
 
 export function pausar() {
-  audio.pause();
+  parar();
 }
 
 export function siguiente() {
@@ -267,23 +318,6 @@ export function alternarRepetir() {
   repetir = repetir === 'no' ? 'todo' : repetir === 'todo' ? 'una' : 'no';
   if (repetir !== 'no' && aleatorio) apagarAleatorio();
   cambio();
-}
-
-// Un solo botón con tres modos (el del mini reproductor): en orden → aleatorio → repetir esta.
-export function modo() {
-  if (repetir === 'una') return 'una';
-  return aleatorio ? 'aleatorio' : 'orden';
-}
-
-export function siguienteModo() {
-  const actual = modo();
-  if (actual === 'orden') return alternarAleatorio(), modo();
-  if (actual === 'aleatorio') {
-    apagarAleatorio();
-    repetir = 'una';
-  } else repetir = 'no';
-  cambio();
-  return modo();
 }
 
 export function reproducirSiguiente(ids) {
@@ -377,13 +411,16 @@ function apagarSuave() {
     audio.volume = Math.max(0, volumen * (1 - paso / 20));
     if (paso >= 20) {
       clearInterval(bajar);
-      audio.pause();
+      parar();
       audio.volume = volumen;
     }
   }, 250);
 }
 
 // ---------- Eventos del audio ----------
+
+// Ya suena la canción: el puente se apaga un momento después, cuando Chrome ya la tiene.
+audio.addEventListener('playing', () => setTimeout(() => !audio.paused && cerrarPuente(), 400));
 
 audio.addEventListener('play', () => {
   avisar('estado');
@@ -426,6 +463,7 @@ audio.addEventListener('ended', () => {
     return;
   }
   if (repetir === 'una') {
+    abrirPuente();
     audio.currentTime = 0;
     tocar();
     return;
@@ -456,6 +494,7 @@ audio.addEventListener('error', () => {
   avisar('error');
   // Si falla una canción se pasa a la siguiente, pero sin quedarse en un bucle.
   if (errores < 3 && cola.length > 1) setTimeout(siguiente, 1200);
+  else cerrarPuente();
 });
 
 window.addEventListener('pagehide', guardarEstado);
@@ -475,8 +514,8 @@ function configurarMediaSession() {
     }
   };
   accion('play', () => tocar());
-  accion('pause', () => audio.pause());
-  accion('stop', () => audio.pause());
+  accion('pause', parar);
+  accion('stop', parar);
   accion('previoustrack', anterior);
   accion('nexttrack', siguiente);
   accion('seekbackward', (d) => buscar(audio.currentTime - (d.seekOffset || 10)));
