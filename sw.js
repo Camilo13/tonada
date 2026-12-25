@@ -3,7 +3,7 @@
 //
 // Al cambiar cualquier archivo de la app, sube VERSION para que los celulares se actualicen.
 
-const VERSION = 'tonada-v6';
+const VERSION = 'tonada-v7';
 
 const ARCHIVOS = [
   './',
@@ -95,9 +95,16 @@ function abrirBase() {
 
 async function recibirCompartido(pedido) {
   let cantidad = 0;
+  let diagnostico = null;
   try {
     const datos = await pedido.formData();
     const archivos = datos.getAll('audio').filter((f) => f && typeof f === 'object' && f.size > 0);
+    // Para entender un «no llegó nada»: qué campos y qué tipos de archivo mandó la otra app.
+    // Solo nombres de campo, tipos y tamaños; nunca el nombre del archivo ni el texto.
+    diagnostico = {
+      campos: [...new Set([...datos.keys()])],
+      tipos: [...datos.values()].filter((v) => typeof v === 'object').map((f) => `${f.type || 'sin tipo'} ${Math.round(f.size / 1024)} KB`),
+    };
     if (archivos.length) {
       const db = await abrirBase();
       await new Promise((resolver, rechazar) => {
@@ -115,5 +122,6 @@ async function recibirCompartido(pedido) {
     console.error(e);
     cantidad = -1;
   }
-  return Response.redirect(new URL(`./?compartido=${cantidad}#/descargar`, self.registration.scope).href, 303);
+  const diag = diagnostico ? `&diag=${encodeURIComponent(JSON.stringify(diagnostico))}` : '';
+  return Response.redirect(new URL(`./?compartido=${cantidad}${diag}#/inicio`, self.registration.scope).href, 303);
 }

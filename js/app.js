@@ -513,22 +513,54 @@ function escucharEventos() {
 
 async function recibirCompartidos() {
   const params = new URLSearchParams(location.search);
-  if (params.has('compartido')) {
+  const llegaron = params.has('compartido') ? Number(params.get('compartido')) : null;
+  if (llegaron !== null) {
     history.replaceState(null, '', location.pathname + location.hash);
-    if (params.get('compartido') === '-1') aviso('No se pudo recibir el audio compartido.', { tipo: 'error' });
+    recordarCompartido({ llegaron, diag: params.get('diag') });
+    if (llegaron === -1) aviso('No se pudo recibir el audio compartido. Vuelve a intentarlo.', { tipo: 'error', duracion: 10000 });
+    else if (llegaron === 0) aviso('No llegó ningún audio. Vuelve a compartirlo y elige Tonada. Si no funciona, guárdalo en el celular y agrégalo desde «Agregar».', { tipo: 'error', duracion: 12000 });
   }
   let a = null;
   try {
     const res = await procesarEntrantes((i, n) => {
       a ??= aviso('', { duracion: 0 });
-      a.actualizar(`Guardando audio compartido ${i} de ${n}…`);
+      a.actualizar(n === 1 ? 'Guardando el audio que compartiste…' : `Guardando audio compartido ${i} de ${n}…`);
     });
     a?.quitar();
-    if (res) mostrarResumen(res);
+    if (res) {
+      recordarCompartido({ resultado: { nuevas: res.ok, yaEstaban: res.repetidas, noSuenan: res.incompatibles.length } });
+      avisarCompartidos(res);
+    }
   } catch (e) {
     a?.quitar();
     console.error(e);
   }
+}
+
+// Lo que pasó con el último audio compartido, para revisar si algo falla (sin nombres).
+function recordarCompartido(datos) {
+  try {
+    const previo = JSON.parse(localStorage.getItem('tonada-ultimo-compartido') || '{}');
+    const nuevo = datos.llegaron !== undefined ? { cuando: new Date().toISOString(), ...datos } : { ...previo, ...datos };
+    localStorage.setItem('tonada-ultimo-compartido', JSON.stringify(nuevo));
+  } catch {}
+}
+
+// Después de compartir se queda en Inicio y dice con claridad qué pasó, con un botón para escucharla.
+function avisarCompartidos(res) {
+  const escuchar = (c) => ({ texto: 'Escuchar', fn: () => rep.reproducirLista([c.id], 0, { origen: 'Compartida contigo' }) });
+  const soloUna = res.ok + res.repetidas + res.incompatibles.length + res.noAudio === 1;
+  if (soloUna && res.nuevas.length) {
+    aviso(`Agregada a tu música: «${res.nuevas[0].titulo}»`, { tipo: 'exito', duracion: 12000, accion: escuchar(res.nuevas[0]) });
+  } else if (soloUna && res.yaEstaban.length) {
+    aviso(`«${res.yaEstaban[0].titulo}» ya estaba en tu música`, { duracion: 12000, accion: escuchar(res.yaEstaban[0]) });
+  } else if (soloUna && res.incompatibles.length) {
+    aviso('Ese audio no se puede reproducir en este celular.', { tipo: 'error', duracion: 12000 });
+  } else {
+    mostrarResumen(res);
+  }
+  if (res.ok) sis.protegerAlmacenamiento();
+  if (location.hash.startsWith('#/descargar')) location.hash = '#/inicio';
 }
 
 // ---------- Service worker (funcionar sin internet y actualizarse) ----------

@@ -198,10 +198,15 @@ export function existeFuente(url) {
   return Boolean(url) && canciones.some((c) => c.fuente === url);
 }
 
-export function duplicada(tamano, titulo, artista) {
+// La canción igual que ya está guardada (mismo tamaño, nombre y artista), o undefined.
+export function igual(tamano, titulo, artista) {
   const t = normalizar(titulo);
   const a = normalizar(artista);
-  return canciones.some((c) => c.tamano === tamano && normalizar(c.titulo) === t && normalizar(c.artista) === a);
+  return canciones.find((c) => c.tamano === tamano && normalizar(c.titulo) === t && normalizar(c.artista) === a);
+}
+
+export function duplicada(tamano, titulo, artista) {
+  return Boolean(igual(tamano, titulo, artista));
 }
 
 export function buscar(texto) {

@@ -118,7 +118,8 @@ export async function importarBlob(blob, nombre = 'audio', extra = {}) {
   const artista = (etiquetas.artista || extra.artista || deNombre.artista || 'Artista desconocido').trim();
   const album = (etiquetas.album || extra.album || '').trim();
 
-  if (bib.duplicada(audio.size, titulo, artista)) return { estado: 'repetida' };
+  const existente = bib.igual(audio.size, titulo, artista);
+  if (existente) return { estado: 'repetida', cancion: existente };
 
   const caratula = (await prepararCaratula(etiquetas.caratula)) || (await prepararCaratula(extra.caratula));
   const cancion = await bib.agregar(
@@ -143,13 +144,17 @@ export async function importarBlob(blob, nombre = 'audio', extra = {}) {
 }
 
 function resumenVacio() {
-  return { ok: 0, repetidas: 0, incompatibles: [], noAudio: 0, sinEspacio: false };
+  return { ok: 0, repetidas: 0, incompatibles: [], noAudio: 0, sinEspacio: false, nuevas: [], yaEstaban: [] };
 }
 
 function contar(res, r, nombre) {
-  if (r.estado === 'ok') res.ok++;
-  else if (r.estado === 'repetida') res.repetidas++;
-  else res.incompatibles.push(nombre);
+  if (r.estado === 'ok') {
+    res.ok++;
+    res.nuevas.push(r.cancion);
+  } else if (r.estado === 'repetida') {
+    res.repetidas++;
+    res.yaEstaban.push(r.cancion);
+  } else res.incompatibles.push(nombre);
 }
 
 export function importarArchivos(archivos, alProgreso) {
