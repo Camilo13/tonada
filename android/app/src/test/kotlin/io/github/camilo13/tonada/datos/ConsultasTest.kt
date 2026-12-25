@@ -2,6 +2,7 @@ package io.github.camilo13.tonada.datos
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -135,5 +136,26 @@ class ConsultasTest {
     val p = nuevosPuestos("l", yaEstan = listOf("a", "b"), ids = listOf("b", "c", "c", "d"), desde = 7)
     assertEquals(listOf(ListaCancion("l", 7, "c"), ListaCancion("l", 8, "d")), p)
     assertTrue(nuevosPuestos("l", listOf("a"), listOf("a"), 1).isEmpty())
+  }
+
+  @Test
+  fun `lo compartido ya esta si pesa lo mismo y se llama igual o tiene el mismo titulo y artista`() {
+    val a = cancion("a", archivo(1, "AUD-WA0001", tamano = 5000, titulo = "Llorando se fue", artista = "Los Kjarkas"))
+    val cs = listOf(a, cancion("b", archivo(2, "otra", tamano = 7000)))
+    assertEquals("a", yaLaTiene(cs, 5000, "aud-wa0001.mp3")?.id)
+    assertEquals("a", yaLaTiene(cs, 5000, "copia.mp3", "LLORANDO se fue", "los kjarkas")?.id)
+    assertNull(yaLaTiene(cs, 5001, "AUD-WA0001.mp3"))
+    assertNull(yaLaTiene(cs, 5000, "copia.mp3", "Otra", "Los Kjarkas"))
+    assertNull(yaLaTiene(cs, null, "AUD-WA0001.mp3"))
+    // Si ya no está en el celular, se puede volver a traer.
+    assertNull(yaLaTiene(listOf(a.copy(disponible = false)), 5000, "AUD-WA0001.mp3"))
+  }
+
+  @Test
+  fun `un video ya convertido se reconoce por el nombre en Musica Tonada y la duracion`() {
+    val m = cancion("m", archivo(1, "Mix", ruta = "Music/Tonada/").copy(nombreArchivo = "Mix (1).m4a", duracionMs = 3_600_000))
+    assertEquals("m", yaLaConvirtio(listOf(m), "Mix.m4a", 3_601_500)?.id)
+    assertNull(yaLaConvirtio(listOf(m), "Mix.m4a", 3_000_000))
+    assertNull(yaLaConvirtio(listOf(m.copy(rutaRelativa = "Download/")), "Mix.m4a", 3_600_000))
   }
 }

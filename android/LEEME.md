@@ -50,11 +50,30 @@ vez o con el play de los audífonos aunque la app esté cerrada.
   nueva no es dueña de los archivos (son los de WhatsApp, Descargas…), así que borrar música aquí
   borraría los archivos de verdad; y ya es una app instalada.
 
+## Etapa 4: Compartir y Abrir con
+
+- *Compartir → Tonada (prueba)* desde WhatsApp, Archivos o cualquier app: uno o varios audios, y
+  videos (de esos se guarda solo el sonido: MP4 → `.m4a`, WebM → `.opus`, sin volver a codificar).
+  Se guardan en `Música/Tonada`, quedan en Biblioteca → Carpetas → Tonada y en «Agregadas hace
+  poco». Lo que ya estaba (mismo tamaño y nombre, o mismo título y artista) no se copia otra vez.
+- *Abrir con → Tonada* desde Archivos: suena enseguida en el reproductor grande.
+- Los avisos son los de la web: «Agregada a tu música: «X»» con *Escuchar*, ««X» ya estaba en tu
+  música», «Listo: 2 canciones nuevas · 1 ya la tenías · 1 no era audio», «No queda espacio…».
+- No se le cree al nombre ni al tipo que trae el archivo: se mira por dentro (un texto con
+  nombre `.mp3` dice «Eso que compartiste no es un audio.»). Solo se aceptan direcciones
+  `content://` de otras apps; nunca `file://` ni una de la propia Tonada.
+- Lo de `Música/Tonada` entra a la biblioteca aunque dure menos de 30 s: son las notas de voz
+  que compartiste a propósito.
+- En Android 8 y 9 pide una vez el permiso de guardar archivos; desde el 10 no hace falta. Ese
+  camino viejo no se pudo probar (el TECNO tiene Android 14).
+- La prueba de verdad la haces tú: compartir 3 audios de WhatsApp y que lleguen los 3.
+
 | Carpeta | Qué tiene |
 | --- | --- |
 | `app/src/main/kotlin/…/reglas` | Las reglas de la web, en Kotlin puro y con pruebas: modos, aleatorio, textos, orden. |
 | `…/datos` | La base (Room), la lectura de MediaStore, las consultas de la biblioteca y dónde iba. |
 | `…/reproductor` | El servicio que suena aunque se cierre la pantalla (Media3), sus botones y el conteo. |
+| `…/importar` | Lo que llega por Compartir y Abrir con: revisarlo, guardarlo en Música/Tonada y avisar. |
 | `…/ui` | Las pantallas (Compose + Navigation 3), las carátulas, los íconos de la web y los colores. |
 | `app/schemas` | El esquema de cada versión de la base, para revisar y probar sus migraciones. |
 | `herramientas` | El script que mide si aguanta. |

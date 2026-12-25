@@ -194,3 +194,36 @@ fun fusionar(actuales: List<Cancion>, archivos: List<Archivo>, nuevoId: () -> St
     }
   return Fusion(antes, despues)
 }
+
+/** La carpeta donde Tonada guarda lo que le comparten: Música/Tonada. */
+const val CARPETA_TONADA = "Music/Tonada"
+
+/**
+ * La canción de la biblioteca que ya es este audio que llegó compartido: mismo tamaño y mismo
+ * nombre de archivo, o mismo tamaño, título y artista, como en la web (js/biblioteca.js, igual).
+ * Las que ya no se encuentran en el celular no cuentan: así se pueden volver a traer.
+ */
+fun yaLaTiene(canciones: List<Cancion>, tamano: Long?, nombreArchivo: String?, titulo: String? = null, artista: String? = null): Cancion? {
+  if (tamano == null || tamano <= 0) return null
+  val mismoTamano = canciones.filter { it.disponible && it.tamano == tamano }
+  return mismoTamano.firstOrNull { nombreArchivo != null && it.nombreArchivo.equals(nombreArchivo, ignoreCase = true) }
+    ?: mismoTamano.firstOrNull {
+      titulo != null && normalizar(it.titulo) == normalizar(titulo) && normalizar(it.artista) == normalizar(artista)
+    }
+}
+
+private val NUMERO_DE_COPIA = Regex(" \\(\\d+\\)(?=\\.[^.]+$)")
+
+/**
+ * Para los videos, que se guardan convertidos y por eso pesan distinto: el mismo nombre en
+ * Música/Tonada (aunque Android le haya puesto « (1)») y casi la misma duración.
+ */
+fun yaLaConvirtio(canciones: List<Cancion>, nombreArchivo: String, duracionMs: Long): Cancion? {
+  val buscado = NUMERO_DE_COPIA.replace(nombreArchivo, "")
+  return canciones.firstOrNull {
+    it.disponible &&
+      it.carpeta.equals(CARPETA_TONADA, ignoreCase = true) &&
+      NUMERO_DE_COPIA.replace(it.nombreArchivo, "").equals(buscado, ignoreCase = true) &&
+      kotlin.math.abs(it.duracionMs - duracionMs) <= 2_000
+  }
+}

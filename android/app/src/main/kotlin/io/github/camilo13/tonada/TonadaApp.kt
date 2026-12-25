@@ -8,15 +8,17 @@ import coil3.SingletonImageLoader
 import io.github.camilo13.tonada.datos.BaseTonada
 import io.github.camilo13.tonada.datos.Biblioteca
 import io.github.camilo13.tonada.datos.Preferencias
+import io.github.camilo13.tonada.importar.Importador
 import io.github.camilo13.tonada.ui.CaratulaFetcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
 /**
- * El contenedor de dependencias, hecho a mano: hay una sola base, una sola biblioteca y unas
- * solas preferencias para toda la app, y las comparten la pantalla y el servicio de
- * reproducción. Si la app crece mucho, esto se cambia por Hilt sin tocar lo demás.
+ * El contenedor de dependencias, hecho a mano: hay una sola base, una sola biblioteca, unas
+ * solas preferencias y un solo importador de lo compartido para toda la app, y las comparten la
+ * pantalla y el servicio de reproducción. Si la app crece mucho, esto se cambia por Hilt sin
+ * tocar lo demás.
  */
 class TonadaApp : Application(), SingletonImageLoader.Factory {
   /** Para guardar cosas que deben terminar aunque se cierre la pantalla o el servicio. */
@@ -25,6 +27,7 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
   val base by lazy { BaseTonada.abrir(this) }
   val preferencias by lazy { Preferencias(this) }
   val biblioteca by lazy { Biblioteca(this, base, preferencias, alcance) }
+  val importador by lazy { Importador(this, biblioteca, alcance) }
 
   // Las carátulas salen de los archivos del celular; Tonada no descarga imágenes de internet.
   override fun newImageLoader(context: PlatformContext): ImageLoader =

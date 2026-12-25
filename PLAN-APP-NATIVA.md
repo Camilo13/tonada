@@ -31,7 +31,17 @@
 > que dice la tabla para darla por buena es usarla un par de días como reproductor principal.
 > La Etapa 3 (traer tus canciones) y la copia de la Etapa 0 **no hacen falta**: decidiste el
 > 25 dic 2026 que las canciones ya están en el celular, sanas, y la app nueva las lee de ahí
-> (ver la sección 5). Sigue la Etapa 4 (Compartir y Abrir con).
+> (ver la sección 5).
+>
+> **Etapa 4 hecha (25 dic 2026):** *Compartir → Tonada* y *Abrir con → Tonada*. Lo que llega
+> se guarda en `Música/Tonada` (sin pedir permiso desde Android 10), se reconoce por sus
+> primeros bytes y no por el nombre, de los videos se guarda solo el sonido (MP4 → `.m4a`,
+> WebM → `.opus`, sin volver a codificar) y lo que ya estaba no se copia otra vez. Los avisos
+> son los de la web («Agregada a tu música: «X»» con *Escuchar*, «Listo: 2 canciones nuevas · 1
+> ya la tenías…»). Lo de `Música/Tonada` entra a la biblioteca aunque dure menos de 30 s (las
+> notas de voz que compartes). Probado en el TECNO con archivos de prueba, también desde
+> Archivos con 4 a la vez; falta la prueba de verdad: **compartir 3 audios de WhatsApp**.
+> Sigue la Etapa 5 (Música libre), si la quieres, y después la 6 (Cambio final).
 
 ## En pocas palabras
 

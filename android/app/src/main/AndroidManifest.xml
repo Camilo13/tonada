@@ -13,7 +13,12 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
   <!-- Que el celular no se duerma a la mitad de una canción con la pantalla apagada. -->
   <uses-permission android:name="android.permission.WAKE_LOCK" />
-  <!-- Sin INTERNET: en la Etapa 1 nada sale del celular. -->
+  <!-- Guardar en Música/Tonada lo que comparten con Tonada. Solo hace falta en Android 8 y 9;
+       desde el 10 una app guarda sus propios archivos en Música sin pedir nada. -->
+  <uses-permission
+    android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+    android:maxSdkVersion="28" />
+  <!-- Sin INTERNET: nada sale del celular. -->
 
   <!-- Respaldo apagado por ahora: en Android 11 o más viejo con allowBackup y fullBackupContent;
        en 12 o más nuevo, con las reglas de xml/respaldo.xml. -->
@@ -28,13 +33,36 @@
     android:supportsRtl="true"
     android:theme="@style/Tema">
 
+    <!-- singleTask: lo compartido desde WhatsApp abre la Tonada de siempre y no una segunda
+         ventana dentro de WhatsApp. -->
     <activity
       android:name=".ui.MainActivity"
       android:exported="true"
-      android:launchMode="singleTop">
+      android:launchMode="singleTask">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+      <!-- Compartir → Tonada: audios, y videos de los que se guarda solo el sonido. Los
+           archivos sin tipo (octet-stream) se revisan por dentro antes de guardarlos. -->
+      <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <action android:name="android.intent.action.SEND_MULTIPLE" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="audio/*" />
+        <data android:mimeType="video/*" />
+        <data android:mimeType="application/ogg" />
+        <data android:mimeType="application/octet-stream" />
+      </intent-filter>
+      <!-- Abrir con → Tonada, desde Archivos: suena enseguida y queda en tu música. -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:scheme="content" />
+        <data android:mimeType="audio/*" />
+        <data android:mimeType="application/ogg" />
+        <data android:mimeType="video/mp4" />
+        <data android:mimeType="video/webm" />
       </intent-filter>
     </activity>
 
