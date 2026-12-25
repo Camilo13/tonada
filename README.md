@@ -28,7 +28,13 @@ a ningún servidor y las canciones quedan guardadas dentro del celular.
 - **Mini reproductor** con «Me gusta» y un botón de modo que cambia entre en orden,
   aleatorio y repetir esta canción. La notificación de Android solo trae anterior, play y
   siguiente: esa la dibuja Chrome y no deja poner más botones.
-- Listas, «Me gusta», aleatorio, repetir, cola, apagado programado (con la música
+- **Biblioteca** por recientes, canciones (con una barra de letras a la izquierda para
+  saltar deslizando el dedo), artistas, álbumes, listas y **carpetas**: las canciones
+  agregadas con *Agregar una carpeta* quedan agrupadas por la carpeta del celular de donde
+  vienen. Las que se agregaron antes se ordenan volviendo a elegir esa carpeta (no se repiten).
+- Aleatorio, repetir toda la cola y repetir esta canción van de a uno: prender uno apaga
+  los otros. El aleatorio no se acaba: al terminar, vuelve a mezclar.
+- Listas, «Me gusta», cola, apagado programado (con la música
   bajando despacio), búsqueda, lectura de nombre, artista y carátula de MP3, M4A,
   FLAC, OGG y Opus.
 - **Modo sol**: colores claros de alto contraste para ver la pantalla al aire libre.
@@ -80,8 +86,8 @@ ni aparece en el menú *Compartir* de otras apps.
 
 ## Actualizar la app
 
-1. Cambia los archivos y sube `VERSION` en `sw.js` (por ejemplo a `tonada-v8`). Si cambia
-   el número que muestra *Ajustes*, cámbialo en `js/vistas.js` («Versión 1.4.2»).
+1. Cambia los archivos y sube `VERSION` en `sw.js` (por ejemplo a `tonada-v9`). Si cambia
+   el número que muestra *Ajustes*, cámbialo en `js/vistas.js` («Versión 1.4.3»).
 2. `git commit` y `git push`: GitHub Pages publica la página en un par de minutos y la app
    avisa «Hay una versión nueva».
 3. Para sacar también una APK nueva, crea una etiqueta con la versión:

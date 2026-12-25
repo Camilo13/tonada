@@ -80,6 +80,13 @@ export async function iniciar() {
   if (!g) return;
   aleatorio = Boolean(g.aleatorio);
   repetir = ['no', 'todo', 'una'].includes(g.repetir) ? g.repetir : 'no';
+  // Versiones anteriores dejaban aleatorio y repetir prendidos a la vez. Si era «repetir esta»
+  // (lo que mostraba el mini reproductor) queda esa; si era «toda la cola», queda el aleatorio.
+  if (aleatorio && repetir === 'una') {
+    aleatorio = false;
+    if (g.ordenOriginal) g.cola = g.ordenOriginal;
+    g.ordenOriginal = null;
+  } else if (aleatorio) repetir = 'no';
   origen = g.origen || '';
   cola = (g.cola || []).filter((id) => bib.cancion(id));
   ordenOriginal = g.ordenOriginal ? g.ordenOriginal.filter((id) => bib.cancion(id)) : null;
@@ -166,6 +173,7 @@ export async function reproducirLista(ids, desde = 0, opciones = {}) {
   origen = opciones.origen || '';
   if (opciones.mezclar) {
     aleatorio = true;
+    repetir = 'no';
     indice = Math.floor(Math.random() * cola.length);
   }
   if (aleatorio) mezclarCola();
@@ -224,28 +232,44 @@ export function buscar(segundos) {
   audio.currentTime = Math.max(0, Math.min(segundos, fin - 0.25));
 }
 
-export function alternarAleatorio() {
-  if (!aleatorio) {
-    aleatorio = true;
-    if (cola.length) mezclarCola();
-  } else {
-    aleatorio = false;
-    if (ordenOriginal && cola.length) {
-      const id = cola[indice];
-      const agregadas = cola.filter((x) => !ordenOriginal.includes(x));
-      cola = [...ordenOriginal.filter((x) => bib.cancion(x)), ...agregadas];
-      indice = Math.max(0, cola.indexOf(id));
-    }
-    ordenOriginal = null;
+// Solo un modo a la vez: aleatorio, repetir toda la cola o repetir esta canción. Prender uno
+// apaga los otros. El aleatorio nunca se acaba: al terminar la cola, la vuelve a mezclar.
+function apagarAleatorio() {
+  aleatorio = false;
+  if (ordenOriginal && cola.length) {
+    const id = cola[indice];
+    const agregadas = cola.filter((x) => !ordenOriginal.includes(x));
+    cola = [...ordenOriginal.filter((x) => bib.cancion(x)), ...agregadas];
+    indice = Math.max(0, cola.indexOf(id));
   }
-  avisar('modo');
+  ordenOriginal = null;
   avisar('cola');
+}
+
+function cambio() {
+  avisar('modo');
   guardarEstado();
 }
 
-// Un solo botón con tres modos (el del mini reproductor): en orden → aleatorio → repetir esta.
-let repetirAntes = 'no';
+export function alternarAleatorio() {
+  if (aleatorio) apagarAleatorio();
+  else {
+    aleatorio = true;
+    repetir = 'no';
+    if (cola.length) mezclarCola();
+    avisar('cola');
+  }
+  cambio();
+}
 
+// El botón del reproductor grande: apagado → toda la cola → esta canción → apagado.
+export function alternarRepetir() {
+  repetir = repetir === 'no' ? 'todo' : repetir === 'todo' ? 'una' : 'no';
+  if (repetir !== 'no' && aleatorio) apagarAleatorio();
+  cambio();
+}
+
+// Un solo botón con tres modos (el del mini reproductor): en orden → aleatorio → repetir esta.
 export function modo() {
   if (repetir === 'una') return 'una';
   return aleatorio ? 'aleatorio' : 'orden';
@@ -253,28 +277,13 @@ export function modo() {
 
 export function siguienteModo() {
   const actual = modo();
-  if (actual === 'orden') {
-    alternarAleatorio();
-  } else if (actual === 'aleatorio') {
-    repetirAntes = repetir;
+  if (actual === 'orden') return alternarAleatorio(), modo();
+  if (actual === 'aleatorio') {
+    apagarAleatorio();
     repetir = 'una';
-    avisar('modo');
-    guardarEstado();
-  } else {
-    repetir = repetirAntes === 'una' ? 'no' : repetirAntes;
-    if (aleatorio) alternarAleatorio();
-    else {
-      avisar('modo');
-      guardarEstado();
-    }
-  }
+  } else repetir = 'no';
+  cambio();
   return modo();
-}
-
-export function alternarRepetir() {
-  repetir = repetir === 'no' ? 'todo' : repetir === 'todo' ? 'una' : 'no';
-  avisar('modo');
-  guardarEstado();
 }
 
 export function reproducirSiguiente(ids) {
@@ -424,10 +433,14 @@ audio.addEventListener('ended', () => {
   if (indice < cola.length - 1) {
     indice++;
     cargar(true);
-  } else if (repetir === 'todo') {
+  } else if (repetir === 'todo' || aleatorio) {
     if (aleatorio) {
+      const ultima = cola[indice];
       ordenOriginal = ordenOriginal || [...cola];
       cola = mezclar([...cola]);
+      // Que la que acaba de sonar no vuelva a empezar la vuelta.
+      if (cola.length > 1 && cola[0] === ultima) [cola[0], cola[cola.length - 1]] = [cola[cola.length - 1], cola[0]];
+      avisar('cola');
     }
     indice = 0;
     cargar(true);

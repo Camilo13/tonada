@@ -26,7 +26,8 @@ const dec = (s) => {
 const RUTAS = [
   [/^#\/(?:inicio)?$/, () => vistas.inicio(), 'inicio'],
   [/^#\/buscar$/, () => vistas.buscar(), 'buscar'],
-  [/^#\/biblioteca(?:\/(canciones|artistas|albumes|listas))?$/, (m) => vistas.biblioteca(m[1]), 'biblioteca'],
+  [/^#\/biblioteca(?:\/(recientes|canciones|artistas|albumes|listas|carpetas))?$/, (m) => vistas.biblioteca(m[1]), 'biblioteca'],
+  [/^#\/carpeta\/(.+)$/, (m) => vistas.carpeta(dec(m[1])), 'biblioteca'],
   [/^#\/descargar(?:\?(.*))?$/, (m) => vistas.descargar(m[1]), 'descargar'],
   [/^#\/libre\/(.+)$/, (m) => vistas.libre(dec(m[1])), 'descargar'],
   [/^#\/artista\/(.+)$/, (m) => vistas.artista(dec(m[1])), 'biblioteca'],
@@ -197,8 +198,28 @@ function construirReproductor() {
   const rango = h('input', { type: 'range', class: 'rango', min: '0', max: '1000', step: '1', value: '0', 'aria-label': 'Avanzar o retroceder en la canción' });
   const tActual = h('span', {}, '0:00');
   const tTotal = h('span', {}, '0:00');
-  const aleatorio = h('button', { class: 'boton-icono rp-modo', 'aria-label': 'Orden aleatorio', 'aria-pressed': 'false', onclick: () => rep.alternarAleatorio() }, icono('aleatorio'));
-  const repetir = h('button', { class: 'boton-icono rp-modo', 'aria-label': 'Repetir', onclick: () => rep.alternarRepetir() });
+  // Solo un modo a la vez (aleatorio o repetir): si uno apaga al otro, se dice.
+  const aleatorio = h('button', {
+    class: 'boton-icono rp-modo',
+    'aria-label': 'Orden aleatorio',
+    'aria-pressed': 'false',
+    onclick: () => {
+      const antes = rep.estado().repetir;
+      rep.alternarAleatorio();
+      if (rep.estado().aleatorio) aviso(antes === 'no' ? 'Aleatorio' : 'Aleatorio. Repetir se apagó', { duracion: 2000 });
+      else aviso('En orden', { duracion: 1600 });
+    },
+  }, icono('aleatorio'));
+  const repetir = h('button', {
+    class: 'boton-icono rp-modo',
+    'aria-label': 'Repetir',
+    onclick: () => {
+      const antes = rep.estado().aleatorio;
+      rep.alternarRepetir();
+      const texto = { no: 'Sin repetir', todo: 'Repetir toda la cola', una: 'Repetir esta canción' }[rep.estado().repetir];
+      aviso(antes && !rep.estado().aleatorio ? `${texto}. El aleatorio se apagó` : texto, { duracion: 2000 });
+    },
+  });
   const play = h('button', { class: 'boton-play boton-play-grande', 'aria-label': 'Reproducir', onclick: () => rep.alternar() });
   const temporizador = h('button', { class: 'rp-extra', onclick: mostrarTemporizador });
   const cola = h('button', { class: 'rp-extra', onclick: mostrarCola }, icono('cola'), h('span', {}, 'Cola'));

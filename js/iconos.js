@@ -45,6 +45,7 @@ const ICONOS = {
   luna: '<path d="M20 14.2A8.2 8.2 0 1 1 9.8 4a6.6 6.6 0 0 0 10.2 10.2z"/>',
   auto: '<circle cx="12" cy="12" r="8.5"/><path class="relleno" d="M12 3.5v17a8.5 8.5 0 0 0 0-17z"/>',
   persona: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  carpeta: '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.2h7.5A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/>',
   disco: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
   lista: '<path d="M3 6h13M3 12h13M3 18h8"/><circle cx="17.5" cy="18" r="2.5"/><path d="M20 18V9.5"/>',
   instalar: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 6.5v7.5"/><path d="m9 11 3 3 3-3"/>',

@@ -776,6 +776,94 @@ body.con-mini main {
   color: #fbf3ff;
 }
 
+.arte-carpeta {
+  background: linear-gradient(135deg, #8a6a1f, #e0b64a);
+  color: #fffaf0;
+}
+
+/* ---------- Barra de letras (Biblioteca → Canciones) ---------- */
+
+.barra-acciones .contador {
+  margin: 0;
+}
+
+.con-abecedario {
+  position: relative;
+}
+
+.con-abecedario > .lista-canciones {
+  margin-left: 6px;
+}
+
+/* Fija a la izquierda; su alto y posición los pone el JS según dónde va la lista. */
+.abecedario {
+  position: fixed;
+  z-index: 6;
+  top: 0;
+  left: 0;
+  height: 0;
+  width: 24px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 999px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: opacity 0.15s, background-color 0.15s;
+}
+
+.abecedario.oculta {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.abecedario.tocando {
+  background: var(--superficie-2);
+}
+
+.abecedario-letra {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--texto-2);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.abecedario-letra.activa {
+  color: var(--acento-texto);
+  transform: scale(1.4);
+}
+
+.abecedario-burbuja {
+  position: fixed;
+  z-index: 7;
+  top: 0;
+  left: 0;
+  width: 64px;
+  height: 64px;
+  margin-top: -32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--acento);
+  color: var(--sobre-acento);
+  font-size: 30px;
+  font-weight: 800;
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity 0.15s, transform 0.15s;
+  pointer-events: none;
+}
+
+.abecedario-burbuja.visible {
+  opacity: 1;
+  transform: none;
+}
+
 /* ---------- Filas ---------- */
 
 .lista-canciones {

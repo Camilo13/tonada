@@ -205,6 +205,30 @@ export function igual(tamano, titulo, artista) {
   return canciones.find((c) => c.tamano === tamano && normalizar(c.titulo) === t && normalizar(c.artista) === a);
 }
 
+// La misma canción por archivo (mismo nombre y tamaño): sirve para no volver a leerla entera.
+export function porArchivo(tamano, nombre) {
+  return canciones.find((c) => c.tamano === tamano && c.nombreArchivo === nombre);
+}
+
+// Carpetas del celular de donde vienen las canciones (solo las agregadas con «Agregar una carpeta»).
+export function carpetas() {
+  const grupos = new Map();
+  for (const c of canciones) {
+    if (!c.carpeta) continue;
+    if (!grupos.has(c.carpeta)) grupos.set(c.carpeta, []);
+    grupos.get(c.carpeta).push(c);
+  }
+  return [...grupos].map(([ruta, lista]) => {
+    const partes = ruta.split('/');
+    return { ruta, nombre: partes.at(-1), padre: partes.slice(0, -1).join(' / '), canciones: lista, muestra: muestraDe(lista) };
+  }).sort((a, b) => comparar(a.nombre, b.nombre) || comparar(a.ruta, b.ruta));
+}
+
+// Las canciones de una carpeta, en el orden en que las muestra el administrador de archivos.
+export function deCarpeta(ruta) {
+  return canciones.filter((c) => c.carpeta === ruta).sort((a, b) => comparar(a.nombreArchivo || a.titulo, b.nombreArchivo || b.titulo));
+}
+
 export function duplicada(tamano, titulo, artista) {
   return Boolean(igual(tamano, titulo, artista));
 }

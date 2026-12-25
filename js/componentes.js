@@ -74,6 +74,123 @@ export function listaCanciones(canciones, { origen = '', contexto = {}, numerada
   return cont;
 }
 
+// ---------- Lista con barra de letras a la izquierda (deslizar para saltar) ----------
+
+function letraDe(texto) {
+  const ch = [...(texto || '').trim()][0] || '';
+  if (ch === 'ñ' || ch === 'Ñ') return 'Ñ';
+  const base = ch.normalize('NFD')[0]?.toUpperCase() || '';
+  return /[A-Z]/.test(base) ? base : '#';
+}
+
+export function listaConLetras(canciones, opciones) {
+  const lista = listaCanciones(canciones, opciones);
+  const filas = [...lista.children];
+  const primera = new Map();
+  canciones.forEach((c, i) => {
+    const l = letraDe(c.titulo);
+    if (!primera.has(l)) primera.set(l, filas[i]);
+  });
+  const letras = [...primera.keys()];
+  if (letras.length < 3) return lista;
+
+  const burbuja = h('div', { class: 'abecedario-burbuja', 'aria-hidden': 'true' });
+  const botones = letras.map((l) => h('button', { class: 'abecedario-letra', 'aria-label': l === '#' ? 'Ir a las que empiezan con número o signo' : `Ir a la ${l}`, onclick: () => ir(l) }, l));
+  const barra = h('div', { class: 'abecedario', role: 'group', 'aria-label': 'Saltar a una letra' }, botones);
+  const cont = h('div', { class: 'con-abecedario' }, barra, burbuja, lista);
+
+  let arrastrando = null;
+  let ultima = '';
+  let ocultar = null;
+  const margenArriba = () => parseFloat(getComputedStyle(document.querySelector('main')).paddingTop) || 8;
+
+  function ir(l) {
+    const fila = primera.get(l);
+    if (!fila) return;
+    window.scrollTo({ top: fila.getBoundingClientRect().top + window.scrollY - margenArriba(), behavior: 'instant' });
+  }
+
+  // La barra va fija a la izquierda: empieza donde empieza la lista y termina antes del mini reproductor.
+  function acomodar() {
+    if (arrastrando || !cont.isConnected) return;
+    const r = cont.getBoundingClientRect();
+    const main = document.querySelector('main');
+    const izquierda = r.left - (parseFloat(getComputedStyle(main).paddingLeft) || 16);
+    let piso = window.innerHeight;
+    for (const el of [document.querySelector('.nav'), document.getElementById('mini')]) {
+      if (!el || el.hidden) continue;
+      const t = el.getBoundingClientRect().top;
+      if (t > window.innerHeight / 2) piso = Math.min(piso, t);
+    }
+    const arriba = Math.max(r.top, margenArriba());
+    const abajo = Math.min(piso - 10, r.bottom);
+    const alto = abajo - arriba;
+    barra.style.left = `${Math.max(0, izquierda)}px`;
+    barra.style.top = `${arriba}px`;
+    barra.style.height = `${Math.max(0, alto)}px`;
+    barra.classList.toggle('oculta', alto < letras.length * 11);
+  }
+
+  function letraEn(y) {
+    const r = arrastrando;
+    const i = Math.min(letras.length - 1, Math.max(0, Math.floor(((y - r.top) / r.height) * letras.length)));
+    return letras[i];
+  }
+
+  function mover(e) {
+    const l = letraEn(e.clientY);
+    burbuja.textContent = l;
+    burbuja.style.top = `${Math.min(Math.max(e.clientY, arrastrando.top), arrastrando.bottom)}px`;
+    if (l === ultima) return;
+    ultima = l;
+    botones.forEach((b) => b.classList.toggle('activa', b.textContent === l));
+    ir(l);
+  }
+
+  barra.addEventListener('pointerdown', (e) => {
+    arrastrando = barra.getBoundingClientRect();
+    ultima = '';
+    clearTimeout(ocultar);
+    try {
+      barra.setPointerCapture(e.pointerId);
+    } catch {}
+    barra.classList.add('tocando');
+    burbuja.style.left = `${arrastrando.right + 14}px`;
+    burbuja.classList.add('visible');
+    mover(e);
+  });
+  barra.addEventListener('pointermove', (e) => arrastrando && mover(e));
+  const soltar = () => {
+    if (!arrastrando) return;
+    arrastrando = null;
+    barra.classList.remove('tocando');
+    botones.forEach((b) => b.classList.remove('activa'));
+    ocultar = setTimeout(() => burbuja.classList.remove('visible'), 350);
+    acomodar();
+  };
+  barra.addEventListener('pointerup', soltar);
+  barra.addEventListener('pointercancel', soltar);
+
+  let pedido = 0;
+  let estuvo = false;
+  const alMover = () => {
+    if (cont.isConnected) estuvo = true;
+    else if (estuvo) {
+      window.removeEventListener('scroll', alMover);
+      window.removeEventListener('resize', alMover);
+      return;
+    }
+    cancelAnimationFrame(pedido);
+    pedido = requestAnimationFrame(acomodar);
+  };
+  window.addEventListener('scroll', alMover, { passive: true });
+  window.addEventListener('resize', alMover);
+  let intentos = 0;
+  const arrancar = () => (cont.isConnected ? alMover() : intentos++ < 60 && requestAnimationFrame(arrancar));
+  requestAnimationFrame(arrancar);
+  return cont;
+}
+
 export function filaEnlace({ href, arte, titulo, sub, alTocar }) {
   return h(
     href ? 'a' : 'button',
@@ -235,6 +352,10 @@ export function arteLista(l, clase = '') {
   return h('div', { class: `arte-lista ${clase}`, 'aria-hidden': 'true' }, icono('lista'));
 }
 
+export function arteCarpeta(clase = '') {
+  return h('div', { class: `arte-lista arte-carpeta ${clase}`, 'aria-hidden': 'true' }, icono('carpeta'));
+}
+
 export function botonVolver(porDefecto) {
   return h('button', { class: 'boton-icono boton-volver', 'aria-label': 'Volver', onclick: () => volver(porDefecto) }, icono('atras'));
 }
@@ -335,6 +456,7 @@ export function mostrarResumen(res) {
   const partes = [];
   if (res.ok) partes.push(plural(res.ok, 'canción nueva', 'canciones nuevas'));
   if (res.repetidas) partes.push(res.repetidas === 1 ? '1 ya la tenías' : `${res.repetidas} ya las tenías`);
+  if (res.conCarpeta) partes.push(`${res.conCarpeta} ${res.conCarpeta === 1 ? 'quedó' : 'quedaron'} en Carpetas`);
   if (res.incompatibles.length) partes.push(`${res.incompatibles.length} no se pueden reproducir`);
   if (res.noAudio) partes.push(res.noAudio === 1 ? '1 no era audio' : `${res.noAudio} no eran audio`);
   if (res.sinEspacio) {

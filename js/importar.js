@@ -119,7 +119,7 @@ export async function importarBlob(blob, nombre = 'audio', extra = {}) {
   const album = (etiquetas.album || extra.album || '').trim();
 
   const existente = bib.igual(audio.size, titulo, artista);
-  if (existente) return { estado: 'repetida', cancion: existente };
+  if (existente) return { estado: 'repetida', cancion: existente, carpetaNueva: await anotarCarpeta(existente, extra.carpeta) };
 
   const caratula = (await prepararCaratula(etiquetas.caratula)) || (await prepararCaratula(extra.caratula));
   const cancion = await bib.agregar(
@@ -136,6 +136,7 @@ export async function importarBlob(blob, nombre = 'audio', extra = {}) {
       pagina: extra.pagina || null,
       licencia: extra.licencia || null,
       nombreArchivo: nombre,
+      carpeta: extra.carpeta || null,
     },
     audio,
     caratula,
@@ -143,8 +144,21 @@ export async function importarBlob(blob, nombre = 'audio', extra = {}) {
   return { estado: 'ok', cancion };
 }
 
+// Una canción que ya estaba pero no sabía de qué carpeta venía: se le anota, sin repetirla.
+async function anotarCarpeta(cancion, carpeta) {
+  if (!carpeta || cancion.carpeta) return false;
+  await bib.actualizar(cancion.id, { carpeta });
+  return true;
+}
+
+// «Música/Vallenatos/cancion.mp3» → «Música/Vallenatos». Solo lo trae «Agregar una carpeta».
+function carpetaDe(archivo) {
+  const ruta = archivo.webkitRelativePath || '';
+  return ruta.includes('/') ? ruta.slice(0, ruta.lastIndexOf('/')) : null;
+}
+
 function resumenVacio() {
-  return { ok: 0, repetidas: 0, incompatibles: [], noAudio: 0, sinEspacio: false, nuevas: [], yaEstaban: [] };
+  return { ok: 0, repetidas: 0, incompatibles: [], noAudio: 0, sinEspacio: false, nuevas: [], yaEstaban: [], conCarpeta: 0 };
 }
 
 function contar(res, r, nombre) {
@@ -154,6 +168,7 @@ function contar(res, r, nombre) {
   } else if (r.estado === 'repetida') {
     res.repetidas++;
     res.yaEstaban.push(r.cancion);
+    if (r.carpetaNueva) res.conCarpeta++;
   } else res.incompatibles.push(nombre);
 }
 
@@ -171,7 +186,14 @@ async function importarVarios(archivos, alProgreso) {
       continue;
     }
     try {
-      contar(res, await importarBlob(archivo, archivo.name, { origen: 'celular' }), archivo.name);
+      const carpeta = carpetaDe(archivo);
+      // Si ya está (mismo nombre y tamaño) no hace falta leerla: volver a agregar una carpeta es rápido.
+      const previa = bib.porArchivo(archivo.size, archivo.name);
+      if (previa) {
+        contar(res, { estado: 'repetida', cancion: previa, carpetaNueva: await anotarCarpeta(previa, carpeta) }, archivo.name);
+        continue;
+      }
+      contar(res, await importarBlob(archivo, archivo.name, { origen: 'celular', carpeta }), archivo.name);
     } catch (e) {
       if (e?.name === 'QuotaExceededError') {
         res.sinEspacio = true;

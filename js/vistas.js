@@ -11,6 +11,7 @@ import * as ia from './archive.js';
 import * as sis from './sistema.js';
 import { aviso, confirmar, formulario, hoja, portada, refrescarVista, volver } from './ui.js';
 import {
+  arteCarpeta,
   arteLista,
   botonVolver,
   cabeceraColeccion,
@@ -25,6 +26,7 @@ import {
   filaEnlace,
   ids,
   listaCanciones,
+  listaConLetras,
   resumen,
   seccion,
   tarjeta,
@@ -81,15 +83,6 @@ export function inicio() {
     return { el, titulo: 'Inicio' };
   }
 
-  el.append(
-    h(
-      'button',
-      { class: 'boton boton-grande', onclick: () => rep.reproducirLista(ids(todas), 0, { mezclar: true, origen: 'Toda tu música' }) },
-      icono('aleatorio'),
-      'Mezclar toda mi música',
-    ),
-  );
-
   const recientes = bib.recientes(50);
   const mas = bib.masEscuchadas(50);
   const accesos = [
@@ -116,7 +109,7 @@ export function inicio() {
           }),
         ),
       ),
-      { href: '#/biblioteca/canciones', texto: 'Ver todas' },
+      { href: '#/biblioteca/recientes', texto: 'Ver todas' },
     ),
   );
 
@@ -307,13 +300,64 @@ function contenidoBusqueda(q) {
 // ---------- Biblioteca ----------
 
 const PESTANAS = [
+  ['recientes', 'Recientes'],
   ['canciones', 'Canciones'],
   ['artistas', 'Artistas'],
   ['albumes', 'Álbumes'],
   ['listas', 'Listas'],
+  ['carpetas', 'Carpetas'],
 ];
 
-export function biblioteca(pestana = 'canciones') {
+// Contador a la izquierda; mezclar y reproducir todas a la derecha.
+function barraTodas(canciones, origen) {
+  return h(
+    'div',
+    { class: 'barra-acciones' },
+    h('p', { class: 'contador' }, resumen(canciones)),
+    h('span', { class: 'espaciador' }),
+    h('button', { class: 'boton-icono boton-icono-grande', 'aria-label': 'Reproducir todas en orden aleatorio', onclick: () => rep.reproducirLista(ids(canciones), 0, { mezclar: true, origen }) }, icono('aleatorio')),
+    h('button', { class: 'boton-play', 'aria-label': 'Reproducir todas', onclick: () => rep.reproducirLista(ids(canciones), 0, { origen }) }, icono('play')),
+  );
+}
+
+function pestanaCarpetas() {
+  const carpetas = bib.carpetas();
+  const sinCarpeta = bib.todas().filter((c) => !c.carpeta).length;
+  const partes = [];
+  if (sinCarpeta) {
+    partes.push(
+      h(
+        'div',
+        { class: 'sin-libre' },
+        h('p', {}, carpetas.length ? `${plural(sinCarpeta, 'canción no dice', 'canciones no dicen')} de qué carpeta ${sinCarpeta === 1 ? 'viene' : 'vienen'}.` : 'Tus canciones todavía no dicen de qué carpeta vienen.'),
+        h('p', {}, 'Toca «Agregar una carpeta» y elige la carpeta del celular donde están. Tonada solo anota de dónde es cada una: no las repite ni ocupa más espacio.'),
+        puedeElegirCarpeta() && h('div', { class: 'vacio-acciones' }, h('button', { class: 'boton', onclick: elegirCarpeta }, icono('carpeta'), 'Agregar una carpeta')),
+      ),
+    );
+  }
+  if (carpetas.length) {
+    partes.push(
+      h(
+        'div',
+        { class: 'lista-canciones' },
+        carpetas.map((c) =>
+          filaEnlace({
+            href: '#/carpeta/' + encodeURIComponent(c.ruta),
+            arte: arteCarpeta(),
+            titulo: c.nombre,
+            sub: c.padre ? `${plural(c.canciones.length, 'canción', 'canciones')} · en ${c.padre}` : plural(c.canciones.length, 'canción', 'canciones'),
+          }),
+        ),
+      ),
+    );
+  }
+  return partes;
+}
+
+export function biblioteca(pestana) {
+  if (pestana) sis.guardarPreferencia('pestana', pestana);
+  else pestana = sis.preferencia('pestana', 'recientes');
+  if (!PESTANAS.some(([clave]) => clave === pestana)) pestana = 'recientes';
   const el = h(
     'div',
     { class: 'vista' },
@@ -325,7 +369,7 @@ export function biblioteca(pestana = 'canciones') {
     ),
     h(
       'nav',
-      { class: 'chips chips-secciones', 'aria-label': 'Secciones de la biblioteca' },
+      { class: 'chips chips-secciones chips-envolver', 'aria-label': 'Secciones de la biblioteca' },
       PESTANAS.map(([clave, texto]) => h('a', { class: `chip${clave === pestana ? ' activo' : ''}`, href: '#/biblioteca/' + clave, 'aria-current': clave === pestana ? 'page' : null }, texto)),
     ),
   );
@@ -345,42 +389,14 @@ export function biblioteca(pestana = 'canciones') {
     return { el, titulo: 'Biblioteca' };
   }
 
-  if (pestana === 'canciones') {
-    const orden = sis.preferencia('orden', 'recientes');
-    const ordenadas = bib.ordenar(todas, orden);
-    el.append(
-      h(
-        'div',
-        { class: 'barra-acciones' },
-        h(
-          'div',
-          { class: 'orden', role: 'group', 'aria-label': 'Ordenar canciones' },
-          [
-            ['recientes', 'Recientes'],
-            ['titulo', 'A–Z'],
-            ['artista', 'Artista'],
-          ].map(([clave, texto]) =>
-            h(
-              'button',
-              {
-                class: `chip chip-chico${clave === orden ? ' activo' : ''}`,
-                'aria-pressed': String(clave === orden),
-                onclick: () => {
-                  sis.guardarPreferencia('orden', clave);
-                  refrescarVista();
-                },
-              },
-              texto,
-            ),
-          ),
-        ),
-        h('span', { class: 'espaciador' }),
-        h('button', { class: 'boton-icono boton-icono-grande', 'aria-label': 'Reproducir todas en orden aleatorio', onclick: () => rep.reproducirLista(ids(ordenadas), 0, { mezclar: true, origen: 'Tus canciones' }) }, icono('aleatorio')),
-        h('button', { class: 'boton-play', 'aria-label': 'Reproducir todas', onclick: () => rep.reproducirLista(ids(ordenadas), 0, { origen: 'Tus canciones' }) }, icono('play')),
-      ),
-      h('p', { class: 'contador' }, resumen(todas)),
-      listaCanciones(ordenadas, { origen: 'Tus canciones' }),
-    );
+  if (pestana === 'recientes') {
+    const ordenadas = bib.ordenar(todas, 'recientes');
+    el.append(barraTodas(ordenadas, 'Agregadas hace poco'), listaCanciones(ordenadas, { origen: 'Agregadas hace poco' }));
+  } else if (pestana === 'canciones') {
+    const ordenadas = bib.ordenar(todas, 'titulo');
+    el.append(barraTodas(ordenadas, 'Tus canciones'), listaConLetras(ordenadas, { origen: 'Tus canciones' }));
+  } else if (pestana === 'carpetas') {
+    el.append(...pestanaCarpetas());
   } else if (pestana === 'artistas') {
     el.append(
       h(
@@ -472,6 +488,30 @@ export function artista(nombre) {
     el.append(seccion('Álbumes', carrusel(albumes.map((a) => tarjeta({ arte: portada(a.muestra, { tamano: 'grande' }), titulo: a.nombre, sub: plural(a.canciones.length, 'canción', 'canciones'), href: enlaceAlbum(a.nombre) })))));
   }
   el.append(seccion('Canciones', listaCanciones(canciones, { origen: nombre })));
+  return { el, titulo: nombre };
+}
+
+export function carpeta(ruta) {
+  const canciones = bib.deCarpeta(ruta);
+  if (!canciones.length) return noEncontrado('Esta carpeta ya no tiene canciones');
+  const partes = ruta.split('/');
+  const nombre = partes.at(-1);
+  const el = h(
+    'div',
+    { class: 'vista vista-coleccion' },
+    degradado(ruta),
+    h('div', { class: 'barra-superior' }, botonVolver('#/biblioteca/carpetas')),
+    cabeceraColeccion({
+      tipo: 'Carpeta',
+      titulo: nombre,
+      sub: partes.length > 1 ? `En ${partes.slice(0, -1).join(' / ')} · ${resumen(canciones)}` : resumen(canciones),
+      arte: arteCarpeta(),
+      canciones,
+      origen: nombre,
+      opciones: opcionesGrupo(canciones),
+    }),
+    listaCanciones(canciones, { origen: nombre }),
+  );
   return { el, titulo: nombre };
 }
 
@@ -1242,7 +1282,7 @@ export function ajustes() {
         marca('marca-acerca'),
         h('p', {}, 'Una tonada es una canción del campo. Esta app es tuya: no tiene publicidad, ni cuentas, ni rastreo. Las canciones viven en tu celular y nada sale de él, salvo cuando tú descargas música.'),
         h('p', {}, 'La música libre viene de Internet Archive (archive.org), con las licencias que eligieron sus autores.'),
-        h('p', { class: 'pie' }, 'Versión 1.4.2'),
+        h('p', { class: 'pie' }, 'Versión 1.4.3'),
       ),
     ),
   );
