@@ -7,6 +7,8 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import androidx.core.graphics.get
+import androidx.core.graphics.scale
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.yaLaConvirtio
 import io.github.camilo13.tonada.reglas.Formato
@@ -156,24 +158,37 @@ internal class DesdeYouTube(
   }
 
   /**
-   * La imagen del video, cuadrada y de 720 como mucho, como las carátulas de un disco. Las
-   * pequeñas de YouTube vienen en 4:3 con franjas negras arriba y abajo: esas se quitan primero.
+   * La imagen del video, cuadrada y de 720 como mucho, como las carátulas de un disco. Las de
+   * 4:3 de YouTube traen franjas negras arriba y abajo cuando el video es 16:9: esas se quitan
+   * primero, para que no queden en la carátula.
    */
   private fun cuadrada(bytes: ByteArray): ImagenDeCaratula? {
     val original = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
     try {
       val ancho = original.width
       var alto = original.height
-      if (ancho * 3 == alto * 4) alto = ancho * 9 / 16
+      if (ancho * 3 == alto * 4 && conFranjas(original)) alto = ancho * 9 / 16
       val lado = minOf(ancho, alto)
       val x = (original.width - lado) / 2
       val y = (original.height - lado) / 2
       val recorte = Bitmap.createBitmap(original, x, y, lado, lado)
-      val final = if (lado > CARATULA) Bitmap.createScaledBitmap(recorte, CARATULA, CARATULA, true) else recorte
+      val final = if (lado > CARATULA) recorte.scale(CARATULA, CARATULA) else recorte
       val jpeg = ByteArrayOutputStream().also { final.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
       return ImagenDeCaratula(jpeg, final.width, final.height)
     } catch (e: RuntimeException) {
       return null
+    }
+  }
+
+  /** Si arriba y abajo, donde irían las franjas del 16:9 en un 4:3, todo es casi negro. */
+  private fun conFranjas(imagen: Bitmap): Boolean {
+    val franja = imagen.height / 8
+    val filas = listOf(franja / 2, imagen.height - 1 - franja / 2)
+    return filas.all { y ->
+      (0 until imagen.width step maxOf(1, imagen.width / 32)).all { x ->
+        val c = imagen[x, y]
+        ((c shr 16) and 0xFF) + ((c shr 8) and 0xFF) + (c and 0xFF) < 3 * 24
+      }
     }
   }
 

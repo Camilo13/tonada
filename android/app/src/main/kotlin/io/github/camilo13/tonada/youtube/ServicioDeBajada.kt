@@ -5,6 +5,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationChannelCompat
@@ -88,7 +89,9 @@ class ServicioDeBajada : Service() {
         .addAction(0, "Cancelar", cancelar)
         .build()
     return try {
-      ServiceCompat.startForeground(this, ID, aviso, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+      // Antes de Android 10 no había tipos: se manda 0.
+      val tipo = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
+      ServiceCompat.startForeground(this, ID, aviso, tipo)
       true
     } catch (e: RuntimeException) {
       // Desde el fondo Android no deja: la canción se baja igual mientras la app siga viva.
