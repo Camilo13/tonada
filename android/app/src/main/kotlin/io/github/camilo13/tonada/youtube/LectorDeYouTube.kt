@@ -129,9 +129,14 @@ class LectorDeYouTube(private val conexion: ConexionHttp = ConexionHttp()) {
     if (hechos == 0L) throw NoSePudo(Motivo.CAMBIO)
   }
 
-  /** La imagen del video, o null si no se pudo: la canción se guarda igual, sin carátula. */
+  /**
+   * La imagen del video, o null si no se pudo: la canción se guarda igual, sin carátula. Primero
+   * las grandes de siempre de YouTube (NewPipe a veces solo trae las pequeñas de la lista, de
+   * 336×188); si el video es viejo y no las tiene, las que trajo NewPipe.
+   */
   fun imagen(video: Video): ByteArray? {
-    for (url in video.imagenes.take(3)) {
+    val grandes = GRANDES.map { "https://i.ytimg.com/vi/${video.id}/$it.jpg" }
+    for (url in (grandes + video.imagenes.take(3)).distinct()) {
       try {
         return conexion.todo(url, MAXIMO_IMAGEN)
       } catch (e: IOException) {
@@ -149,6 +154,9 @@ class LectorDeYouTube(private val conexion: ConexionHttp = ConexionHttp()) {
     private const val MAXIMO_BYTES = 600L * 1024 * 1024
 
     private const val MAXIMO_IMAGEN = 4 * 1024 * 1024
+
+    /** 1280×720, 640×480 y 480×360: las dos últimas en 4:3, con franjas si el video es 16:9. */
+    private val GRANDES = listOf("maxresdefault", "sddefault", "hqdefault")
 
     private const val INTENTOS = 4
 
