@@ -2,7 +2,9 @@ package io.github.camilo13.tonada.youtube
 
 import java.io.IOException
 import java.io.InputStream
+import java.io.InterruptedIOException
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
@@ -24,12 +26,23 @@ class ConexionHttp : Downloader() {
       } catch (e: ReCaptchaException) {
         throw e
       } catch (e: IOException) {
+        // Si lo cortaron a propósito (Cancelar), no se vuelve a intentar. Un tiempo agotado sí.
+        if (cortado(e)) throw e
         falla = e
-        if (intento < INTENTOS - 1) Thread.sleep(700L * (intento + 1))
+        if (intento < INTENTOS - 1) {
+          try {
+            Thread.sleep(700L * (intento + 1))
+          } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw InterruptedIOException("Cancelado")
+          }
+        }
       }
     }
     throw falla ?: IOException("Sin respuesta")
   }
+
+  private fun cortado(e: IOException) = Thread.currentThread().isInterrupted || (e is InterruptedIOException && e !is SocketTimeoutException)
 
   private fun una(request: Request): Response {
     val conexion = abrir(request.url(), request.httpMethod(), request.headers())

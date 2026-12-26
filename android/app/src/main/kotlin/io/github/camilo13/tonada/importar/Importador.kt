@@ -64,6 +64,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.channels.Channel
@@ -211,8 +212,11 @@ class Importador(private val contexto: Context, private val biblioteca: Bibliote
         } else {
           emptyList()
         }
+      val r = youtube.guardar(id, conocidas)
+      // Si tocaron «Cancelar», la falla es por eso y no por el internet: gana el «no se guardó».
+      if (r is Resultado.Fallo) currentCoroutineContext().ensureActive()
       val evento =
-        when (val r = youtube.guardar(id, conocidas)) {
+        when (r) {
           is Resultado.Guardada -> {
             val nueva =
               if (leer) {
