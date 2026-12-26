@@ -1,0 +1,129 @@
+package io.github.camilo13.tonada.youtube
+
+import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import org.schabi.newpipe.extractor.downloader.Downloader
+import org.schabi.newpipe.extractor.downloader.Request
+import org.schabi.newpipe.extractor.downloader.Response
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
+
+/**
+ * Cómo habla con internet la librería de NewPipe, y cómo se baja el audio: con lo que ya trae
+ * Java, sin librerías de más. Solo se conecta a lo que la librería pide (YouTube) y a las
+ * direcciones del audio y de la imagen que YouTube devuelve.
+ */
+class ConexionHttp : Downloader() {
+  /** A veces la conexión se corta de una (en las pruebas pasó): se intenta hasta tres veces. */
+  override fun execute(request: Request): Response {
+    var falla: IOException? = null
+    repeat(INTENTOS) { intento ->
+      try {
+        return una(request)
+      } catch (e: ReCaptchaException) {
+        throw e
+      } catch (e: IOException) {
+        falla = e
+        if (intento < INTENTOS - 1) Thread.sleep(700L * (intento + 1))
+      }
+    }
+    throw falla ?: IOException("Sin respuesta")
+  }
+
+  private fun una(request: Request): Response {
+    val conexion = abrir(request.url(), request.httpMethod(), request.headers())
+    try {
+      val datos = request.dataToSend()
+      if (datos != null) {
+        conexion.doOutput = true
+        conexion.setFixedLengthStreamingMode(datos.size)
+        conexion.outputStream.use { it.write(datos) }
+      }
+      val codigo = conexion.responseCode
+      // YouTube manda a esta página cuando sospecha de un robot: la librería lo entiende así.
+      if (codigo == 429) throw ReCaptchaException("YouTube pidió comprobar que no es un robot", request.url())
+      val cuerpo = (if (codigo >= 400) conexion.errorStream else conexion.inputStream)?.use { it.readBytes().decodeToString() }.orEmpty()
+      val cabeceras = conexion.headerFields.filterKeys { it != null }
+      return Response(codigo, conexion.responseMessage, cabeceras, cuerpo, conexion.url.toString())
+    } finally {
+      conexion.disconnect()
+    }
+  }
+
+  /**
+   * Un pedazo de un archivo: [desde] y [hasta] incluidos. YouTube baja lento los archivos de
+   * una sola vez, así que el audio se pide por trozos, como hacen NewPipe y yt-dlp.
+   */
+  fun trozo(url: String, desde: Long, hasta: Long): Pedazo {
+    val conexion = abrir(url, "GET", mapOf("Range" to listOf("bytes=$desde-$hasta")))
+    val codigo = conexion.responseCode
+    if (codigo != 200 && codigo != 206) {
+      conexion.disconnect()
+      throw IOException("YouTube respondió $codigo al pedir el audio")
+    }
+    return Pedazo(conexion)
+  }
+
+  /** Un archivo pequeño entero, como la imagen del video. */
+  fun todo(url: String, maximo: Int): ByteArray {
+    val conexion = abrir(url, "GET", emptyMap())
+    try {
+      if (conexion.responseCode != 200) throw IOException("Respondió ${conexion.responseCode}")
+      return conexion.inputStream.use { entrada ->
+        val salida = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(16 * 1024)
+        while (true) {
+          val n = entrada.read(buffer)
+          if (n < 0) break
+          if (salida.size() + n > maximo) throw IOException("Es demasiado grande")
+          salida.write(buffer, 0, n)
+        }
+        salida.toByteArray()
+      }
+    } finally {
+      conexion.disconnect()
+    }
+  }
+
+  /** Lo que llega de un trozo; hay que cerrarlo. */
+  class Pedazo(private val conexion: HttpURLConnection) : AutoCloseable {
+    val datos: InputStream = conexion.inputStream
+
+    /** «bytes 0-1048575/3456789»: el total, si YouTube lo dijo. */
+    val total: Long? = conexion.getHeaderField("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
+
+    override fun close() {
+      try {
+        datos.close()
+      } finally {
+        conexion.disconnect()
+      }
+    }
+  }
+
+  private fun abrir(url: String, metodo: String, cabeceras: Map<String, List<String>>): HttpURLConnection {
+    val direccion = URL(url)
+    if (direccion.protocol != "https") throw IOException("Solo se usan direcciones seguras")
+    val conexion = direccion.openConnection() as HttpURLConnection
+    conexion.requestMethod = metodo
+    conexion.connectTimeout = ESPERA_MS
+    conexion.readTimeout = ESPERA_MS
+    conexion.instanceFollowRedirects = true
+    var conAgente = false
+    for ((nombre, valores) in cabeceras) {
+      if (nombre.equals("User-Agent", ignoreCase = true)) conAgente = true
+      conexion.setRequestProperty(nombre, valores.joinToString(", "))
+    }
+    if (!conAgente) conexion.setRequestProperty("User-Agent", AGENTE)
+    return conexion
+  }
+
+  private companion object {
+    const val ESPERA_MS = 30_000
+    const val INTENTOS = 3
+
+    /** El mismo navegador que dice ser NewPipe cuando la librería no pide otro. */
+    const val AGENTE = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
+  }
+}

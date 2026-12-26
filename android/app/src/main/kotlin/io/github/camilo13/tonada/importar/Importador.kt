@@ -32,6 +32,17 @@ import io.github.camilo13.tonada.datos.puedeLeerMusica
 import io.github.camilo13.tonada.datos.yaLaConvirtio
 import io.github.camilo13.tonada.datos.yaLaTiene
 import io.github.camilo13.tonada.reglas.BYTES_PARA_RECONOCER
+import io.github.camilo13.tonada.reglas.NO_ES_DE_YOUTUBE
+import io.github.camilo13.tonada.reglas.NO_HAY_ESPACIO
+import io.github.camilo13.tonada.reglas.SE_CANCELO
+import io.github.camilo13.tonada.reglas.VIDEO_QUE_NO_SE_PUEDE
+import io.github.camilo13.tonada.reglas.YOUTUBE_CAMBIO
+import io.github.camilo13.tonada.reglas.YOUTUBE_PIDE_COMPROBAR
+import io.github.camilo13.tonada.reglas.idDeVideo
+import io.github.camilo13.tonada.reglas.sinInternet
+import io.github.camilo13.tonada.reglas.textoBajando
+import io.github.camilo13.tonada.youtube.Motivo
+import io.github.camilo13.tonada.youtube.ServicioDeBajada
 import io.github.camilo13.tonada.reglas.Caja
 import io.github.camilo13.tonada.reglas.Contenido
 import io.github.camilo13.tonada.reglas.Formato
@@ -51,6 +62,10 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -63,8 +78,14 @@ import kotlinx.coroutines.sync.withLock
 sealed interface Evento {
   data class Guardando(val texto: String) : Evento
 
-  /** [cancion] es la que suena con «Escuchar» (o enseguida, si era «Abrir con»). */
-  data class Listo(val texto: String, val ms: Long, val cancion: Cancion?, val abrir: Boolean) : Evento
+  /** Empezó a bajar un video de YouTube; cómo va está en [Importador.bajada]. */
+  data object Bajando : Evento
+
+  /**
+   * [cancion] es la que suena con «Escuchar» (o enseguida, si era «Abrir con»). Si se cortó el
+   * internet, [reintentar] trae el enlace para el botón «Reintentar».
+   */
+  data class Listo(val texto: String, val ms: Long, val cancion: Cancion?, val abrir: Boolean, val reintentar: String? = null) : Evento
 }
 
 /**
@@ -80,8 +101,22 @@ class Importador(private val contexto: Context, private val biblioteca: Bibliote
 
   private val turno = Mutex()
 
+  private val bajadaAhora = MutableStateFlow<Bajada?>(null)
+
+  /** Lo que se está bajando de YouTube, o null. La tarjeta y la notificación lo muestran. */
+  val bajada: StateFlow<Bajada?> = bajadaAhora
+
+  private val youtube = DesdeYouTube(contexto, ::escribir, ::hayEspacio) { bajadaAhora.value = it }
+
+  @Volatile private var trabajoDeYouTube: Job? = null
+
   fun recibir(pedido: Pedido) {
     alcance.launch(Dispatchers.IO) { turno.withLock { procesar(pedido) } }
+  }
+
+  /** El botón «Cancelar» de la tarjeta y de la notificación. */
+  fun cancelarBajada() {
+    trabajoDeYouTube?.cancel()
   }
 
   /** En Android 9 o antes, si la persona no dejó guardar archivos. */
@@ -101,6 +136,10 @@ class Importador(private val contexto: Context, private val biblioteca: Bibliote
   private suspend fun procesar(p: Pedido) {
     if (Build.VERSION.SDK_INT < 29 && !puedeEscribir()) {
       sinPermisoParaGuardar()
+      return
+    }
+    if (p.texto != null) {
+      procesarEnlace(p.texto)
       return
     }
     // Sin el permiso de la música no se lee la biblioteca: se guarda igual y se verá al darlo.
@@ -149,6 +188,66 @@ class Importador(private val contexto: Context, private val biblioteca: Bibliote
         else -> null
       }
     canal.trySend(Evento.Listo(aviso.texto, aviso.ms, cancion.takeIf { aviso.escuchar }, p.abrir))
+  }
+
+  /** Un enlace compartido (de la app de YouTube): se baja la canción y se guarda como las demás. */
+  private suspend fun procesarEnlace(texto: String) {
+    val id = idDeVideo(texto)
+    if (id == null) {
+      canal.trySend(Evento.Listo(NO_ES_DE_YOUTUBE, 8_000, null, false))
+      return
+    }
+    bajadaAhora.value = Bajada(textoBajando(null, null), null)
+    trabajoDeYouTube = currentCoroutineContext()[Job]
+    canal.trySend(Evento.Bajando)
+    // Para que siga aunque salgan de Tonada y Android la mande al fondo.
+    ServicioDeBajada.empezar(contexto)
+    try {
+      val leer = puedeLeerMusica(contexto)
+      val conocidas =
+        if (leer) {
+          biblioteca.sincronizar()
+          biblioteca.cancionesAhora()
+        } else {
+          emptyList()
+        }
+      val evento =
+        when (val r = youtube.guardar(id, conocidas)) {
+          is Resultado.Guardada -> {
+            val nueva =
+              if (leer) {
+                biblioteca.sincronizar()
+                biblioteca.cancionesAhora().firstOrNull { it.mediaStoreId == r.numero }
+              } else {
+                null
+              }
+            val aviso = avisoDeLlegada(listOf(Llegada.Nueva(nueva?.titulo ?: r.titulo)))
+            Evento.Listo(aviso.texto, aviso.ms, nueva, false)
+          }
+          is Resultado.Tenia -> {
+            val aviso = avisoDeLlegada(listOf(Llegada.YaEstaba(r.cancion.titulo)))
+            Evento.Listo(aviso.texto, aviso.ms, r.cancion, false)
+          }
+          Resultado.SinEspacio -> Evento.Listo(NO_HAY_ESPACIO, 8_000, null, false)
+          is Resultado.Fallo ->
+            when (r.motivo) {
+              Motivo.SIN_INTERNET -> Evento.Listo(sinInternet(r.titulo), 12_000, null, false, reintentar = texto)
+              Motivo.NO_SE_PUEDE -> Evento.Listo(VIDEO_QUE_NO_SE_PUEDE, 10_000, null, false)
+              Motivo.ROBOT -> Evento.Listo(YOUTUBE_PIDE_COMPROBAR, 10_000, null, false)
+              Motivo.CAMBIO -> Evento.Listo(YOUTUBE_CAMBIO, 12_000, null, false)
+            }
+        }
+      canal.trySend(evento)
+    } catch (e: CancellationException) {
+      canal.trySend(Evento.Listo(SE_CANCELO, 4_000, null, false))
+      throw e
+    } catch (e: Exception) {
+      Log.w(TAG, "No se pudo guardar el video: ${e.javaClass.simpleName}")
+      canal.trySend(Evento.Listo(if (faltaEspacio(e)) NO_HAY_ESPACIO else YOUTUBE_CAMBIO, 10_000, null, false))
+    } finally {
+      trabajoDeYouTube = null
+      bajadaAhora.value = null
+    }
   }
 
   private suspend fun guardar(uri: Uri, conocidas: List<Cancion>): Paso {

@@ -15,6 +15,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -67,6 +69,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.net.toUri
@@ -313,6 +316,7 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
       bottomBar = {
         Column {
           val actual = estado.idActual?.let { id -> vista?.cancion(id) }
+          TarjetaDeBajada()
           MiniReproductor(controlador, estado, actual)
           NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
             Pestanas.forEach { (ruta, nombre, icono) ->
@@ -373,6 +377,39 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
   }
 }
 
+/**
+ * Lo que se está bajando de YouTube, encima del mini reproductor: el nombre, cuánto va y
+ * «Cancelar». Se ve como los avisos de siempre, pero se queda hasta que termina.
+ */
+@Composable
+private fun TarjetaDeBajada() {
+  val importador = LocalContext.current.contenedor.importador
+  val bajada by importador.bajada.collectAsStateWithLifecycle()
+  val b = bajada ?: return
+  val texto = MaterialTheme.colorScheme.inverseOnSurface
+  val acento = MaterialTheme.colorScheme.inversePrimary
+  Row(
+    Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+      .fillMaxWidth()
+      .background(MaterialTheme.colorScheme.inverseSurface, RoundedCornerShape(12.dp))
+      .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+      Text(b.texto, color = texto, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      Text("Sigue aunque salgas de Tonada", color = texto.copy(alpha = 0.75f), fontSize = 13.sp)
+      val f = b.fraccion
+      val pista = texto.copy(alpha = 0.15f)
+      if (f == null) {
+        LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 3.dp), color = acento, trackColor = pista)
+      } else {
+        LinearProgressIndicator(progress = { f }, Modifier.fillMaxWidth().padding(top = 3.dp), color = acento, trackColor = pista)
+      }
+    }
+    TextButton(onClick = { importador.cancelarBajada() }) { Text("Cancelar", color = acento, fontWeight = FontWeight.Bold) }
+  }
+}
+
 /** Cómo dice la web de dónde viene lo que suena, cuando llega compartido. */
 private const val ORIGEN_COMPARTIDA = "Compartida contigo"
 
@@ -422,6 +459,13 @@ private fun RecibirCompartido(
           // Se queda hasta que llega el resultado, que lo reemplaza.
           avisar(e.texto, 120_000, null) {}
         }
+        // El avance va en la tarjeta de arriba del reproductor (TarjetaDeBajada).
+        Evento.Bajando -> {
+          acciones.menu = null
+          acciones.capa = null
+          acciones.reproductorAbierto = false
+          navegador.alInicio()
+        }
         is Evento.Listo -> {
           val c = e.cancion
           if (e.abrir && c != null) {
@@ -431,8 +475,11 @@ private fun RecibirCompartido(
             acciones.reproductorAbierto = true
           }
           // El resultado reemplaza al «Guardando…». Si ya suena, no hace falta el botón.
+          val otraVez = e.reintentar
           if (c != null && !e.abrir) {
             avisar(e.texto, e.ms, "Escuchar") { acciones.reproducir(listOf(c), 0, ORIGEN_COMPARTIDA) }
+          } else if (otraVez != null) {
+            avisar(e.texto, e.ms, "Reintentar") { importador.recibir(Pedido(emptyList(), abrir = false, texto = otraVez)) }
           } else {
             avisar(e.texto, e.ms, null) {}
           }
