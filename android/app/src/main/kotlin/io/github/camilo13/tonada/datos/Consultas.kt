@@ -217,14 +217,21 @@ private fun clavesDe(t: String): Set<String> =
  * mismo (con [MARGEN_DE_DURACION]) y se llama igual, aunque venga de Snaptube con el artista
  * pegado al título o con «(Audio Oficial)». Si hay varias, la de duración más parecida.
  */
-fun parecida(canciones: List<Cancion>, titulo: String, duracionMs: Long): Cancion? {
+fun parecida(canciones: List<Cancion>, titulo: String, duracionMs: Long): Cancion? = parecidas(canciones, titulo, duracionMs).firstOrNull()
+
+/** Todas las del mismo audio, la de duración más parecida primero. */
+fun parecidas(canciones: List<Cancion>, titulo: String, duracionMs: Long): List<Cancion> {
   val buscadas = clavesDe(titulo)
-  if (buscadas.isEmpty()) return null
+  if (buscadas.isEmpty()) return emptyList()
   return canciones
     .filter { it.disponible && it.mediaStoreId != null && kotlin.math.abs(it.duracionMs - duracionMs) <= MARGEN_DE_DURACION }
     .filter { c -> clavesDe(c.titulo).any { it in buscadas } }
-    .minByOrNull { kotlin.math.abs(it.duracionMs - duracionMs) }
+    .sortedBy { kotlin.math.abs(it.duracionMs - duracionMs) }
 }
+
+/** Para los detalles: las otras copias de [c] que hay en el celular, la más vieja primero. */
+fun copiasDe(canciones: List<Cancion>, c: Cancion): List<Cancion> =
+  parecidas(canciones, c.titulo, c.duracionMs).filter { it.id != c.id }.sortedBy { it.agregada }
 
 /**
  * La canción de la biblioteca que ya es este audio que llegó compartido: mismo tamaño y mismo

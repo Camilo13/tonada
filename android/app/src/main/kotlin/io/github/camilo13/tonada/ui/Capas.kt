@@ -98,6 +98,7 @@ fun Capas(vista: Vista) {
         acciones.editarCancion(c.cancion, titulo, artista, album.ifEmpty { null })
       }
     is Capa.ElegirLista -> HojaElegirLista(vista.listas, c.ids, cerrar)
+    is Capa.Detalles -> HojaDeDetalles(vista.cancion(c.cancion.id) ?: c.cancion, vista, cerrar)
     is Capa.AgregarCanciones -> {
       val l = vista.listas.firstOrNull { it.lista.id == c.listaId }
       if (l == null) LaunchedEffect(Unit) { cerrar() } else HojaAgregarCanciones(vista, l, cerrar)

@@ -37,6 +37,9 @@ sealed interface Capa {
 
   /** Buscar canciones y agregarlas (o quitarlas) de una lista. */
   data class AgregarCanciones(val listaId: String) : Capa
+
+  /** «Detalles»: cuándo llegó, dónde está, en qué formato y si hay otras copias. */
+  data class Detalles(val cancion: Cancion) : Capa
 }
 
 /**

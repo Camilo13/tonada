@@ -8,6 +8,7 @@ import java.util.Base64
 import kotlin.random.Random
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -129,5 +130,25 @@ class EscritorOpusTest {
     assertEquals(2880, EscritorOpus.muestrasDe(byteArrayOf(0x18)))
     assertEquals(480 * 3, EscritorOpus.muestrasDe(byteArrayOf(0xF3.toByte(), 3)))
     assertEquals(0, EscritorOpus.muestrasDe(ByteArray(0)))
+  }
+
+  @Test
+  fun `el lector saca el enlace del video aunque la caratula ocupe varias paginas`() {
+    val original = paquetes(paginas(recurso("silencio.opus")))
+    val grande = ByteArray(200_000) { (it * 31).toByte() }
+    val bytes =
+      reescribir(original, listOf("TITLE" to "Soledad", "ARTIST" to "La-33", "PURL" to "https://www.youtube.com/watch?v=jNQXAC9IVRw"), ImagenDeCaratula(grande, 720, 720))
+    val leidas = LectorOpus.etiquetas(bytes.inputStream())
+    assertEquals("Soledad", leidas["TITLE"])
+    assertEquals("La-33", leidas["ARTIST"])
+    assertEquals("https://www.youtube.com/watch?v=jNQXAC9IVRw", leidas["PURL"])
+    assertFalse("METADATA_BLOCK_PICTURE" in leidas)
+  }
+
+  @Test
+  fun `el lector lee el de ffmpeg y no se cae con lo que no es Opus`() {
+    assertTrue(LectorOpus.etiquetas(recurso("silencio.opus").inputStream()).containsKey("ENCODER"))
+    assertTrue(LectorOpus.etiquetas(recurso("caratula.jpg").inputStream()).isEmpty())
+    assertTrue(LectorOpus.etiquetas(recurso("silencio.opus").copyOf(40).inputStream()).isEmpty())
   }
 }
