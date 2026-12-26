@@ -18,6 +18,21 @@ class AparienciaYListasTest {
   }
 
   @Test
+  fun elTamanoDeLetraGuardadoSeLeeYSeSumaAlDelCelular() {
+    assertEquals(TamanoLetra.GRANDE, TamanoLetra.leer("grande"))
+    assertEquals(TamanoLetra.MUY_GRANDE, TamanoLetra.leer("muy-grande"))
+    assertEquals(TamanoLetra.NORMAL, TamanoLetra.leer(null))
+    assertEquals(TamanoLetra.NORMAL, TamanoLetra.leer("gigante"))
+    assertEquals(1f, TamanoLetra.NORMAL.escalaCon(1f), 0.001f)
+    assertEquals(1.3f, TamanoLetra.MUY_GRANDE.escalaCon(1f), 0.001f)
+    assertEquals(1.15f * 1.3f, TamanoLetra.GRANDE.escalaCon(1.3f), 0.001f)
+    // Con la letra del celular ya enorme no pasa de 2, pero «Pequeña» sí la achica.
+    assertEquals(2f, TamanoLetra.MUY_GRANDE.escalaCon(1.8f), 0.001f)
+    assertEquals(2f, TamanoLetra.GRANDE.escalaCon(2f), 0.001f)
+    assertEquals(1.8f, TamanoLetra.PEQUENA.escalaCon(2f), 0.001f)
+  }
+
+  @Test
   fun elAutomaticoSigueAlCelular() {
     assertTrue(Tema.AUTO.claro(celularClaro = true))
     assertFalse(Tema.AUTO.claro(celularClaro = false))

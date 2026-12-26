@@ -2,10 +2,10 @@ package io.github.camilo13.tonada.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -27,25 +27,39 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.camilo13.tonada.contenedor
 import io.github.camilo13.tonada.datos.Apariencia
 import io.github.camilo13.tonada.datos.Vista
 import io.github.camilo13.tonada.reglas.Acento
+import io.github.camilo13.tonada.reglas.TamanoLetra
 import io.github.camilo13.tonada.reglas.Tema
 import io.github.camilo13.tonada.reglas.formatoDuracionLarga
 import io.github.camilo13.tonada.reglas.formatoTamano
@@ -53,8 +67,9 @@ import io.github.camilo13.tonada.reglas.plural
 import kotlinx.coroutines.launch
 
 /**
- * Ajustes, como en la web: el modo de la pantalla, el color de la app, si puede sonar con la
- * pantalla apagada, cuánta música hay y qué es Tonada. Se guarda al tocar, sin botón de guardar.
+ * Ajustes, como en la web: el modo de la pantalla, el color de la app, el tamaño de la letra, si
+ * puede sonar con la pantalla apagada, cuánta música hay y qué es Tonada. Se guarda al tocar, sin
+ * botón de guardar.
  */
 @Composable
 fun PantallaAjustes(vista: Vista, apariencia: Apariencia, sinRestriccion: Boolean, margen: PaddingValues) {
@@ -79,6 +94,11 @@ fun PantallaAjustes(vista: Vista, apariencia: Apariencia, sinRestriccion: Boolea
         OpcionesAcento(apariencia.acento) { a -> alcance.launch { preferencias.ponerAcento(a) } }
       }
     }
+    item(key = "letra") {
+      Seccion("Tamaño de la letra") {
+        OpcionesLetra(apariencia.letra) { l -> alcance.launch { preferencias.ponerLetra(l) } }
+      }
+    }
     item(key = "bateria") { Seccion("Con la pantalla apagada") { Bateria(sinRestriccion) } }
     item(key = "musica") { Seccion("Tu música") { TuMusica(vista) } }
     item(key = "acerca") { Seccion("Acerca de Tonada") { Acerca() } }
@@ -88,6 +108,7 @@ fun PantallaAjustes(vista: Vista, apariencia: Apariencia, sinRestriccion: Boolea
 /** Oscuro, Modo sol y Automático: tres botones grandes, el elegido con el borde del color de la app. */
 @Composable
 private fun OpcionesTema(elegido: Tema, alElegir: (Tema) -> Unit) {
+  val nombresDeModos = remember { Tema.entries.map { it.nombre } }
   // Las tres del mismo alto aunque una ayuda ocupe dos renglones y otra uno.
   Row(
     Modifier.fillMaxWidth().height(IntrinsicSize.Max).padding(horizontal = 16.dp).selectableGroup(),
@@ -116,7 +137,15 @@ private fun OpcionesTema(elegido: Tema, alElegir: (Tema) -> Unit) {
           null,
           tint = if (si) colorAcentoTexto else MaterialTheme.colorScheme.onSurface,
         )
-        Text(t.nombre, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+        // En un renglón y los tres del mismo tamaño: con la letra grande «Automático» se partía.
+        TextoQueCabe(
+          t.nombre,
+          parejoCon = nombresDeModos,
+          maximo = 15.sp,
+          minimo = 10.sp,
+          fontWeight = FontWeight.ExtraBold,
+          color = Color.Unspecified,
+        )
         Text(t.ayuda, fontSize = 12.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
       }
     }
@@ -126,6 +155,7 @@ private fun OpcionesTema(elegido: Tema, alElegir: (Tema) -> Unit) {
 /** Los seis colores, cada uno pintado como se ve en el modo de ahora; el elegido con un anillo y ✓. */
 @Composable
 private fun OpcionesAcento(elegido: Acento, alElegir: (Acento) -> Unit) {
+  val nombresDeColores = remember { Acento.entries.map { it.nombre } }
   val claro = LocalTemaClaro.current
   val fondo = MaterialTheme.colorScheme.background
   // Como la web: seis columnas iguales con 4 de separación dentro del margen de la pantalla.
@@ -149,17 +179,118 @@ private fun OpcionesAcento(elegido: Acento, alElegir: (Acento) -> Unit) {
           }
         }
         Spacer(Modifier.height(6.dp))
-        // Un solo renglón: si no cabe (letra grande del celular), se achica un poco en vez de partirse.
-        Text(
+        // Un solo renglón: si no cabe (letra grande del celular o de Tonada), se achica en vez de
+        // partirse, y los seis del mismo tamaño.
+        TextoQueCabe(
           a.nombre,
-          maxLines = 1,
-          autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 12.sp, stepSize = 0.5.sp),
+          parejoCon = nombresDeColores,
+          maximo = 12.sp,
+          minimo = 7.sp,
           fontWeight = FontWeight.Bold,
           color = if (si) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
     }
   }
+}
+
+/**
+ * Pequeña, Normal, Grande y Muy grande: cuatro botones con una «Aa» del tamaño que deja cada uno.
+ * Al tocar cambia la letra de toda la pantalla de una vez, y así se ve cómo queda. Los botones van
+ * con la letra del celular: no cambian al tocarlos, solo se mueve el borde.
+ */
+@Composable
+private fun OpcionesLetra(elegido: TamanoLetra, alElegir: (TamanoLetra) -> Unit) {
+  val celular = LocalDensidadDelCelular.current ?: LocalDensity.current
+  val nombres = remember { TamanoLetra.entries.map { it.nombre.replace(' ', '\n') } }
+  CompositionLocalProvider(LocalDensity provides celular) {
+    Row(
+      Modifier.fillMaxWidth().height(IntrinsicSize.Max).padding(horizontal = 16.dp).selectableGroup(),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      TamanoLetra.entries.forEach { l ->
+        val si = l == elegido
+        val forma = RoundedCornerShape(16.dp)
+        Column(
+          Modifier.weight(1f)
+            .fillMaxHeight()
+            .clip(forma)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .border(if (si) 2.5.dp else 0.dp, if (si) MaterialTheme.colorScheme.primary else Color.Transparent, forma)
+            .selectable(selected = si, role = Role.RadioButton) { alElegir(l) }
+            .padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          Box(Modifier.clearAndSetSemantics {}, contentAlignment = Alignment.BottomCenter) {
+            // Una «Aa» invisible del tamaño más grande: así las cuatro quedan sobre la misma línea.
+            MuestraLetra(TamanoLetra.MUY_GRANDE, celular, Color.Transparent)
+            MuestraLetra(l, celular, if (si) colorAcentoTexto else MaterialTheme.colorScheme.onSurface)
+          }
+          // Una palabra por renglón («Muy» arriba, «grande» abajo): si alguna no cabe, se achica
+          // en vez de partirse por la mitad.
+          TextoQueCabe(
+            l.nombre.replace(' ', '\n'),
+            parejoCon = nombres,
+            maximo = 13.sp,
+            minimo = 8.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (si) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      }
+    }
+  }
+}
+
+/** La «Aa» con la letra que queda con [l]: la del celular por la de Tonada, como en toda la app. */
+@Composable
+private fun MuestraLetra(l: TamanoLetra, celular: Density, color: Color) {
+  val densidad = remember(celular, l) { Density(celular.density, l.escalaCon(celular.fontScale)) }
+  CompositionLocalProvider(LocalDensity provides densidad) {
+    Text("Aa", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = color)
+  }
+}
+
+/**
+ * Un texto que se achica hasta caber a lo ancho, sin partir palabras (cada renglón va separado
+ * con \n). Con [parejoCon], toma el tamaño con que caben todos esos, para que una fila de nombres
+ * quede pareja. Se mide con la misma letra con que se dibuja: el autoSize de Compose se equivoca cuando
+ * la letra va a más de 1,03 veces (Android agranda menos las letras grandes que las chicas) y
+ * dejaba nombres cortados.
+ */
+@Composable
+private fun TextoQueCabe(
+  texto: String,
+  parejoCon: List<String> = listOf(texto),
+  maximo: TextUnit,
+  minimo: TextUnit,
+  fontWeight: FontWeight,
+  color: Color,
+  modifier: Modifier = Modifier,
+) {
+  val medidor = rememberTextMeasurer()
+  val estilo = LocalTextStyle.current.merge(TextStyle(fontWeight = fontWeight, textAlign = TextAlign.Center))
+  var ancho by remember { mutableIntStateOf(0) }
+  val renglones = texto.count { it == '\n' } + 1
+  val tamano =
+    remember(parejoCon, ancho, estilo, maximo, minimo, medidor) {
+      fun cabe(t: Float) =
+        parejoCon.all { medidor.measure(it, estilo.copy(fontSize = t.sp), softWrap = false).size.width <= ancho }
+      var t = maximo.value
+      if (ancho > 0) while (t > minimo.value && !cabe(t)) t -= 0.25f
+      t.coerceAtLeast(minimo.value).sp
+    }
+  Text(
+    texto,
+    modifier.fillMaxWidth().onSizeChanged { ancho = it.width },
+    color = color,
+    fontSize = tamano,
+    lineHeight = 1.2.em,
+    maxLines = renglones,
+    softWrap = false,
+    style = estilo,
+  )
 }
 
 /** Si Android puede pararla con la pantalla apagada: lo que en la web era «Proteger mi música». */
@@ -199,7 +330,12 @@ private fun TuMusica(vista: Vista) {
 @Composable
 private fun Dato(nombre: String, valor: String) {
   Column {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    // En un renglón si caben; con la letra grande el dato baja al siguiente en vez de partir palabras.
+    FlowRow(
+      Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+      verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
       Text(nombre, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
       Text(valor, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
     }

@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.camilo13.tonada.reglas.Acento
 import io.github.camilo13.tonada.reglas.Modo
+import io.github.camilo13.tonada.reglas.TamanoLetra
 import io.github.camilo13.tonada.reglas.Tema
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -23,13 +24,19 @@ private val Context.almacen by preferencesDataStore(name = "tonada")
  */
 data class DondeIba(val cola: List<String>, val indice: Int, val posicionMs: Long, val modo: Modo)
 
-/** Cómo se ve la app: el modo de la pantalla y el color (Ajustes). */
-data class Apariencia(val tema: Tema = Tema.OSCURO, val acento: Acento = Acento.AZUL)
+/** Cómo se ve la app: el modo de la pantalla, el color y el tamaño de la letra (Ajustes). */
+data class Apariencia(
+  val tema: Tema = Tema.OSCURO,
+  val acento: Acento = Acento.AZUL,
+  val letra: TamanoLetra = TamanoLetra.NORMAL,
+)
 
 /** Lo que no va en la base: dónde iba y cómo se ve. Las canciones, ♥, conteos y listas viven en Room. */
 class Preferencias(private val contexto: Context) {
   val apariencia: Flow<Apariencia> =
-    contexto.almacen.data.map { Apariencia(Tema.leer(it[TEMA]), Acento.leer(it[ACENTO])) }.distinctUntilChanged()
+    contexto.almacen.data
+      .map { Apariencia(Tema.leer(it[TEMA]), Acento.leer(it[ACENTO]), TamanoLetra.leer(it[LETRA])) }
+      .distinctUntilChanged()
 
   suspend fun ponerTema(t: Tema) {
     contexto.almacen.edit { it[TEMA] = t.clave }
@@ -37,6 +44,10 @@ class Preferencias(private val contexto: Context) {
 
   suspend fun ponerAcento(a: Acento) {
     contexto.almacen.edit { it[ACENTO] = a.clave }
+  }
+
+  suspend fun ponerLetra(l: TamanoLetra) {
+    contexto.almacen.edit { it[LETRA] = l.clave }
   }
 
   /** Los ♥ que guardó la Etapa 1, por número de MediaStore. Se pasan a la base una vez. */
@@ -76,5 +87,6 @@ class Preferencias(private val contexto: Context) {
     val MODO = stringPreferencesKey("modo")
     val TEMA = stringPreferencesKey("tema")
     val ACENTO = stringPreferencesKey("acento")
+    val LETRA = stringPreferencesKey("letra")
   }
 }
