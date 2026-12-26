@@ -15,6 +15,9 @@ sqlite = "2.7.1"
 navigation3 = "1.2.2"
 serialization = "1.13.0"
 coil = "3.7.0"
+# Saca de YouTube la dirección del audio (la librería de NewPipe). Se sube cuando YouTube cambia algo.
+newpipeExtractor = "v0.27.2"
+desugar = "2.1.5"
 junit = "4.13.2"
 
 [libraries]
@@ -38,6 +41,8 @@ navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", ver
 navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
 kotlinx-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "serialization" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+newpipe-extractor = { module = "com.github.teamnewpipe:NewPipeExtractor", version.ref = "newpipeExtractor" }
+desugar-jdk-libs-nio = { module = "com.android.tools:desugar_jdk_libs_nio", version.ref = "desugar" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]
