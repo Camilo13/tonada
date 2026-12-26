@@ -51,6 +51,9 @@ android {
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
+    // La librería de NewPipe usa partes de Java que Android trae recién desde el 13 (java.nio):
+    // así funcionan también en Android 8 a 12.
+    isCoreLibraryDesugaringEnabled = true
   }
 
   buildFeatures {
@@ -88,6 +91,8 @@ dependencies {
   implementation(libs.navigation3.ui)
   implementation(libs.kotlinx.serialization.core)
   implementation(libs.coil.compose)
+  implementation(libs.newpipe.extractor)
+  coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
 
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)

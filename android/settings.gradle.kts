@@ -23,6 +23,15 @@ dependencyResolutionManagement {
       }
     }
     mavenCentral()
+    // Solo para la librería de NewPipe (y su lector de JSON), que se publican en JitPack.
+    maven("https://jitpack.io") {
+      content {
+        includeGroup("com.github.teamnewpipe")
+        includeGroup("com.github.TeamNewPipe")
+        includeGroupByRegex("com\\.github\\.teamnewpipe\\..*")
+        includeGroupByRegex("com\\.github\\.TeamNewPipe\\..*")
+      }
+    }
   }
 }
 
