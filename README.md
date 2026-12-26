@@ -18,6 +18,8 @@ web instalable (PWA). Ninguna manda tus canciones a ningún servidor.
      (necesita Chrome 143 o más nuevo). Android no deja elegir la carpeta *Descargas* entera
      ni la raíz de la memoria, pero sí las carpetas que hay adentro.
   2. *Compartir → Tonada*: desde WhatsApp o el administrador de archivos (con la app instalada).
+  En la APK también desde la **app de YouTube**: se guarda la canción del video en calidad alta
+  (Opus), con el nombre, el artista y la imagen del video como carátula (ver *Cuidado*).
   Los mixes guardados como video (MP4) también entran: se escucha solo el sonido, pero
   ocupan lo mismo que el video.
   3. *Desde un enlace* directo a un archivo de audio.
@@ -48,7 +50,7 @@ web instalable (PWA). Ninguna manda tus canciones a ningún servidor.
 
 1. En el celular, descarga
    **[Tonada.apk](https://github.com/Camilo13/tonada/releases/latest/download/Tonada.apk)**
-   (pesa unos 3 MB).
+   (pesa unos 4 MB).
 2. Ábrela y toca **Instalar**. Si Android pregunta, permite instalar apps desde Chrome o
    desde *Archivos* (solo esa vez). Como no viene de Play Store, Play Protect puede decir
    que es una app desconocida: toca *Más detalles → Instalar de todas formas*.
@@ -59,7 +61,8 @@ Desde la versión 2.0 la APK es una app nativa (Kotlin): no necesita Chrome y si
 con la pantalla apagada. Si tenías la de antes (la 1.x, que abría la página dentro de
 Chrome), la nueva se instala encima como una actualización; las listas y favoritas de la
 página no pasan, siguen en Chrome. Cuando sale una versión nueva, la app avisa al abrirla
-con internet. *Música libre* y las descargas, por ahora, solo están en la página.
+con internet. *Música libre* y las descargas, por ahora, solo están en la página; *Compartir →
+Tonada* desde la app de YouTube, solo en la APK.
 
 **Opción B — desde Chrome:** abre la dirección en Chrome y toca **Instalar** en la pantalla
 de Inicio de Tonada (o en el menú ⋮, «Instalar aplicación»).
@@ -82,8 +85,11 @@ ni aparece en el menú *Compartir* de otras apps.
 - **En la página: si borras los datos de Chrome, se borra la música guardada en ella.**
   Conserva los archivos originales en otra parte. (La APK no guarda copias: suena desde
   los archivos del celular.)
-- No descarga de YouTube ni de Spotify: sus reglas lo prohíben y Spotify cifra sus
-  canciones. Lo que ya tengas como archivo en el celular sí se agrega.
+- **YouTube:** la APK guarda la canción de un video que compartas desde la app de YouTube, pero
+  las reglas de YouTube no permiten bajar sus videos: úsalo solo con lo que tengas derecho a
+  guardar. Cuando YouTube cambia algo por dentro deja de funcionar hasta que salga una versión
+  nueva de Tonada. De Spotify no se puede: cifra sus canciones. Lo que ya tengas como archivo en
+  el celular sí se agrega.
 - Los artistas famosos no salen en *Música libre*: su música tiene dueño y no es libre.
 - *Música libre* busca solo donde los artistas publican su propia música. La
   sección de Internet Archive donde cualquiera sube cosas queda fuera a propósito:
@@ -134,5 +140,13 @@ Y abre `http://localhost:8090` en Chrome.
 | `icons/` | Logo (`logo-1024.png` es el original), íconos y `letras.svg`, el nombre «Tonada» en trazo (letra Cantarell ExtraBold) |
 | `android/` | La app de Android (Kotlin + Jetpack Compose); se explica en `android/LEEME.md` |
 | `.github/workflows/apk.yml` | Probar, construir y firmar la APK en GitHub |
+| `LICENSE` | La licencia: GNU GPL versión 3 |
 
 La página no usa librerías ni servicios externos: solo archivos estáticos.
+
+## Licencia
+
+Tonada es software libre: puedes usarla, estudiarla, cambiarla y compartirla según la
+**GNU GPL, versión 3 o (si prefieres) cualquier versión posterior** (el texto está en `LICENSE`).
+La APK usa [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor), que también es
+GPL-3.0, para leer los videos que le compartes desde YouTube.
