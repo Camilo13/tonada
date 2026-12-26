@@ -76,6 +76,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** Lo que la pantalla tiene que mostrar mientras llega lo compartido y cuando termina. */
+/** Un video de YouTube que ya estaba: [enlace] para bajarlo igual, [titulo] el del video. */
+data class Pregunta(val enlace: String, val titulo: String, val cancion: Cancion)
+
 sealed interface Evento {
   data class Guardando(val texto: String) : Evento
 
@@ -106,6 +109,18 @@ class Importador(private val contexto: Context, private val biblioteca: Bibliote
 
   /** Lo que se está bajando de YouTube, o null. La tarjeta y la notificación lo muestran. */
   val bajada: StateFlow<Bajada?> = bajadaAhora
+
+  private val preguntaAhora = MutableStateFlow<Pregunta?>(null)
+
+  /** Un video que ya estaba en la música: la tarjeta pregunta si bajarlo igual. */
+  val pregunta: StateFlow<Pregunta?> = preguntaAhora
+
+  /** «Bajarla igual» o «No» en la tarjeta (o en la notificación). */
+  fun responder(bajar: Boolean) {
+    val p = preguntaAhora.value ?: return
+    preguntaAhora.value = null
+    if (bajar) recibir(Pedido(emptyList(), abrir = false, texto = p.enlace, forzar = true))
+  }
 
   private val youtube = DesdeYouTube(contexto, ::escribir, ::hayEspacio) { bajadaAhora.value = it }
 
@@ -140,7 +155,7 @@ class Importador(private val contexto: Context, private val biblioteca: Bibliote
       return
     }
     if (p.texto != null) {
-      procesarEnlace(p.texto)
+      procesarEnlace(p.texto, p.forzar)
       return
     }
     // Sin el permiso de la música no se lee la biblioteca: se guarda igual y se verá al darlo.
@@ -192,7 +207,9 @@ class Importador(private val contexto: Context, private val biblioteca: Bibliote
   }
 
   /** Un enlace compartido (de la app de YouTube): se baja la canción y se guarda como las demás. */
-  private suspend fun procesarEnlace(texto: String) {
+  private suspend fun procesarEnlace(texto: String, forzar: Boolean) {
+    // Llegó otro: la pregunta de antes ya no aplica.
+    preguntaAhora.value = null
     val id = idDeVideo(texto)
     if (id == null) {
       canal.trySend(Evento.Listo(NO_ES_DE_YOUTUBE, 8_000, null, false))
@@ -212,10 +229,10 @@ class Importador(private val contexto: Context, private val biblioteca: Bibliote
         } else {
           emptyList()
         }
-      val r = youtube.guardar(id, conocidas)
+      val r = youtube.guardar(id, conocidas, forzar)
       // Si tocaron «Cancelar», la falla es por eso y no por el internet: gana el «no se guardó».
       if (r is Resultado.Fallo) currentCoroutineContext().ensureActive()
-      val evento =
+      val evento: Evento? =
         when (r) {
           is Resultado.Guardada -> {
             val nueva =
@@ -229,8 +246,8 @@ class Importador(private val contexto: Context, private val biblioteca: Bibliote
             Evento.Listo(aviso.texto, aviso.ms, nueva, false)
           }
           is Resultado.Tenia -> {
-            val aviso = avisoDeLlegada(listOf(Llegada.YaEstaba(r.cancion.titulo)))
-            Evento.Listo(aviso.texto, aviso.ms, r.cancion, false)
+            preguntaAhora.value = Pregunta(texto, r.titulo, r.cancion)
+            null
           }
           Resultado.SinEspacio -> Evento.Listo(NO_HAY_ESPACIO, 8_000, null, false)
           is Resultado.Fallo ->
@@ -241,7 +258,7 @@ class Importador(private val contexto: Context, private val biblioteca: Bibliote
               Motivo.CAMBIO -> Evento.Listo(YOUTUBE_CAMBIO, 12_000, null, false)
             }
         }
-      canal.trySend(evento)
+      evento?.let { canal.trySend(it) }
     } catch (e: CancellationException) {
       canal.trySend(Evento.Listo(SE_CANCELO, 4_000, null, false))
       throw e

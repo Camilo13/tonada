@@ -89,11 +89,14 @@ import io.github.camilo13.tonada.datos.PERMISO_MUSICA
 import io.github.camilo13.tonada.datos.puedeLeerMusica
 import io.github.camilo13.tonada.importar.Evento
 import io.github.camilo13.tonada.importar.Pedido
+import io.github.camilo13.tonada.importar.Pregunta
 import io.github.camilo13.tonada.importar.pedidoDe
 import io.github.camilo13.tonada.reglas.Apagado
 import io.github.camilo13.tonada.reglas.Modo
+import io.github.camilo13.tonada.reglas.detalleYaLaTienes
 import io.github.camilo13.tonada.reglas.enlaceSeguro
 import io.github.camilo13.tonada.reglas.textoVersionNueva
+import io.github.camilo13.tonada.reglas.textoYaLaTienes
 import io.github.camilo13.tonada.reproductor.Comandos
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -385,9 +388,14 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
 private fun TarjetaDeBajada() {
   val importador = LocalContext.current.contenedor.importador
   val bajada by importador.bajada.collectAsStateWithLifecycle()
-  val b = bajada ?: return
+  val pregunta by importador.pregunta.collectAsStateWithLifecycle()
   val texto = MaterialTheme.colorScheme.inverseOnSurface
   val acento = MaterialTheme.colorScheme.inversePrimary
+  val b = bajada
+  if (b == null) {
+    pregunta?.let { TarjetaYaLaTienes(it, texto, acento) { bajar -> importador.responder(bajar) } }
+    return
+  }
   Row(
     Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
       .fillMaxWidth()
@@ -407,6 +415,35 @@ private fun TarjetaDeBajada() {
       }
     }
     TextButton(onClick = { importador.cancelarBajada() }) { Text("Cancelar", color = acento, fontWeight = FontWeight.Bold) }
+  }
+}
+
+/**
+ * Antes de bajar de YouTube una que ya estaba: cuál es, dónde está y desde cuándo, y la
+ * pregunta. Se queda hasta que respondan o compartan otra.
+ */
+@Composable
+private fun TarjetaYaLaTienes(p: Pregunta, texto: Color, acento: Color, responder: (Boolean) -> Unit) {
+  val c = p.cancion
+  Column(
+    Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+      .fillMaxWidth()
+      .background(MaterialTheme.colorScheme.inverseSurface, RoundedCornerShape(12.dp))
+      .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 2.dp)
+  ) {
+    Text(textoYaLaTienes(c.titulo), color = texto, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Text(
+      detalleYaLaTienes(c.artista, c.carpeta, c.nombreArchivo, c.agregada),
+      Modifier.padding(top = 3.dp, end = 12.dp),
+      color = texto.copy(alpha = 0.75f),
+      fontSize = 13.sp,
+      maxLines = 2,
+      overflow = TextOverflow.Ellipsis,
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+      TextButton(onClick = { responder(false) }) { Text("No", color = acento, fontWeight = FontWeight.Bold) }
+      TextButton(onClick = { responder(true) }) { Text("Bajarla igual", color = acento, fontWeight = FontWeight.Bold) }
+    }
   }
 }
 

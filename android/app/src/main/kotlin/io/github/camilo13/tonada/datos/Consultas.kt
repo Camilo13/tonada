@@ -198,6 +198,34 @@ fun fusionar(actuales: List<Cancion>, archivos: List<Archivo>, nuevoId: () -> St
 /** La carpeta donde Tonada guarda lo que le comparten: Música/Tonada. */
 const val CARPETA_TONADA = "Music/Tonada"
 
+private val GUION_DE_TITULO = Regex("\\s+[-–—]\\s+")
+private val ENTRE_SIGNOS = Regex("[(\\[][^)\\]]*[)\\]]")
+private val NO_LETRAS = Regex("[^\\p{L}\\p{N}]+")
+
+/** Cuánto pueden diferir en duración dos copias del mismo audio (Snaptube y YouTube difieren en milésimas). */
+const val MARGEN_DE_DURACION = 2_500L
+
+/** El título para comparar: sin tildes, mayúsculas, lo que va entre paréntesis ni signos. */
+private fun claveDeTitulo(t: String): String = NO_LETRAS.replace(normalizar(ENTRE_SIGNOS.replace(t, " ")), " ").trim()
+
+/** El título entero y cada lado de sus guiones: «Por Que Me Haces Llorar - Grupo X» trae los tres. */
+private fun clavesDe(t: String): Set<String> =
+  (listOf(t) + t.split(GUION_DE_TITULO)).map(::claveDeTitulo).filter { it.isNotEmpty() }.toSet()
+
+/**
+ * Antes de bajar de YouTube: la canción que ya hay en el celular con el mismo audio. Dura lo
+ * mismo (con [MARGEN_DE_DURACION]) y se llama igual, aunque venga de Snaptube con el artista
+ * pegado al título o con «(Audio Oficial)». Si hay varias, la de duración más parecida.
+ */
+fun parecida(canciones: List<Cancion>, titulo: String, duracionMs: Long): Cancion? {
+  val buscadas = clavesDe(titulo)
+  if (buscadas.isEmpty()) return null
+  return canciones
+    .filter { it.disponible && it.mediaStoreId != null && kotlin.math.abs(it.duracionMs - duracionMs) <= MARGEN_DE_DURACION }
+    .filter { c -> clavesDe(c.titulo).any { it in buscadas } }
+    .minByOrNull { kotlin.math.abs(it.duracionMs - duracionMs) }
+}
+
 /**
  * La canción de la biblioteca que ya es este audio que llegó compartido: mismo tamaño y mismo
  * nombre de archivo, o mismo tamaño, título y artista, como en la web (js/biblioteca.js, igual).
