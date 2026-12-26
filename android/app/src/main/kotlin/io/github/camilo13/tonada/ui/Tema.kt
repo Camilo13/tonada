@@ -12,6 +12,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import io.github.camilo13.tonada.datos.Apariencia
 import io.github.camilo13.tonada.reglas.Acento
 
@@ -96,15 +98,32 @@ private fun esquema(claro: Boolean, a: Acento): ColorScheme {
   )
 }
 
+/**
+ * La letra del celular, sin el tamaño que se eligió en Tonada: para el selector de tamaño, que
+ * muestra cómo queda cada opción y no debe crecer ni achicarse al tocarlas.
+ */
+val LocalDensidadDelCelular = staticCompositionLocalOf<Density?> { null }
+
 /** Si la pantalla se ve clara: algunas cosas (los degradados, las carátulas vacías) cambian. */
 val LocalTemaClaro = staticCompositionLocalOf { false }
 
-/** El modo y el color que eligió la persona en Ajustes. «Automático» sigue al celular. */
+/**
+ * El modo, el color y el tamaño de la letra que eligió la persona en Ajustes. «Automático» sigue
+ * al celular. La letra cambia en toda la app porque todos los textos van en sp; lo demás (íconos,
+ * botones, márgenes) va en dp y se queda igual.
+ */
 @Composable
 fun TemaTonada(apariencia: Apariencia, contenido: @Composable () -> Unit) {
   val claro = apariencia.tema.claro(celularClaro = !isSystemInDarkTheme())
   val colores = remember(claro, apariencia.acento) { esquema(claro, apariencia.acento) }
-  CompositionLocalProvider(LocalTemaClaro provides claro) {
+  val celular = LocalDensity.current
+  val densidad =
+    remember(celular, apariencia.letra) { Density(celular.density, apariencia.letra.escalaCon(celular.fontScale)) }
+  CompositionLocalProvider(
+    LocalTemaClaro provides claro,
+    LocalDensidadDelCelular provides celular,
+    LocalDensity provides densidad,
+  ) {
     MaterialTheme(colorScheme = colores, content = contenido)
   }
 }
