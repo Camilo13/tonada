@@ -8,12 +8,13 @@ plugins {
 
 // En GitHub Actions llegan por -PcodigoVersion=… y -PnombreVersion=…; en el computador, los de abajo.
 val codigoVersion = (findProperty("codigoVersion") as String?)?.toInt() ?: 1
-val nombreVersion = (findProperty("nombreVersion") as String?) ?: "0.1"
+val nombreVersion = (findProperty("nombreVersion") as String?) ?: "2.0"
 
 android {
-  // El código vive en io.github.camilo13.tonada; el nombre de paquete instalado lleva «.nativa»
-  // para convivir con la TWA (io.github.camilo13.tonada). Ese nombre se queda así para siempre:
-  // cambiarlo la volvería otra app y se perderían sus datos.
+  // El mismo nombre de paquete de la Tonada vieja (la TWA), firmada con la misma llave y con un
+  // versionCode mayor (10000 + corrida): la APK nueva se instala encima de la vieja como una
+  // actualización, sin dos íconos ni nada que desinstalar. Ese nombre ya no se cambia: cambiarlo
+  // la volvería otra app y se perderían sus datos.
   namespace = "io.github.camilo13.tonada"
   compileSdk {
     // Compose de diciembre de 2026 exige compilar con Android 37.1 o más nuevo.
@@ -23,18 +24,19 @@ android {
   }
 
   defaultConfig {
-    applicationId = "io.github.camilo13.tonada.nativa"
+    applicationId = "io.github.camilo13.tonada"
     minSdk = 26
     targetSdk = 37
     versionCode = codigoVersion
     versionName = nombreVersion
-    manifestPlaceholders["nombreApp"] = "Tonada (nueva)"
+    manifestPlaceholders["nombreApp"] = "Tonada"
   }
 
   buildTypes {
     debug {
-      // Lo que se instala por cable no choca con la APK firmada en GitHub.
-      applicationIdSuffix = ".debug"
+      // Lo que se instala por cable no choca con la APK firmada en GitHub. Sigue siendo
+      // io.github.camilo13.tonada.nativa.debug, la de las pruebas en el TECNO, con sus datos.
+      applicationIdSuffix = ".nativa.debug"
       versionNameSuffix = "-prueba"
       manifestPlaceholders["nombreApp"] = "Tonada (prueba)"
     }

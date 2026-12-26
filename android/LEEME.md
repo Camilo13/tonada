@@ -71,9 +71,10 @@ vez o con el play de los audífonos aunque la app esté cerrada.
 ## El logo, la entrada y el aviso de versión nueva
 
 - El logo plano vive en `ui/Logo.kt` como caminos en una cuadrícula de 1024 (calcados del diseño)
-  y se pinta de un solo color: el que eligieron en Ajustes. `res/drawable/logo_inicio.xml` es el
-  mismo dibujo en blanco para la pantalla con que abre Android; si cambia el diseño, se cambian
-  los dos. El ícono del celular (`mipmap`) no cambia: es el de colores.
+  y se pinta de un solo color: el que eligieron en Ajustes. El mismo dibujo está en
+  `res/drawable/logo_inicio.xml` (en blanco, para la pantalla con que abre Android) y en
+  `res/drawable/logo_icono.xml` (en negro, el ícono del celular, sobre el fondo blanco de
+  `mipmap-anydpi-v26/ic_launcher.xml`); si cambia el diseño, se cambian los tres.
 - Al abrir: Android 12 o más nuevo pone su pantalla con el logo blanco (`values-v31/temas.xml`) y
   la de 8 a 11 lo tiene de fondo de la ventana (`drawable/fondo_inicio.xml`). Encima, `Entrada`
   sigue con el mismo logo en el mismo lugar, lo pinta del color elegido mientras las ondas y el
@@ -83,8 +84,9 @@ vez o con el play de los audífonos aunque la app esté cerrada.
   (R8) tarda ≈1,1 s desde que se toca el ícono, sin cuadros perdidos (medido en el TECNO).
 - Versión nueva: una vez cada vez que se abre la app, a los 3 s, `datos/Versiones.kt` pide
   `api.github.com/repos/Camilo13/tonada/releases` (sin nada del celular) y `reglas/Actualizacion.kt`
-  elige la `nativa-vX.Y` más nueva que la instalada. El aviso trae *Descargar*, que abre en el
-  navegador `TonadaNueva.apk` de esa versión; solo se abren enlaces https de las Releases de
+  elige la `vX.Y` más nueva que la instalada (de la 2.0 en adelante: las v1.x son la TWA). El
+  aviso trae *Descargar*, que abre en el navegador `Tonada.apk` de esa versión; solo se abren
+  enlaces https de las Releases de
   este repositorio. Sin internet no pasa nada. Es el único uso de internet (permiso INTERNET).
 
 | Carpeta | Qué tiene |
@@ -106,7 +108,8 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 La versión de prueba se llama «Tonada (prueba)» y es otro paquete
-(`io.github.camilo13.tonada.nativa.debug`): convive con la Tonada de siempre y con la nueva firmada.
+(`io.github.camilo13.tonada.nativa.debug`): convive con «Tonada», la firmada de GitHub
+(`io.github.camilo13.tonada`).
 
 ## Medir si aguanta
 
@@ -126,7 +129,11 @@ sonó de verdad y si Android cerró la app. Para medir la Tonada de ahora, igual
 
 ## Versión firmada
 
-El workflow `../.github/workflows/apk-nativa.yml` la compila y la firma con la llave de siempre
-al subir una etiqueta `nativa-v0.1`, y la publica en Releases como versión de prueba
-(`TonadaNueva.apk`). La llave y su clave solo existen como secretos de GitHub: nunca en este
-proyecto.
+El workflow `../.github/workflows/apk.yml` la prueba, la compila y la firma con la llave de
+siempre al subir una etiqueta `vX.Y` (`git tag v2.1 && git push --tags`), y la publica en
+Releases como `Tonada.apk`, la última versión. El número de la etiqueta es el que ve la gente y
+el que compara el aviso de versión nueva; el `versionCode` es 10000 + el número de corrida.
+Usa el nombre de paquete de la Tonada vieja (la TWA, v1.2 a v1.4) y la misma llave, así que se
+instala encima de ella como una actualización; el ícono se llama `.LauncherActivity`, como el
+de la TWA, para que el acceso de la pantalla de inicio siga funcionando. La llave y su clave
+solo existen como secretos de GitHub: nunca en este proyecto.

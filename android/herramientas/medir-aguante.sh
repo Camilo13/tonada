@@ -10,9 +10,9 @@
 #       Para la medición, trae el CSV a herramientas/mediciones/ y muestra el resumen.
 #
 # Paquetes útiles:
-#   io.github.camilo13.tonada.nativa.debug   la nueva, versión de prueba (la de este proyecto)
-#   io.github.camilo13.tonada.nativa         la nueva, versión firmada del workflow
-#   com.android.chrome                       la Tonada de ahora: la música suena dentro de Chrome
+#   io.github.camilo13.tonada.nativa.debug   «Tonada (prueba)», la que se instala por cable
+#   io.github.camilo13.tonada                «Tonada», la firmada de GitHub (desde la 2.0)
+#   com.android.chrome                       la Tonada vieja (1.x): la música suena dentro de Chrome
 #
 # Con varios celulares conectados: ANDROID_SERIAL=<serie> ./medir-aguante.sh …
 

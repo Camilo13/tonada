@@ -8,11 +8,17 @@ import java.net.URI
  * las cuentas (qué versión es más nueva, qué enlace se puede abrir), sin internet ni Android.
  */
 
-/** Las etiquetas de la app nativa en GitHub: nativa-v0.2, nativa-v1.0… (las v1.4 son de la vieja). */
-const val PREFIJO_ETIQUETA = "nativa-v"
+/** Las etiquetas de las versiones en GitHub: v2.0, v2.1… */
+const val PREFIJO_ETIQUETA = "v"
 
-/** El archivo que publica .github/workflows/apk-nativa.yml en cada versión. */
-const val NOMBRE_APK = "TonadaNueva.apk"
+/**
+ * De la 2.0 en adelante es esta app. Las v1.x son la Tonada vieja (la página abierta en Chrome):
+ * nunca se ofrecen, aunque esta app tenga un número menor.
+ */
+val PRIMERA_VERSION = listOf(2, 0)
+
+/** El archivo que publica .github/workflows/apk.yml en cada versión. */
+const val NOMBRE_APK = "Tonada.apk"
 
 /** Solo se abren enlaces de las publicaciones de este repositorio. */
 private const val CAMINO_PUBLICACIONES = "/Camilo13/tonada/releases/"
@@ -66,7 +72,7 @@ fun enlaceSeguro(enlace: String): Boolean {
 }
 
 /**
- * De las publicaciones, la versión nativa más nueva si es más nueva que [instalada]; si no,
+ * De las publicaciones, la versión más nueva (2.0 o más) si es más nueva que [instalada]; si no,
  * null. Se baja la APK si está; si no, se abre la página de la publicación.
  */
 fun versionNueva(instalada: String, publicaciones: List<Publicacion>): VersionNueva? {
@@ -76,7 +82,7 @@ fun versionNueva(instalada: String, publicaciones: List<Publicacion>): VersionNu
       .asSequence()
       .filter { !it.borrador && it.etiqueta.startsWith(PREFIJO_ETIQUETA) }
       .mapNotNull { p -> numerosDe(p.etiqueta.removePrefix(PREFIJO_ETIQUETA))?.let { p to it } }
-      .filter { (_, n) -> esMasNueva(n, actual) }
+      .filter { (_, n) -> !esMasNueva(PRIMERA_VERSION, n) && esMasNueva(n, actual) }
       .maxWithOrNull { (_, a), (_, b) -> if (esMasNueva(a, b)) 1 else if (esMasNueva(b, a)) -1 else 0 }
       ?: return null
   val (publicacion, numeros) = mejor

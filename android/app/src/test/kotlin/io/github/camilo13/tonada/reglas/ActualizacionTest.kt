@@ -39,10 +39,10 @@ class ActualizacionTest {
 
   @Test
   fun soloSeAbrenEnlacesDeLasPublicacionesDeTonada() {
-    assertTrue(enlaceSeguro("$base/download/nativa-v0.2/TonadaNueva.apk"))
-    assertTrue(enlaceSeguro("$base/tag/nativa-v0.2"))
-    assertTrue(enlaceSeguro("https://GitHub.com/Camilo13/tonada/releases/tag/nativa-v0.2"))
-    assertFalse(enlaceSeguro("http://github.com/Camilo13/tonada/releases/tag/nativa-v0.2"))
+    assertTrue(enlaceSeguro("$base/download/v2.1/Tonada.apk"))
+    assertTrue(enlaceSeguro("$base/tag/v2.1"))
+    assertTrue(enlaceSeguro("https://GitHub.com/Camilo13/tonada/releases/tag/v2.1"))
+    assertFalse(enlaceSeguro("http://github.com/Camilo13/tonada/releases/tag/v2.1"))
     assertFalse(enlaceSeguro("https://github.com.otro.com/Camilo13/tonada/releases/x"))
     assertFalse(enlaceSeguro("https://alguien@github.com/Camilo13/tonada/releases/x"))
     assertFalse(enlaceSeguro("https://github.com:8443/Camilo13/tonada/releases/x"))
@@ -54,38 +54,39 @@ class ActualizacionTest {
 
   @Test
   fun avisaDeLaMasNuevaYBajaLaApk() {
-    val nueva = versionNueva("0.1", listOf(publicacion("nativa-v0.2"), publicacion("nativa-v0.10"), publicacion("v1.4")))
-    assertEquals(VersionNueva("0.10", "$base/download/nativa-v0.10/$NOMBRE_APK"), nueva)
+    val nueva = versionNueva("2.0", listOf(publicacion("v2.1"), publicacion("v2.10"), publicacion("v1.4")))
+    assertEquals(VersionNueva("2.10", "$base/download/v2.10/$NOMBRE_APK"), nueva)
   }
 
   @Test
   fun laDePruebaSeComparaSinElSufijo() {
-    assertNull(versionNueva("0.2-prueba", listOf(publicacion("nativa-v0.2"))))
-    assertEquals("0.3", versionNueva("0.2-prueba", listOf(publicacion("nativa-v0.3")))?.version)
+    assertNull(versionNueva("2.0-prueba", listOf(publicacion("v2.0"))))
+    assertEquals("2.1", versionNueva("2.0-prueba", listOf(publicacion("v2.1")))?.version)
   }
 
   @Test
   fun noAvisaSiYaEstaAlDiaOSiSoloHayDeLaVieja() {
-    assertNull(versionNueva("0.2", listOf(publicacion("nativa-v0.2"), publicacion("nativa-v0.1"))))
+    assertNull(versionNueva("2.1", listOf(publicacion("v2.1"), publicacion("v2.0"))))
+    // Las v1.x son la Tonada vieja: no se ofrecen ni a una app con un número menor.
     assertNull(versionNueva("0.1", listOf(publicacion("v1.4"), publicacion("v1.3"))))
-    assertNull(versionNueva("0.1", emptyList()))
+    assertEquals("2.0", versionNueva("0.1", listOf(publicacion("v1.4"), publicacion("v2.0")))?.version)
+    assertNull(versionNueva("2.0", emptyList()))
   }
 
   @Test
   fun noCuentanLosBorradoresNiLasEtiquetasRaras() {
-    assertNull(versionNueva("0.1", listOf(publicacion("nativa-v0.5", borrador = true), publicacion("nativa-vprueba"))))
+    assertNull(versionNueva("2.0", listOf(publicacion("v2.5", borrador = true), publicacion("vprueba"), publicacion("nativa-v3.0"))))
   }
 
   @Test
   fun sinApkAbreLaPaginaYConEnlacesRarosNoAvisa() {
-    assertEquals("$base/tag/nativa-v0.2", versionNueva("0.1", listOf(publicacion("nativa-v0.2", conApk = false)))?.enlace)
-    val rara =
-      Publicacion("nativa-v0.2", false, "https://otro.com/x", listOf(NOMBRE_APK to "https://otro.com/TonadaNueva.apk"))
-    assertNull(versionNueva("0.1", listOf(rara)))
+    assertEquals("$base/tag/v2.1", versionNueva("2.0", listOf(publicacion("v2.1", conApk = false)))?.enlace)
+    val rara = Publicacion("v2.1", false, "https://otro.com/x", listOf(NOMBRE_APK to "https://otro.com/Tonada.apk"))
+    assertNull(versionNueva("2.0", listOf(rara)))
   }
 
   @Test
   fun siLaInstaladaNoTieneNumeroNoAvisa() {
-    assertNull(versionNueva("", listOf(publicacion("nativa-v0.2"))))
+    assertNull(versionNueva("", listOf(publicacion("v2.1"))))
   }
 }
