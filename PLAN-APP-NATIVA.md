@@ -49,8 +49,20 @@
 > siendo el de colores. Al abrir, Android muestra el logo blanco y la app lo pinta de tu color
 > mientras las ondas laten una vez; se va cuando la música está lista (≈1,1 s desde que tocas el
 > ícono, medido en el TECNO con la versión firmada). Y al abrir con internet, Tonada le pregunta
-> a GitHub si hay una `nativa-vX.Y` más nueva y avisa «Hay una versión nueva de Tonada (X.Y).»
+> a GitHub si hay una versión más nueva y avisa «Hay una versión nueva de Tonada (X.Y).»
 > con *Descargar*. Es lo único que usa internet: no manda nada del celular.
+
+> **Etapa 5 pospuesta (26 dic 2026):** *Música libre* queda para después; por ahora no se
+> descarga música en la app. Sigue en la página web.
+
+> **Etapa 6, cambio final (26 dic 2026):** la app se llama «Tonada» y su ícono es el logo en
+> negro sobre blanco. Toma el nombre de paquete de la TWA (`io.github.camilo13.tonada`) con la
+> misma llave y un `versionCode` mayor, así que **se instala encima de la Tonada vieja como una
+> actualización**: un solo ícono y nada que desinstalar (ver ARQUITECTURA, «Nombres»). Vuelven
+> las etiquetas `vX.Y` y el nombre `Tonada.apk`: `apk.yml` ahora construye la app de `android/`,
+> y se fueron `apk-nativa.yml` y el generador de la TWA (`.github/android`). La primera es la
+> **v2.0** (las v1.x eran la TWA). README y el enlace de *Ajustes* de la página ya hablan de la
+> app nueva. Lo de la página vieja (listas, Me gusta) no pasa: sigue en Chrome.
 
 ## En pocas palabras
 
@@ -532,8 +544,8 @@ Cada etapa termina en una APK que instalas y pruebas en el celular. El tamaño e
 | **2. La biblioteca** | Base Room, canciones, artistas, álbumes, buscar, favoritas, listas, cola, botón de 3 modos, apagado programado con bajada suave, temas (oscuro, sol, automático) y los 6 colores. | Grande | Usarla un par de días como reproductor principal, con la música que encuentra sola. |
 | **3. Traer tus canciones** *(no hace falta, decidido el 25 dic 2026)* | Importar la ficha y los ZIP: enlazar o copiar, mismos `id`, cifras al final. | Mediana | 352 de 352, mismas listas y mismas favoritas. |
 | **4. Compartir y Abrir con** | Recibir audio y video de WhatsApp y del administrador de archivos. | Pequeña | Compartir 3 audios de WhatsApp y que lleguen los 3. |
-| **5. Música libre** | Búsqueda en archive.org y descargas con el administrador de Android. | Mediana | Una descarga que se corta sin señal y sigue sola al volver. |
-| **6. Cambio final** | Convivir de 2 a 4 semanas, retirar la TWA, actualizar el README y el enlace de *Ajustes*, y volver a las etiquetas `vX.Y`. | Pequeña | Ya no abres la vieja. |
+| **5. Música libre** *(pospuesta, decidido el 26 dic 2026)* | Búsqueda en archive.org y descargas con el administrador de Android. | Mediana | Una descarga que se corta sin señal y sigue sola al volver. |
+| **6. Cambio final** *(preparada el 26 dic 2026: falta publicar la v2.0)* | Convivir de 2 a 4 semanas, retirar la TWA, actualizar el README y el enlace de *Ajustes*, y volver a las etiquetas `vX.Y`. | Pequeña | Ya no abres la vieja. |
 
 ---
 

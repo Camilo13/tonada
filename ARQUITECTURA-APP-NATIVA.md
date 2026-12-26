@@ -200,12 +200,14 @@ android/
 
 **Nombres:**
 
-- `applicationId` = `io.github.camilo13.tonada.nativa`, para que conviva con la TWA.
-  **Conviene dejarlo así para siempre:** cambiarlo después la convertiría en otra app y se
-  perderían sus datos. Ese nombre no se ve en el celular.
-- El código vive en el paquete `io.github.camilo13.tonada` (`namespace`), sin «nativa».
-- Las compilaciones de prueba por cable llevan `.debug` al final del nombre. Así no chocan
-  con la APK firmada en GitHub.
+- `applicationId` = `io.github.camilo13.tonada`, el mismo de la TWA *(cambiado en la Etapa 6,
+  26 dic 2026)*. Durante la prueba iba a ser `.nativa` para convivir, pero nunca se publicó
+  una APK con ese nombre, así que nadie tenía datos ahí. Con el mismo nombre, la misma llave
+  y un `versionCode` mayor, la APK nueva se instala encima de la TWA como una actualización.
+  **Ya no se cambia:** cambiarlo la convertiría en otra app y se perderían sus datos.
+- El código vive en el paquete `io.github.camilo13.tonada` (`namespace`).
+- Las compilaciones de prueba por cable son `io.github.camilo13.tonada.nativa.debug`. Así no
+  chocan con la APK firmada en GitHub.
 
 ---
 
@@ -280,7 +282,8 @@ en caché en 160 y 640 px, como hoy.
 
 1. **Camino:** A, Kotlin + Compose.
 2. **Etapa 0 primero:** sí, pero por cable (ver 2.1).
-3. **Las dos apps al tiempo:** sí, con `.nativa`, y quedándose con ese nombre.
+3. **Las dos apps al tiempo:** sí, con `.nativa`, durante la prueba. *(Al final, en la Etapa 6,
+   la nueva tomó el nombre de la TWA para instalarse encima: ver arriba, «Nombres».)*
 4. **Qué cuenta como canción:**
    - Sin el permiso de videos al principio: de tus 92 videos no todos son mixes. Los mixes en
      MP4 entran por *Compartir*, *Abrir con* o eligiéndolos.

@@ -53,7 +53,7 @@ class Versiones {
 
   private companion object {
     const val ETIQUETA = "Tonada"
-    /** Las últimas 20 publicaciones del repositorio: las de la app nativa son prerelease. */
+    /** Las últimas 20 publicaciones del repositorio (las v1.x de la Tonada vieja también llegan). */
     const val DIRECCION = "https://api.github.com/repos/Camilo13/tonada/releases?per_page=20"
     /** La lista pesa unas decenas de KB; más de 1 MB sería algo raro y no se lee. */
     const val MAXIMO_BYTES = 1 shl 20

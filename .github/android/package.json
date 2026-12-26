@@ -1,8 +1,0 @@
-{
-  "name": "tonada-android",
-  "private": true,
-  "description": "Empaqueta Tonada como APK de Android (Trusted Web Activity) con Bubblewrap.",
-  "dependencies": {
-    "@bubblewrap/core": "1.28.1"
-  }
-}

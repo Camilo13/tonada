@@ -1229,16 +1229,28 @@ export function ajustes() {
     poner(almacenamiento, filas);
   })();
 
+  // Desde la 2.0 la APK es la app de Android de verdad (android/), ya no esta página dentro de
+  // Chrome: en Android se ofrece también a quien ya tiene la página instalada.
+  const enAndroid = /Android/i.test(navigator.userAgent);
+  const ofrecerApk = [
+    h(
+      'p',
+      { class: 'nota' },
+      enAndroid
+        ? 'En Android hay una app de Tonada de verdad: no necesita Chrome y sigue sonando con la pantalla apagada. Las canciones del celular aparecen solas; tus listas y tus Me gusta de aquí se quedan aquí. Si tienes la APK de antes, se instala encima.'
+        : 'Para Android hay una app de Tonada de verdad (la APK): no necesita Chrome y sigue sonando con la pantalla apagada.',
+    ),
+    h('a', { class: 'boton boton-sec boton-chico', href: APK, rel: 'noopener' }, icono('descargar'), 'Descargar Tonada.apk'),
+  ];
   const instalacion = sis.esInstalada()
-    ? h('p', { class: 'nota nota-exito' }, icono('checkCirculo'), 'Tonada está instalada en este celular.')
+    ? h('div', { class: 'datos' }, h('p', { class: 'nota nota-exito' }, icono('checkCirculo'), 'Tonada está instalada en este celular.'), enAndroid && ofrecerApk)
     : h(
         'div',
         { class: 'datos' },
         sis.puedeInstalar()
           ? h('button', { class: 'boton', onclick: () => sis.instalar().then(() => refrescarVista()) }, icono('instalar'), 'Instalar Tonada')
           : h('p', { class: 'nota' }, 'En Chrome, abre el menú (los tres puntos de arriba) y toca «Instalar aplicación» o «Agregar a la pantalla principal».'),
-        h('p', { class: 'nota' }, '¿Prefieres la APK para Android? Es la misma app; necesita tener Chrome en el celular.'),
-        h('a', { class: 'boton boton-sec boton-chico', href: APK, rel: 'noopener' }, icono('descargar'), 'Descargar Tonada.apk'),
+        ofrecerApk,
       );
 
   const el = h(
@@ -1283,7 +1295,7 @@ export function ajustes() {
         marca('marca-acerca'),
         h('p', {}, 'Una tonada es una canción del campo. Esta app es tuya: no tiene publicidad, ni cuentas, ni rastreo. Las canciones viven en tu celular y nada sale de él, salvo cuando tú descargas música.'),
         h('p', {}, 'La música libre viene de Internet Archive (archive.org), con las licencias que eligieron sus autores.'),
-        h('p', { class: 'pie' }, 'Versión 1.4.4'),
+        h('p', { class: 'pie' }, 'Versión 1.4.5'),
       ),
     ),
   );

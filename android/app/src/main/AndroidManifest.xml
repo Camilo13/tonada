@@ -41,10 +41,6 @@
       android:name=".ui.MainActivity"
       android:exported="true"
       android:launchMode="singleTask">
-      <intent-filter>
-        <action android:name="android.intent.action.MAIN" />
-        <category android:name="android.intent.category.LAUNCHER" />
-      </intent-filter>
       <!-- Compartir → Tonada: audios, y videos de los que se guarda solo el sonido. Los
            archivos sin tipo (octet-stream) se revisan por dentro antes de guardarlos. -->
       <intent-filter>
@@ -67,6 +63,19 @@
         <data android:mimeType="video/webm" />
       </intent-filter>
     </activity>
+
+    <!-- El ícono del celular. Se llama como el de la Tonada vieja (la TWA tenía
+         io.github.camilo13.tonada.LauncherActivity): así, al instalar esta encima de aquella,
+         el acceso que ya estaba en la pantalla de inicio sigue funcionando. -->
+    <activity-alias
+      android:name=".LauncherActivity"
+      android:exported="true"
+      android:targetActivity=".ui.MainActivity">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
 
     <!-- El reproductor. Va exportado porque la notificación, la pantalla bloqueada, los
          audífonos Bluetooth y el carro se conectan a él. No lleva permiso porque esos

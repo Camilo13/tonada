@@ -39,8 +39,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * El logo plano de Tonada (las tres ondas, la nota y el sol con el play), con los caminos del
  * diseño en una cuadrícula de 1024. Se pinta de un solo color, así que sigue al color que elige
- * la persona en Ajustes. res/drawable/logo_inicio.xml es el mismo dibujo, para la pantalla con
- * que abre Android.
+ * la persona en Ajustes. res/drawable/logo_inicio.xml (la pantalla con que abre Android) y
+ * res/drawable/logo_icono.xml (el ícono del celular) son el mismo dibujo.
  */
 private object Caminos {
   /** El centro de las ondas y del sol. */
