@@ -18,7 +18,9 @@
   <uses-permission
     android:name="android.permission.WRITE_EXTERNAL_STORAGE"
     android:maxSdkVersion="28" />
-  <!-- Sin INTERNET: nada sale del celular. -->
+  <!-- Internet, solo para preguntarle a GitHub si hay una versión nueva (datos/Versiones.kt).
+       Las canciones, las listas y los ajustes nunca salen del celular. -->
+  <uses-permission android:name="android.permission.INTERNET" />
 
   <!-- Respaldo apagado por ahora: en Android 11 o más viejo con allowBackup y fullBackupContent;
        en 12 o más nuevo, con las reglas de xml/respaldo.xml. -->

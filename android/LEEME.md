@@ -68,10 +68,29 @@ vez o con el play de los audífonos aunque la app esté cerrada.
   camino viejo no se pudo probar (el TECNO tiene Android 14).
 - La prueba de verdad la haces tú: compartir 3 audios de WhatsApp y que lleguen los 3.
 
+## El logo, la entrada y el aviso de versión nueva
+
+- El logo plano vive en `ui/Logo.kt` como caminos en una cuadrícula de 1024 (calcados del diseño)
+  y se pinta de un solo color: el que eligieron en Ajustes. `res/drawable/logo_inicio.xml` es el
+  mismo dibujo en blanco para la pantalla con que abre Android; si cambia el diseño, se cambian
+  los dos. El ícono del celular (`mipmap`) no cambia: es el de colores.
+- Al abrir: Android 12 o más nuevo pone su pantalla con el logo blanco (`values-v31/temas.xml`) y
+  la de 8 a 11 lo tiene de fondo de la ventana (`drawable/fondo_inicio.xml`). Encima, `Entrada`
+  sigue con el mismo logo en el mismo lugar, lo pinta del color elegido mientras las ondas y el
+  sol laten, y se va cuando la música está lista (a los 2,5 s pase lo que pase). Al girar la
+  pantalla no se repite. Espera a que la pantalla vaya fluida antes de animar, para no saltar.
+- En «Tonada (prueba)» la entrada dura unos 4 s porque esa versión no está optimizada; la firmada
+  (R8) tarda ≈1,1 s desde que se toca el ícono, sin cuadros perdidos (medido en el TECNO).
+- Versión nueva: una vez cada vez que se abre la app, a los 3 s, `datos/Versiones.kt` pide
+  `api.github.com/repos/Camilo13/tonada/releases` (sin nada del celular) y `reglas/Actualizacion.kt`
+  elige la `nativa-vX.Y` más nueva que la instalada. El aviso trae *Descargar*, que abre en el
+  navegador `TonadaNueva.apk` de esa versión; solo se abren enlaces https de las Releases de
+  este repositorio. Sin internet no pasa nada. Es el único uso de internet (permiso INTERNET).
+
 | Carpeta | Qué tiene |
 | --- | --- |
 | `app/src/main/kotlin/…/reglas` | Las reglas de la web, en Kotlin puro y con pruebas: modos, aleatorio, textos, orden. |
-| `…/datos` | La base (Room), la lectura de MediaStore, las consultas de la biblioteca y dónde iba. |
+| `…/datos` | La base (Room), la lectura de MediaStore, las consultas de la biblioteca, dónde iba y si hay versión nueva. |
 | `…/reproductor` | El servicio que suena aunque se cierre la pantalla (Media3), sus botones y el conteo. |
 | `…/importar` | Lo que llega por Compartir y Abrir con: revisarlo, guardarlo en Música/Tonada y avisar. |
 | `…/ui` | Las pantallas (Compose + Navigation 3), las carátulas, los íconos de la web y los colores. |

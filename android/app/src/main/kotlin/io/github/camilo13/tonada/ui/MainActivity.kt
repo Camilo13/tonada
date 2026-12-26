@@ -55,10 +55,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -66,6 +68,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toDrawable
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -73,6 +77,8 @@ import androidx.media3.session.MediaController
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import io.github.camilo13.tonada.BuildConfig
+import io.github.camilo13.tonada.R
 import io.github.camilo13.tonada.contenedor
 import io.github.camilo13.tonada.datos.Apariencia
 import io.github.camilo13.tonada.datos.Cancion
@@ -83,6 +89,8 @@ import io.github.camilo13.tonada.importar.Pedido
 import io.github.camilo13.tonada.importar.pedidoDe
 import io.github.camilo13.tonada.reglas.Apagado
 import io.github.camilo13.tonada.reglas.Modo
+import io.github.camilo13.tonada.reglas.enlaceSeguro
+import io.github.camilo13.tonada.reglas.textoVersionNueva
 import io.github.camilo13.tonada.reproductor.Comandos
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -114,20 +122,43 @@ class MainActivity : ComponentActivity() {
       navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
     )
     super.onCreate(savedInstanceState)
+    // La entrada con el logo, cada vez que se abre la app (no al girar la pantalla).
+    val conEntrada = savedInstanceState == null
+    // Android 12 o más nuevo quita su pantalla de inicio desvaneciéndola; se quita de una, porque
+    // debajo ya está el mismo logo en el mismo lugar y el desvanecido se vería como un parpadeo.
+    if (conEntrada && Build.VERSION.SDK_INT >= 31) splashScreen.setOnExitAnimationListener { it.remove() }
+    // El logo del fondo de la ventana se queda hasta que termina la entrada, por si su primer
+    // cuadro tarda; sin entrada, de una vez el fondo liso.
+    if (!conEntrada) fondoLiso()
     // Al girar o al volver después de que Android cerró la app, lo compartido ya se guardó.
     if (savedInstanceState == null) recibir(intent)
     val preferencias = contenedor.preferencias
+    val biblioteca = contenedor.biblioteca
     setContent {
-      // El modo y el color guardados llegan en un instante; mientras, se ve el fondo de la ventana.
+      // El modo y el color guardados llegan en un instante; mientras, se ve la entrada.
       val apariencia by preferencias.apariencia.collectAsStateWithLifecycle(initialValue = null)
-      apariencia?.let { a ->
-        TemaTonada(a) {
-          BarrasDelSistema()
-          Pantalla(a)
+      val vista by biblioteca.vista.collectAsStateWithLifecycle()
+      var entrada by rememberSaveable { mutableStateOf(conEntrada) }
+      Box(Modifier.fillMaxSize()) {
+        apariencia?.let { a ->
+          TemaTonada(a) {
+            BarrasDelSistema()
+            Pantalla(a)
+          }
+        }
+        if (entrada) {
+          val listo = apariencia != null && (vista != null || !puedeLeerMusica(this@MainActivity))
+          Entrada(acento = apariencia?.let { Color(it.acento.oscuro) }, listo = listo) {
+            entrada = false
+            fondoLiso()
+          }
         }
       }
     }
   }
+
+  /** El fondo de la ventana sin el logo de la entrada. */
+  private fun fondoLiso() = window.setBackgroundDrawable(getColor(R.color.fondo).toDrawable())
 
   /** Si Tonada ya estaba abierta, lo compartido llega aquí, con las mismas revisiones. */
   override fun onNewIntent(intent: Intent) {
@@ -200,7 +231,7 @@ private fun PedirPermiso(alResponder: (Boolean) -> Unit) {
       verticalArrangement = Arrangement.Center,
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-      Icon(Iconos.nota, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
+      Logo(MaterialTheme.colorScheme.primary, Modifier.size(112.dp))
       Spacer(Modifier.size(24.dp))
       Text("Tu música, sin copiar nada", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
       Spacer(Modifier.size(12.dp))
@@ -272,6 +303,7 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
       Acciones({ controladorActual }, biblioteca, alcance, navegador) { texto, ms -> avisar(texto, ms, null) {} }
     }
   RecibirCompartido(acciones, navegador, { controladorActual }, avisar)
+  AvisarVersionNueva(avisos, avisar)
 
   CompositionLocalProvider(LocalAcciones provides acciones, LocalEstado provides estado) {
    Box(Modifier.fillMaxSize()) {
@@ -343,6 +375,29 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
 
 /** Cómo dice la web de dónde viene lo que suena, cuando llega compartido. */
 private const val ORIGEN_COMPARTIDA = "Compartida contigo"
+
+/**
+ * Al abrir la app, si hay internet y en GitHub hay una versión más nueva, lo dice con un botón
+ * para bajarla en el navegador. Espera a que se vaya la entrada y no tapa otro aviso (por
+ * ejemplo, el de la canción que acaban de compartir).
+ */
+@Composable
+private fun AvisarVersionNueva(avisos: SnackbarHostState, avisar: (String, Long, String?, () -> Unit) -> Unit) {
+  val contexto = LocalContext.current
+  LaunchedEffect(Unit) {
+    delay(3_000)
+    val nueva = contexto.contenedor.versiones.buscarNueva(BuildConfig.VERSION_NAME) ?: return@LaunchedEffect
+    snapshotFlow { avisos.currentSnackbarData }.first { it == null }
+    avisar(textoVersionNueva(nueva.version), 20_000, "Descargar") {
+      // El enlace ya se revisó al leerlo; se revisa otra vez justo antes de abrirlo.
+      if (enlaceSeguro(nueva.enlace)) {
+        val abrir = Intent(Intent.ACTION_VIEW, nueva.enlace.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
+        runCatching { contexto.startActivity(abrir) }
+          .onFailure { avisar("No hay un navegador para bajarla. Está en GitHub, en Releases de Tonada.", 8_000, null) {} }
+      }
+    }
+  }
+}
 
 /**
  * Lo que llega por Compartir o Abrir con: se va a Inicio con todo cerrado y se dice qué pasó,
