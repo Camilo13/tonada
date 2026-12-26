@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Android 12 o más nuevo pone su propia pantalla al abrir: con el logo plano en blanco
+       (no el ícono de colores), para que la entrada de la app siga sin saltos. -->
+  <style name="Tema" parent="android:Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@drawable/fondo_inicio</item>
+    <item name="android:colorBackground">@color/fondo</item>
+    <item name="android:windowSplashScreenBackground">@color/fondo</item>
+    <item name="android:windowSplashScreenAnimatedIcon">@drawable/logo_inicio</item>
+  </style>
+</resources>

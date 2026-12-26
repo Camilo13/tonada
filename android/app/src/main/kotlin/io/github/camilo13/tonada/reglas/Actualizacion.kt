@@ -1,0 +1,89 @@
+package io.github.camilo13.tonada.reglas
+
+import java.net.URI
+
+/**
+ * El aviso de versión nueva: al abrir la app, Tonada le pregunta a GitHub qué versiones hay y,
+ * si hay una más nueva que la instalada, lo dice con un botón para bajarla. Aquí solo están
+ * las cuentas (qué versión es más nueva, qué enlace se puede abrir), sin internet ni Android.
+ */
+
+/** Las etiquetas de la app nativa en GitHub: nativa-v0.2, nativa-v1.0… (las v1.4 son de la vieja). */
+const val PREFIJO_ETIQUETA = "nativa-v"
+
+/** El archivo que publica .github/workflows/apk-nativa.yml en cada versión. */
+const val NOMBRE_APK = "TonadaNueva.apk"
+
+/** Solo se abren enlaces de las publicaciones de este repositorio. */
+private const val CAMINO_PUBLICACIONES = "/Camilo13/tonada/releases/"
+
+/** Una publicación de GitHub, con lo que hace falta de ella. */
+data class Publicacion(
+  val etiqueta: String,
+  val borrador: Boolean,
+  /** La página de la publicación (html_url). */
+  val pagina: String,
+  /** Nombre y enlace de descarga (browser_download_url) de cada archivo. */
+  val archivos: List<Pair<String, String>> = emptyList(),
+)
+
+/** La versión que conviene instalar y por dónde se baja. */
+data class VersionNueva(val version: String, val enlace: String)
+
+/**
+ * Los números de una versión: «0.2» → [0, 2], «1.10-prueba» → [1, 10]. Lo que va después del
+ * guion no cuenta. null si no es una versión (vacía, letras, «1..2»).
+ */
+fun numerosDe(version: String): List<Int>? {
+  val limpia = version.trim().substringBefore('-')
+  if (limpia.isEmpty()) return null
+  val numeros = limpia.split('.').map { parte -> parte.toIntOrNull()?.takeIf { it >= 0 } ?: return null }
+  return numeros
+}
+
+/** Si [a] es más nueva que [b], número por número; lo que falta cuenta como 0 (1.2 = 1.2.0). */
+fun esMasNueva(a: List<Int>, b: List<Int>): Boolean {
+  for (i in 0 until maxOf(a.size, b.size)) {
+    val x = a.getOrElse(i) { 0 }
+    val y = b.getOrElse(i) { 0 }
+    if (x != y) return x > y
+  }
+  return false
+}
+
+/**
+ * Si el enlace es de las publicaciones de Tonada en GitHub, por https: así un dato raro que
+ * llegue de internet nunca abre otra página.
+ */
+fun enlaceSeguro(enlace: String): Boolean {
+  val u = runCatching { URI(enlace).normalize() }.getOrNull() ?: return false
+  return u.scheme == "https" &&
+    u.host.equals("github.com", ignoreCase = true) &&
+    u.port == -1 &&
+    u.userInfo == null &&
+    (u.path ?: "").startsWith(CAMINO_PUBLICACIONES) &&
+    !(u.path ?: "").contains("/../")
+}
+
+/**
+ * De las publicaciones, la versión nativa más nueva si es más nueva que [instalada]; si no,
+ * null. Se baja la APK si está; si no, se abre la página de la publicación.
+ */
+fun versionNueva(instalada: String, publicaciones: List<Publicacion>): VersionNueva? {
+  val actual = numerosDe(instalada) ?: return null
+  val mejor =
+    publicaciones
+      .asSequence()
+      .filter { !it.borrador && it.etiqueta.startsWith(PREFIJO_ETIQUETA) }
+      .mapNotNull { p -> numerosDe(p.etiqueta.removePrefix(PREFIJO_ETIQUETA))?.let { p to it } }
+      .filter { (_, n) -> esMasNueva(n, actual) }
+      .maxWithOrNull { (_, a), (_, b) -> if (esMasNueva(a, b)) 1 else if (esMasNueva(b, a)) -1 else 0 }
+      ?: return null
+  val (publicacion, numeros) = mejor
+  val apk = publicacion.archivos.firstOrNull { (nombre, enlace) -> nombre == NOMBRE_APK && enlaceSeguro(enlace) }?.second
+  val enlace = apk ?: publicacion.pagina.takeIf { enlaceSeguro(it) } ?: return null
+  return VersionNueva(numeros.joinToString("."), enlace)
+}
+
+/** El texto del aviso. */
+fun textoVersionNueva(version: String) = "Hay una versión nueva de Tonada ($version)."

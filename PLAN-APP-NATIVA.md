@@ -43,6 +43,15 @@
 > Archivos con 4 a la vez; falta la prueba de verdad: **compartir 3 audios de WhatsApp**.
 > Sigue la Etapa 5 (Música libre), si la quieres, y después la 6 (Cambio final).
 
+> **Logo, entrada y aviso de versión nueva (26 dic 2026):** el logo plano (las ondas, la nota
+> y el sol con el play) ahora es un dibujo de la app y toma el color que eliges en Ajustes:
+> está en la entrada, en el permiso de música y en Ajustes → Acerca. El ícono del celular sigue
+> siendo el de colores. Al abrir, Android muestra el logo blanco y la app lo pinta de tu color
+> mientras las ondas laten una vez; se va cuando la música está lista (≈1,1 s desde que tocas el
+> ícono, medido en el TECNO con la versión firmada). Y al abrir con internet, Tonada le pregunta
+> a GitHub si hay una `nativa-vX.Y` más nueva y avisa «Hay una versión nueva de Tonada (X.Y).»
+> con *Descargar*. Es lo único que usa internet: no manda nada del celular.
+
 ## En pocas palabras
 
 - Hoy la APK de Tonada es **la página web abierta dentro de Chrome** (una *Trusted Web

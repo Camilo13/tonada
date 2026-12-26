@@ -12,6 +12,9 @@
 - Ajustes (la rueda de Inicio): Oscuro, Modo sol o Automático, y seis colores para la app.
 - Compártele audios o videos desde WhatsApp o Archivos (*Compartir → Tonada*): quedan en
   Música/Tonada, y de los videos solo el sonido. También sirve *Abrir con → Tonada*.
+- Al abrirla aparece el logo de Tonada y toma el color que elegiste (también en Ajustes → Acerca).
+- Si sale una versión nueva, te avisa al abrirla con internet; tocas *Descargar* y la bajas.
+  Es lo único que usa internet: tus canciones y tus listas no salen del celular.
 - No toca tus canciones, tus listas ni tus favoritas de la Tonada de siempre.
 
 Para instalarla: descarga **TonadaNueva.apk** en el celular y ábrela. Android puede pedir permiso
