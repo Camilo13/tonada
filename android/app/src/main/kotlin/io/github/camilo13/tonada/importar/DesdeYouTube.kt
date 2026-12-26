@@ -10,8 +10,9 @@ import android.util.Log
 import androidx.core.graphics.get
 import androidx.core.graphics.scale
 import io.github.camilo13.tonada.datos.Cancion
-import io.github.camilo13.tonada.datos.yaLaConvirtio
+import io.github.camilo13.tonada.datos.parecida
 import io.github.camilo13.tonada.reglas.Formato
+import io.github.camilo13.tonada.reglas.enlaceDeVideo
 import io.github.camilo13.tonada.reglas.nombreDeVideo
 import io.github.camilo13.tonada.reglas.nombreParaGuardar
 import io.github.camilo13.tonada.reglas.porcentaje
@@ -38,7 +39,8 @@ data class Bajada(val texto: String, val fraccion: Float?)
 internal sealed interface Resultado {
   data class Guardada(val numero: Long, val titulo: String) : Resultado
 
-  data class Tenia(val cancion: Cancion) : Resultado
+  /** Ya hay una con el mismo audio: se pregunta antes de bajarla. [titulo] es el del video. */
+  data class Tenia(val cancion: Cancion, val titulo: String) : Resultado
 
   data class Fallo(val motivo: Motivo, val titulo: String?) : Resultado
 
@@ -58,7 +60,7 @@ internal class DesdeYouTube(
 ) {
   private val lector by lazy { LectorDeYouTube() }
 
-  suspend fun guardar(id: String, conocidas: List<Cancion>): Resultado {
+  suspend fun guardar(id: String, conocidas: List<Cancion>, forzar: Boolean): Resultado {
     avance(Bajada(textoBajando(null, null), null))
     val video =
       try {
@@ -69,7 +71,8 @@ internal class DesdeYouTube(
       }
     val (titulo, artista) = nombreDeVideo(video.titulo, video.canal)
     val destino = nombreParaGuardar(if (artista != null) "$artista - $titulo" else titulo, Formato.OPUS)
-    yaLaConvirtio(conocidas, destino, video.duracionMs)?.let { return Resultado.Tenia(it) }
+    // En toda la música, no solo en Música/Tonada: la de Snaptube se llama distinto.
+    if (!forzar) parecida(conocidas, titulo, video.duracionMs)?.let { return Resultado.Tenia(it, titulo) }
     // El audio de paso y lo que queda guardado.
     if (!hayEspacio((video.audio.bytes ?: 0) * 2)) return Resultado.SinEspacio
     if (!video.audio.opus) {
@@ -84,7 +87,8 @@ internal class DesdeYouTube(
       currentCoroutineContext().ensureActive()
       avance(Bajada("Guardando «$titulo»…", null))
       val caratula = runInterruptible { lector.imagen(video) }?.let(::cuadrada)
-      val etiquetas = listOfNotNull("TITLE" to titulo, artista?.let { "ARTIST" to it })
+      // PURL: de qué video salió (como lo deja yt-dlp), para verlo en los detalles.
+      val etiquetas = listOfNotNull("TITLE" to titulo, artista?.let { "ARTIST" to it }, "PURL" to enlaceDeVideo(id))
       val numero =
         try {
           escribir(destino, Formato.OPUS) { pfd -> pasarAOpus(temporal, pfd, etiquetas, caratula) }

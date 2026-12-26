@@ -158,4 +158,44 @@ class ConsultasTest {
     assertNull(yaLaConvirtio(listOf(m), "Mix.m4a", 3_000_000))
     assertNull(yaLaConvirtio(listOf(m.copy(rutaRelativa = "Download/")), "Mix.m4a", 3_600_000))
   }
+
+  private fun deSnaptube(id: String, titulo: String, artista: String, ms: Long, ruta: String = "snaptube/download/SnapTube Audio/") =
+    Cancion(id, 7, ruta, "$titulo.mp3", 5_000_000, titulo, artista, null, 1, null, ms, 1_000)
+
+  @Test
+  fun `ya la tienes de Snaptube aunque se llame distinto`() {
+    // Los dos casos reales del TECNO: el mismo audio, unas milésimas de diferencia.
+    val soledad = deSnaptube("s", "Soledad", "La-33", 286_296)
+    val llorar = deSnaptube("l", "Por Que Me Haces Llorar - Grupo Tentacion 2026 DJ DUVAN GUEJIA [DJFV]", "DJ DUVAN GUEJIA", 247_584)
+    val todas = listOf(soledad, llorar)
+    assertEquals("s", parecida(todas, "Soledad", 286_294)?.id)
+    assertEquals("l", parecida(todas, "Por Que Me Haces Llorar", 247_574)?.id)
+  }
+
+  @Test
+  fun `ya la tienes sin fijarse en tildes ni en lo de entre parentesis`() {
+    val c = deSnaptube("c", "Carmín (Audio Oficial)", "Los Fantasmas del Caribe", 276_000)
+    assertEquals("c", parecida(listOf(c), "Carmin", 277_500)?.id)
+  }
+
+  @Test
+  fun `otra cancion con el mismo nombre pero otra duracion no es la misma`() {
+    val uriel = deSnaptube("u", "Los Hombres No Deben Llorar", "Uriel Henao", 205_848)
+    val envivo = deSnaptube("v", "Soledad", "La-33", 296_000)
+    assertNull(parecida(listOf(uriel), "Llorar", 183_134))
+    assertNull(parecida(listOf(envivo), "Soledad", 286_294))
+  }
+
+  @Test
+  fun `la que ya no esta en el celular no cuenta`() {
+    val borrada = deSnaptube("b", "Soledad", "La-33", 286_296).copy(disponible = false)
+    assertNull(parecida(listOf(borrada), "Soledad", 286_294))
+  }
+
+  @Test
+  fun `si hay varias gana la de duracion mas parecida`() {
+    val a = deSnaptube("a", "Soledad", "La-33", 288_000)
+    val b = deSnaptube("b", "Soledad", "La-33", 286_300)
+    assertEquals("b", parecida(listOf(a, b), "Soledad", 286_294)?.id)
+  }
 }
