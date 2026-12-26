@@ -322,7 +322,6 @@ private fun TextoQueCabe(
   minimo: TextUnit,
   fontWeight: FontWeight,
   color: Color,
-  modifier: Modifier = Modifier,
 ) {
   val medidor = rememberTextMeasurer()
   val estilo = LocalTextStyle.current.merge(TextStyle(fontWeight = fontWeight, textAlign = TextAlign.Center))
@@ -338,7 +337,7 @@ private fun TextoQueCabe(
     }
   Text(
     texto,
-    modifier.fillMaxWidth().onSizeChanged { ancho = it.width },
+    Modifier.fillMaxWidth().onSizeChanged { ancho = it.width },
     color = color,
     fontSize = tamano,
     lineHeight = 1.2.em,
