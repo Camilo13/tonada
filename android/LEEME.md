@@ -68,6 +68,43 @@ vez o con el play de los audífonos aunque la app esté cerrada.
   camino viejo no se pudo probar (el TECNO tiene Android 14).
 - La prueba de verdad la haces tú: compartir 3 audios de WhatsApp y que lleguen los 3.
 
+## Compartir desde YouTube
+
+- En la app de YouTube: *Compartir → Tonada*. Llega el enlace como texto (`SEND` `text/plain`);
+  `reglas/YouTube.kt` saca el id (youtu.be, `watch?v=`, shorts, live, embed) y descarta lo que
+  no sea de YouTube con «Ese enlace no es de un video de YouTube.».
+- `youtube/LectorDeYouTube.kt` le pregunta a YouTube con
+  [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) (por JitPack, ver
+  `gradle/libs.versions.toml`) y elige el audio **Opus** de más calidad (casi siempre ~160 kbps).
+  Lo baja por trozos de 1 MB con `youtube/ConexionHttp.kt` (solo https), y si se corta reintenta
+  desde donde iba.
+- `importar/DesdeYouTube.kt` saca los paquetes del WebM con `MediaExtractor` y
+  `importar/EscritorOpus.kt` los escribe en un `.opus` (Ogg) **sin volver a codificar**, con
+  TITLE, ARTIST y la imagen del video como carátula (`METADATA_BLOCK_PICTURE`). Se escribe a mano
+  porque el muxer de Android no guarda etiquetas ni carátula, y solo escribe Ogg desde Android 10.
+  La carátula es la imagen grande de YouTube, cuadrada y de 720 como mucho; en las de 4:3 se
+  quitan antes las franjas negras, si las hay.
+- El nombre: «Artista - Título.opus» en `Música/Tonada`. Se le quita al título «(Video
+  Oficial)», «[Letra]» y lo parecido, y al canal «- Topic», «VEVO», «Oficial»
+  (`nombreDeVideo`). Si ya estaba (mismo nombre y duración), no se baja otra vez.
+- Mientras baja: una tarjeta encima del reproductor con el avance y *Cancelar*, y el servicio
+  `youtube/ServicioDeBajada.kt` (tipo `dataSync`) con su notificación, para que siga aunque
+  salgan de Tonada.
+- Avisos: «Agregada a tu música», «ya estaba en tu música» (los dos con *Escuchar*), sin
+  internet (con *Reintentar*), video privado o con edad, YouTube pidiendo comprobar que no es un
+  robot, y «YouTube cambió algo»: ese último es el que sale cuando hay que **subir
+  NewPipeExtractor** en `libs.versions.toml` y sacar una versión nueva.
+- Pruebas: `reglas/YouTubeTest.kt` y `importar/EscritorOpusTest.kt` corren siempre.
+  `youtube/YouTubeEnVivoTest.kt` habla con YouTube de verdad, solo si se pide:
+
+  ```bash
+  TONADA_EN_VIVO=1 ./gradlew :app:testDebugUnitTest --tests '*YouTubeEnVivoTest*'
+  ```
+
+- Para R8, `proguard-rules.pro` guarda Rhino (el que corre el JavaScript de YouTube) y lo que
+  NewPipeExtractor busca por nombre.
+- NewPipeExtractor es GPL-3.0: por eso Tonada también lo es (`LICENSE` en la raíz).
+
 ## El logo, la entrada y el aviso de versión nueva
 
 - El logo plano vive en `ui/Logo.kt` como caminos en una cuadrícula de 1024 (calcados del diseño)
@@ -87,7 +124,8 @@ vez o con el play de los audífonos aunque la app esté cerrada.
   elige la `vX.Y` más nueva que la instalada (de la 2.0 en adelante: las v1.x son la TWA). El
   aviso trae *Descargar*, que abre en el navegador `Tonada.apk` de esa versión; solo se abren
   enlaces https de las Releases de
-  este repositorio. Sin internet no pasa nada. Es el único uso de internet (permiso INTERNET).
+  este repositorio. Sin internet no pasa nada. Fuera de eso, internet (permiso INTERNET) solo se
+  usa para bajar de YouTube lo que le compartes (abajo); nada del celular sale.
 
 | Carpeta | Qué tiene |
 | --- | --- |
@@ -95,6 +133,7 @@ vez o con el play de los audífonos aunque la app esté cerrada.
 | `…/datos` | La base (Room), la lectura de MediaStore, las consultas de la biblioteca, dónde iba y si hay versión nueva. |
 | `…/reproductor` | El servicio que suena aunque se cierre la pantalla (Media3), sus botones y el conteo. |
 | `…/importar` | Lo que llega por Compartir y Abrir con: revisarlo, guardarlo en Música/Tonada y avisar. |
+| `…/youtube` | Preguntarle a YouTube por un video (NewPipeExtractor), bajar su audio y la notificación mientras baja. |
 | `…/ui` | Las pantallas (Compose + Navigation 3), las carátulas, los íconos de la web y los colores. |
 | `app/schemas` | El esquema de cada versión de la base, para revisar y probar sus migraciones. |
 | `herramientas` | El script que mide si aguanta. |

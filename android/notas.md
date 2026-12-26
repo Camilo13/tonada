@@ -1,8 +1,11 @@
-**Tonada 2.1: la letra del tamaño que quieras, y las listas del color de la app.**
+**Tonada 2.2: la canción de un video de YouTube, con solo compartirlo.**
 
 **Instalar:** descarga `Tonada.apk` aquí abajo, ábrela y toca «Instalar». Si el celular pregunta, permite instalar apps desde Chrome o desde Archivos. Si ya tenías Tonada, se instala encima como una actualización: el mismo ícono, tus canciones, listas y ♥ se quedan.
 
-- **Tamaño de la letra** (Ajustes): una línea con un punto, de *Pequeña* a *Grande* con *Mediana* en el medio. La muestra de abajo cambia mientras arrastras y, al soltar, cambia la letra de toda la app. Se suma al tamaño de letra que ya tiene el celular.
-- **Me gusta, Escuchadas hace poco, Las que más escuchas, las carpetas y «Crear una lista»** toman el color que elijas en Ajustes, con un degradado más vivo, en Inicio, en Biblioteca y arriba de cada lista.
-- Con la letra grande ya no se cortan «Turquesa» ni «Automático», y en *Tu música* el dato baja de renglón en vez de partir palabras.
+- **Compartir → Tonada desde la app de YouTube**: la canción queda en tu música en calidad alta, con la imagen del video como carátula. No pregunta nada: el nombre y el artista salen del título del video y del canal, sin «(Video Oficial)» ni «VEVO».
+- Mientras baja, una tarjeta encima del reproductor dice cuánto va y tiene *Cancelar*. Puedes salir de Tonada: sigue bajando, con su notificación.
+- Si ya la tenías no se baja otra vez: «ya estaba en tu música», con *Escuchar*. Si se cae el internet, el aviso trae *Reintentar*.
+- Necesita internet solo mientras baja; después suena sin señal, como las demás.
+- Las reglas de YouTube no permiten bajar sus videos: úsalo con lo que tengas derecho a guardar. Si YouTube cambia algo por dentro, deja de funcionar hasta la siguiente versión de Tonada.
+- Tonada ahora es software libre, con la licencia GNU GPL 3.
 - Necesita Android 8 o más nuevo.
