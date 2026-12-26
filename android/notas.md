@@ -1,14 +1,8 @@
-**Tonada 2.0: ahora es una app de Android de verdad.** Ya no necesita Chrome y suena con la pantalla apagada sin cortarse.
+**Tonada 2.1: la letra del tamaño que quieras, y las listas del color de la app.**
 
-**Instalar:** descarga `Tonada.apk` aquí abajo, ábrela y toca «Instalar». Si el celular pregunta, permite instalar apps desde Chrome o desde Archivos. Si ya tenías Tonada, se instala encima como una actualización: el mismo ícono, nada que desinstalar.
+**Instalar:** descarga `Tonada.apk` aquí abajo, ábrela y toca «Instalar». Si el celular pregunta, permite instalar apps desde Chrome o desde Archivos. Si ya tenías Tonada, se instala encima como una actualización: el mismo ícono, tus canciones, listas y ♥ se quedan.
 
-- Muestra sola la música que ya hay en el celular (WhatsApp, Bluetooth, Descargas, tarjeta SD), sin copiarla.
-- Inicio, Buscar y Biblioteca: artistas, álbumes, carpetas, Me gusta, las escuchadas hace poco y las que más escuchas, con las carátulas de cada canción.
-- El reproductor grande: aleatorio y repetir, la cola y Apagar (de 15 min a 1 h y media, o al terminar la canción). La notificación y la pantalla bloqueada traen anterior, play, siguiente, ♥ y modo.
-- Tus listas, y cambiar el nombre, el artista o el álbum de una canción desde su ⋮.
-- Ajustes: Oscuro, Modo sol o Automático, y seis colores. El logo toma el color que elijas.
-- Compártele audios o videos desde WhatsApp o Archivos (*Compartir → Tonada*): quedan en Música/Tonada, y de los videos solo el sonido. También sirve *Abrir con → Tonada*.
-- Cuando salga una versión nueva, te avisa al abrirla con internet; tocas *Descargar* y la instalas encima.
-- Las listas y las favoritas que tenías en la Tonada de antes no pasan a esta: siguen guardadas en Chrome, en la página de Tonada.
-- Tus canciones y tus listas nunca salen del celular. Lo único que usa internet es ver si hay una versión nueva.
+- **Tamaño de la letra** (Ajustes): una línea con un punto, de *Pequeña* a *Grande* con *Mediana* en el medio. La muestra de abajo cambia mientras arrastras y, al soltar, cambia la letra de toda la app. Se suma al tamaño de letra que ya tiene el celular.
+- **Me gusta, Escuchadas hace poco, Las que más escuchas, las carpetas y «Crear una lista»** toman el color que elijas en Ajustes, con un degradado más vivo, en Inicio, en Biblioteca y arriba de cada lista.
+- Con la letra grande ya no se cortan «Turquesa» ni «Automático», y en *Tu música* el dato baja de renglón en vez de partir palabras.
 - Necesita Android 8 o más nuevo.
