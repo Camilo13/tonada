@@ -2,45 +2,46 @@ package io.github.camilo13.tonada.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsTopHeight
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,6 +57,8 @@ import io.github.camilo13.tonada.reglas.plural
 @Composable
 private fun Coleccion(
   semilla: String,
+  /** El color de arriba; sin él, uno que sale de [semilla]. */
+  colorArriba: Color? = null,
   tipo: String,
   titulo: String,
   sub: String?,
@@ -82,7 +85,7 @@ private fun Coleccion(
     LazyColumn(Modifier.fillMaxSize(), state = lista, contentPadding = PaddingValues(bottom = margen.calculateBottomPadding())) {
       item(key = "cabecera") {
         Box {
-          Degradado(semilla)
+          Degradado(semilla, color = colorArriba)
           Column {
             BarraSuperior(canciones, opciones)
             CabeceraColeccion(tipo, titulo, sub, canciones, origen, estado.aleatorio && estado.origen == origen, arte)
@@ -229,13 +232,19 @@ fun PantallaCarpeta(vista: Vista, ruta: String, margen: PaddingValues) {
 @Composable
 fun PantallaLista(vista: Vista, id: String, margen: PaddingValues) {
   val acciones = LocalAcciones.current
-  data class Datos(val titulo: String, val canciones: List<Cancion>, val vacio: String, val arte: @Composable (Modifier) -> Unit)
+  data class Datos(
+    val titulo: String,
+    val canciones: List<Cancion>,
+    val vacio: String,
+    val especial: ArteEspecial? = null,
+    val arte: @Composable (Modifier) -> Unit,
+  )
   val propia = vista.listas.firstOrNull { it.lista.id == id }
   val d =
     when (id) {
-      Ruta.FAVORITAS -> Datos("Me gusta", vista.favoritas, "Toca el corazón de una canción para guardarla aquí.") { ArteDe(ArteEspecial.FAVORITAS, it, 8) }
-      Ruta.RECIENTES -> Datos("Escuchadas hace poco", vista.recientes, "Aquí aparecen las últimas canciones que escuchaste.") { ArteDe(ArteEspecial.RECIENTES, it, 8) }
-      Ruta.MAS -> Datos("Las que más escuchas", vista.masEscuchadas, "Aquí aparecen tus canciones más escuchadas.") { ArteDe(ArteEspecial.MAS, it, 8) }
+      Ruta.FAVORITAS -> Datos("Me gusta", vista.favoritas, "Toca el corazón de una canción para guardarla aquí.", ArteEspecial.FAVORITAS) { ArteDe(ArteEspecial.FAVORITAS, it, 8) }
+      Ruta.RECIENTES -> Datos("Escuchadas hace poco", vista.recientes, "Aquí aparecen las últimas canciones que escuchaste.", ArteEspecial.RECIENTES) { ArteDe(ArteEspecial.RECIENTES, it, 8) }
+      Ruta.MAS -> Datos("Las que más escuchas", vista.masEscuchadas, "Aquí aparecen tus canciones más escuchadas.", ArteEspecial.MAS) { ArteDe(ArteEspecial.MAS, it, 8) }
       else ->
         propia?.let { l ->
           Datos(l.lista.nombre, l.canciones, "Agrega canciones con el botón de arriba o desde el menú de cualquier canción.") { ArteDeLista(l.canciones, it, 8) }
@@ -251,6 +260,7 @@ fun PantallaLista(vista: Vista, id: String, margen: PaddingValues) {
     }
   Coleccion(
     semilla = d.titulo,
+    colorArriba = d.especial?.let { coloresDe(it).principal },
     tipo = "Lista",
     titulo = d.titulo,
     sub = if (d.canciones.isEmpty()) "Vacía" else resumen(d.canciones),

@@ -28,7 +28,7 @@ data class DondeIba(val cola: List<String>, val indice: Int, val posicionMs: Lon
 data class Apariencia(
   val tema: Tema = Tema.OSCURO,
   val acento: Acento = Acento.AZUL,
-  val letra: TamanoLetra = TamanoLetra.NORMAL,
+  val letra: TamanoLetra = TamanoLetra.MEDIANA,
 )
 
 /** Lo que no va en la base: dónde iba y cómo se ve. Las canciones, ♥, conteos y listas viven en Room. */

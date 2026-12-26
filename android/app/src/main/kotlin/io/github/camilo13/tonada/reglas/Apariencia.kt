@@ -42,20 +42,28 @@ enum class Acento(
 }
 
 /**
- * El tamaño de la letra (Ajustes → Tamaño de la letra). Multiplica el tamaño que ya tiene el
- * celular: si allá la letra está grande, aquí «Normal» la deja igual de grande.
+ * El tamaño de la letra (Ajustes → Tamaño de la letra): cinco puntos en una línea, de Pequeña a
+ * Grande con Mediana en el medio. Multiplica el tamaño que ya tiene el celular: si allá la letra
+ * está grande, aquí «Mediana» la deja igual de grande.
  */
 enum class TamanoLetra(val clave: String, val nombre: String, val escala: Float) {
-  PEQUENA("pequena", "Pequeña", 0.9f),
-  NORMAL("normal", "Normal", 1f),
-  GRANDE("grande", "Grande", 1.15f),
-  MUY_GRANDE("muy-grande", "Muy grande", 1.3f);
+  PEQUENA("pequena", "Pequeña", 0.85f),
+  MENOS("menos", "Un poco pequeña", 0.92f),
+  MEDIANA("mediana", "Mediana", 1f),
+  MAS("mas", "Un poco grande", 1.15f),
+  GRANDE("grande", "Grande", 1.3f);
 
   /** El tamaño final: el del celular por el elegido, sin pasar de 2 (lo más grande de Android). */
   fun escalaCon(celular: Float): Float = minOf(celular * escala, maxOf(celular, 2f))
 
   companion object {
-    fun leer(clave: String?): TamanoLetra = entries.firstOrNull { it.clave == clave } ?: NORMAL
+    fun leer(clave: String?): TamanoLetra =
+      entries.firstOrNull { it.clave == clave }
+        // Los nombres de la primera prueba, antes de la línea.
+        ?: when (clave) {
+          "muy-grande" -> GRANDE
+          else -> MEDIANA
+        }
   }
 }
 
