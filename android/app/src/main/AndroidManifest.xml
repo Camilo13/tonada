@@ -18,9 +18,12 @@
   <uses-permission
     android:name="android.permission.WRITE_EXTERNAL_STORAGE"
     android:maxSdkVersion="28" />
-  <!-- Internet, solo para preguntarle a GitHub si hay una versión nueva (datos/Versiones.kt).
+  <!-- Internet, para preguntarle a GitHub si hay una versión nueva (datos/Versiones.kt) y para
+       bajar de YouTube la canción de un video que comparten con Tonada (importar/DesdeYouTube.kt).
        Las canciones, las listas y los ajustes nunca salen del celular. -->
   <uses-permission android:name="android.permission.INTERNET" />
+  <!-- Que la canción de YouTube siga bajando aunque salgan de Tonada (youtube/ServicioDeBajada.kt). -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
   <!-- Respaldo apagado por ahora: en Android 11 o más viejo con allowBackup y fullBackupContent;
        en 12 o más nuevo, con las reglas de xml/respaldo.xml. -->
@@ -51,6 +54,13 @@
         <data android:mimeType="video/*" />
         <data android:mimeType="application/ogg" />
         <data android:mimeType="application/octet-stream" />
+      </intent-filter>
+      <!-- Compartir → Tonada desde la app de YouTube: llega el enlace del video como texto y se
+           guarda su canción. Lo que no sea un enlace de YouTube se descarta con un aviso. -->
+      <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="text/plain" />
       </intent-filter>
       <!-- Abrir con → Tonada, desde Archivos: suena enseguida y queda en tu música. -->
       <intent-filter>
@@ -91,6 +101,12 @@
         <action android:name="android.media.browse.MediaBrowserService" />
       </intent-filter>
     </service>
+
+    <!-- Mientras baja una canción de YouTube: la notificación con el avance y «Cancelar». -->
+    <service
+      android:name=".youtube.ServicioDeBajada"
+      android:exported="false"
+      android:foregroundServiceType="dataSync" />
 
     <!-- Reanudar: el botón de play de los audífonos o del panel de música vuelve a arrancar
          Tonada donde iba, aunque HiOS la haya cerrado o el celular se haya reiniciado. -->

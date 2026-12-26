@@ -8,11 +8,17 @@ import android.util.Log
 import androidx.core.content.IntentCompat
 import io.github.camilo13.tonada.reglas.direccionAceptable
 
-/** Lo que llegó de otra app, ya revisado: los archivos y si era «Abrir con» (suena enseguida). */
-data class Pedido(val uris: List<Uri>, val abrir: Boolean)
+/**
+ * Lo que llegó de otra app, ya revisado: los archivos y si era «Abrir con» (suena enseguida), o
+ * el [texto] que mandó la app de YouTube con el enlace del video.
+ */
+data class Pedido(val uris: List<Uri>, val abrir: Boolean, val texto: String? = null)
 
 /** Más que esto de una vez no se guarda: nadie comparte 50 canciones a mano. */
 const val MAXIMO_POR_VEZ = 50
+
+/** Un enlace con su título cabe de sobra; lo demás no se lee. */
+private const val MAXIMO_TEXTO = 2_000
 
 private const val TAG = "TonadaEntrada"
 
@@ -30,6 +36,17 @@ fun pedidoDe(contexto: Context, intent: Intent): Pedido? {
       Intent.ACTION_VIEW -> true
       else -> return null
     }
+  // Compartir un enlace (la app de YouTube manda texto): lo que diga se revisa después.
+  if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
+    val texto =
+      try {
+        intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+      } catch (e: RuntimeException) {
+        Log.w(TAG, "El texto compartido no se pudo leer")
+        null
+      }
+    return Pedido(emptyList(), abrir = false, texto = texto.orEmpty().take(MAXIMO_TEXTO))
+  }
   val llegaron =
     try {
       val principales =

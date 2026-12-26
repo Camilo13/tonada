@@ -127,6 +127,7 @@ fun porcentaje(bajados: Long, total: Long?): Int? =
 const val NO_ES_DE_YOUTUBE = "Ese enlace no es de un video de YouTube."
 const val VIDEO_QUE_NO_SE_PUEDE = "Ese video no se puede bajar: es en vivo, privado, para niños o tiene restricciones."
 const val YOUTUBE_PIDE_COMPROBAR = "YouTube pidió comprobar que no eres un robot. Prueba otra vez más tarde."
+const val SE_CANCELO = "Listo, no se guardó."
 const val YOUTUBE_CAMBIO = "YouTube cambió algo y esta Tonada no pudo bajarlo. Puede haber una versión nueva."
 
 fun sinInternet(titulo: String?): String =
