@@ -31,9 +31,9 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,7 +43,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -193,21 +195,45 @@ fun OpcionMenu(icono: ImageVector, texto: String, alTocar: () -> Unit, activo: B
 /** El cuadro de «Crear una lista» y «Nueva lista»: un + sobre gris. */
 @Composable
 fun ArteNueva(modifier: Modifier = Modifier, redondeo: Int = 6) {
-  Box(modifier.clip(RoundedCornerShape(redondeo.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-    Icon(Iconos.agregar, null, Modifier.fillMaxSize(0.44f), tint = MaterialTheme.colorScheme.onSurface)
+  CuadroTonal(Iconos.agregar, modifier, redondeo)
+}
+
+/**
+ * El cuadro de Me gusta, Escuchadas hace poco, Las que más escuchas y las carpetas, del color de
+ * la app: un degradado en diagonal con un brillo suave arriba a la izquierda, como luz que llega.
+ */
+@Composable
+fun ArteDe(especial: ArteEspecial, modifier: Modifier = Modifier, redondeo: Int = 6) {
+  val c = coloresDe(especial)
+  Box(
+    modifier.clip(RoundedCornerShape(redondeo.dp)).drawWithCache {
+      val fondo = Brush.linearGradient(listOf(c.arriba, c.abajo), start = Offset.Zero, end = Offset(size.width, size.height))
+      val brillo =
+        Brush.radialGradient(
+          listOf(Color.White.copy(alpha = c.brillo), Color.Transparent),
+          center = Offset(size.width * 0.18f, 0f),
+          radius = size.maxDimension,
+        )
+      onDrawBehind {
+        drawRect(fondo)
+        drawRect(brillo)
+      }
+    },
+    contentAlignment = Alignment.Center,
+  ) {
+    Icon(especial.icono, null, Modifier.fillMaxSize(0.44f), tint = c.icono)
   }
 }
 
-/** El cuadro de Me gusta, Escuchadas hace poco, Las que más escuchas y las carpetas. */
+/** Un cuadro suave del color de la app con su ícono: crear una lista, una lista sin canciones. */
 @Composable
-fun ArteDe(especial: ArteEspecial, modifier: Modifier = Modifier, redondeo: Int = 6) {
+private fun CuadroTonal(icono: ImageVector, modifier: Modifier, redondeo: Int) {
+  val c = coloresDe(ArteEspecial.CARPETA)
   Box(
-    modifier
-      .clip(RoundedCornerShape(redondeo.dp))
-      .background(Brush.linearGradient(listOf(especial.desde, especial.hasta))),
+    modifier.clip(RoundedCornerShape(redondeo.dp)).background(Brush.linearGradient(listOf(c.arriba, c.abajo))),
     contentAlignment = Alignment.Center,
   ) {
-    Icon(especial.icono, null, Modifier.fillMaxSize(0.44f), tint = especial.tinta)
+    Icon(icono, null, Modifier.fillMaxSize(0.44f), tint = c.icono)
   }
 }
 
@@ -215,16 +241,7 @@ fun ArteDe(especial: ArteEspecial, modifier: Modifier = Modifier, redondeo: Int 
 @Composable
 fun ArteDeLista(canciones: List<Cancion>, modifier: Modifier = Modifier, redondeo: Int = 6) {
   val primera = canciones.firstOrNull()
-  if (primera != null) {
-    Portada(primera, modifier, RoundedCornerShape(redondeo.dp))
-  } else {
-    Box(
-      modifier.clip(RoundedCornerShape(redondeo.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest),
-      contentAlignment = Alignment.Center,
-    ) {
-      Icon(Iconos.lista, null, Modifier.fillMaxSize(0.44f), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-  }
+  if (primera != null) Portada(primera, modifier, RoundedCornerShape(redondeo.dp)) else CuadroTonal(Iconos.lista, modifier, redondeo)
 }
 
 /** Una tarjeta de los carruseles de Inicio: carátula grande, nombre y debajo el artista. */
@@ -363,11 +380,15 @@ fun CabeceraColeccion(
   }
 }
 
-/** El color de arriba de los artistas, álbumes y carpetas, que cambia con cada uno. */
+/** El color de arriba de los artistas, álbumes, carpetas y listas, que cambia con cada uno. */
 @Composable
-fun Degradado(semilla: String, modifier: Modifier = Modifier) {
+fun Degradado(semilla: String, modifier: Modifier = Modifier, color: Color? = null) {
   val t = tono(semilla).toFloat()
-  val arriba = if (LocalTemaClaro.current) Color.hsl(t, 0.55f, 0.70f, 0.55f) else Color.hsl(t, 0.45f, 0.40f, 0.55f)
+  val claro = LocalTemaClaro.current
+  // Me gusta, las escuchadas y las más escuchadas traen [color]: el de su cuadro.
+  val arriba =
+    color?.copy(alpha = if (claro) 0.42f else 0.55f)
+      ?: if (claro) Color.hsl(t, 0.55f, 0.70f, 0.55f) else Color.hsl(t, 0.45f, 0.40f, 0.55f)
   Box(modifier.fillMaxWidth().height(420.dp).background(Brush.verticalGradient(listOf(arriba, Color.Transparent))))
 }
 
