@@ -166,6 +166,7 @@ fun MenuCancion(c: Cancion, enLista: String?, cerrar: () -> Unit) {
     OpcionMenu(Iconos.persona, "Ver artista", hacer { acciones.ir(Ruta.Artista(c.artista.trim())) })
     c.album?.let { a -> OpcionMenu(Iconos.disco, "Ver álbum", hacer { acciones.ir(Ruta.Album(a.trim())) }) }
     OpcionMenu(Iconos.editar, "Cambiar nombre o artista", hacer { acciones.capa = Capa.EditarCancion(c) })
+    OpcionMenu(Iconos.info, "Detalles", hacer { acciones.capa = Capa.Detalles(c) })
     Spacer(Modifier.height(16.dp))
   }
 }

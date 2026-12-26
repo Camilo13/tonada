@@ -198,4 +198,14 @@ class ConsultasTest {
     val b = deSnaptube("b", "Soledad", "La-33", 286_300)
     assertEquals("b", parecida(listOf(a, b), "Soledad", 286_294)?.id)
   }
+
+  @Test
+  fun `los detalles muestran las otras copias, la mas vieja primero`() {
+    val vieja = deSnaptube("v", "Soledad", "La-33", 286_296).copy(agregada = 100)
+    val nueva = deSnaptube("n", "Soledad", "La-33", 286_294, ruta = "Music/Tonada/").copy(agregada = 900)
+    val otra = deSnaptube("o", "Carmín", "Los Fantasmas del Caribe", 276_174)
+    assertEquals(listOf("v"), copiasDe(listOf(nueva, otra, vieja), nueva).map { it.id })
+    assertEquals(listOf("n"), copiasDe(listOf(nueva, otra, vieja), vieja).map { it.id })
+    assertTrue(copiasDe(listOf(nueva, otra, vieja), otra).isEmpty())
+  }
 }
