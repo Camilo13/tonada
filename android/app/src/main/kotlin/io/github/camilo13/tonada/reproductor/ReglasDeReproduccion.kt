@@ -85,6 +85,7 @@ class ReglasDeReproduccion(
 
   fun soltar() {
     manejador.removeCallbacks(saltar)
+    manejador.removeCallbacks(reanudar)
     jugador.removeListener(this)
   }
 

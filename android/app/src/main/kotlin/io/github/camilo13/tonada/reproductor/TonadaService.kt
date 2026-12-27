@@ -35,6 +35,7 @@ import io.github.camilo13.tonada.reglas.UsoDeLaRed
 import io.github.camilo13.tonada.reglas.esEnLinea
 import io.github.camilo13.tonada.reglas.idEnLinea
 import io.github.camilo13.tonada.reglas.puedeUsarLaRed
+import io.github.camilo13.tonada.reglas.tramoDeLaCola
 import io.github.camilo13.tonada.ui.MainActivity
 import io.github.camilo13.tonada.youtube.FuenteDeYouTube
 import io.github.camilo13.tonada.youtube.conDatosMoviles
@@ -394,8 +395,11 @@ class TonadaService : MediaLibraryService() {
     ): ListenableFuture<MutableList<MediaItem>> =
       alcance.future {
         biblioteca.sincronizarSiHaceFalta()
-        // Como en los comandos: una cola de más no la manda ninguna pantalla, y no traba a Tonada.
-        mediaItems.take(MAXIMO_A_LA_VEZ).mapNotNull { resolver(it, controller) }.toMutableList()
+        // Las pantallas de Tonada mandan listas enteras. De otra app, como mucho MAXIMO_A_LA_VEZ:
+        // una cola enorme trabaría a Tonada.
+        (if (controller.packageName == packageName) mediaItems else mediaItems.take(MAXIMO_A_LA_VEZ))
+          .mapNotNull { resolver(it, controller) }
+          .toMutableList()
       }
 
     // Una cola entera nueva (tocar una canción en la pantalla): en aleatorio se mezcla empezando
@@ -410,7 +414,10 @@ class TonadaService : MediaLibraryService() {
       alcance.future {
         biblioteca.sincronizarSiHaceFalta()
         val elegida = mediaItems.getOrNull(startIndex)?.mediaId
-        val items = mediaItems.take(MAXIMO_A_LA_VEZ).mapNotNull { resolver(it, controller) }
+        // Las pantallas de Tonada mandan la lista entera (tocar la 5.500 de 6.000 canciones): esa
+        // no se corta. De otra app, como mucho un tramo con la elegida en el medio.
+        val tramo = if (controller.packageName == packageName) mediaItems.indices else tramoDeLaCola(mediaItems.size, startIndex, MAXIMO_A_LA_VEZ)
+        val items = mediaItems.slice(tramo).mapNotNull { resolver(it, controller) }
         val hallada = items.indexOfFirst { it.mediaId == elegida }
         reglas.colaNueva()
         when {
