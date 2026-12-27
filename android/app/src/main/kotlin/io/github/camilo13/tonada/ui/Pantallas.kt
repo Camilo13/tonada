@@ -88,6 +88,7 @@ import io.github.camilo13.tonada.reglas.letraDe
 import io.github.camilo13.tonada.reglas.nombreDeVideo
 import io.github.camilo13.tonada.reglas.plural
 import io.github.camilo13.tonada.reproductor.comoItem
+import io.github.camilo13.tonada.youtube.TipoDeBusqueda
 import java.util.Calendar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -247,7 +248,10 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
   // La primera vez con datos móviles, la canción que se tocó espera a que se diga cuánto gasta.
   var antesDeEscuchar by remember { mutableStateOf<FilaDeInternet?>(null) }
   val enLinea = remember { BusquedaEnLinea(contenedor.buscador, alcance) }
-  LaunchedEffect(consulta, hayInternet, enLinea.intento, enLinea.tipo) { enLinea.buscar(consulta, hayInternet) }
+  // «Canciones» o «Videos y mixes»: se guarda como lo escrito, para que al volver de un artista
+  // siga en lo que se eligió. Cambiarlo vuelve a buscar lo mismo escrito.
+  var tipo by rememberSaveable { mutableStateOf(TipoDeBusqueda.CANCIONES) }
+  LaunchedEffect(consulta, hayInternet, enLinea.intento, tipo) { enLinea.buscar(consulta, hayInternet, tipo) }
   val conInternet = hayInternet && debeBuscarEnInternet(consulta)
   val guardadas by importador.guardadas.collectAsStateWithLifecycle()
   val bajandoId by importador.bajandoId.collectAsStateWithLifecycle()
@@ -370,8 +374,8 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
           filas = filas,
           suena = estado.idActual,
           fraccion = { bajada?.fraccion },
-          tipo = enLinea.tipo,
-          alElegir = enLinea::elegir,
+          tipo = tipo,
+          alElegir = { tipo = it },
           alBoton = { f ->
             when (f.estado) {
               EstadoEnInternet.PARA_GUARDAR -> importador.guardarDeInternet(f.cancion.id, f.cancion.titulo)
