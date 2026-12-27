@@ -11,9 +11,10 @@ import io.github.camilo13.tonada.reglas.direccionAceptable
 /**
  * Lo que llegó de otra app, ya revisado: los archivos y si era «Abrir con» (suena enseguida), o
  * el [texto] que mandó la app de YouTube con el enlace del video. Con [forzar] se baja aunque
- * ya la tengan (tocaron «Bajarla igual»).
+ * ya la tengan (tocaron «Bajarla igual»). [desdeBuscar]: lo pidieron con ⬇ en Buscar, así que va
+ * en la fila de bajadas y la pantalla se queda donde está.
  */
-data class Pedido(val uris: List<Uri>, val abrir: Boolean, val texto: String? = null, val forzar: Boolean = false)
+data class Pedido(val uris: List<Uri>, val abrir: Boolean, val texto: String? = null, val forzar: Boolean = false, val desdeBuscar: Boolean = false)
 
 /** Más que esto de una vez no se guarda: nadie comparte 50 canciones a mano. */
 const val MAXIMO_POR_VEZ = 50

@@ -9,9 +9,12 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.camilo13.tonada.reglas.Acento
+import io.github.camilo13.tonada.reglas.EnFila
 import io.github.camilo13.tonada.reglas.Modo
 import io.github.camilo13.tonada.reglas.TamanoLetra
 import io.github.camilo13.tonada.reglas.Tema
+import io.github.camilo13.tonada.reglas.filaComoTexto
+import io.github.camilo13.tonada.reglas.filaDeTexto
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -80,6 +83,13 @@ class Preferencias(private val contexto: Context) {
     contexto.almacen.edit { it[VERSION_RECHAZADA] = version }
   }
 
+  /** Lo que espera para bajar desde Buscar: si HiOS cierra Tonada a la mitad, sigue al abrir. */
+  suspend fun guardarFila(fila: List<EnFila>) {
+    contexto.almacen.edit { if (fila.isEmpty()) it.remove(FILA) else it[FILA] = filaComoTexto(fila) }
+  }
+
+  suspend fun leerFila(): List<EnFila> = filaDeTexto(contexto.almacen.data.first()[FILA])
+
   suspend fun guardarDondeIba(d: DondeIba) {
     contexto.almacen.edit { p ->
       p[COLA] = d.cola.joinToString(",")
@@ -113,5 +123,6 @@ class Preferencias(private val contexto: Context) {
     val PIDIO_AVISOS = booleanPreferencesKey("pidio_avisos")
     val VERSION_AVISADA = stringPreferencesKey("version_avisada")
     val VERSION_RECHAZADA = stringPreferencesKey("version_rechazada")
+    val FILA = stringPreferencesKey("fila_de_bajadas")
   }
 }

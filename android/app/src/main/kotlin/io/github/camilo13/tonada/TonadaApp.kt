@@ -34,7 +34,7 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
   val biblioteca by lazy { Biblioteca(this, base, preferencias, alcance) }
   val papelera by lazy { Papelera(this, biblioteca) }
   val avisos by lazy { Avisos(this).also { it.crearCanales() } }
-  val importador by lazy { Importador(this, biblioteca, alcance, avisos) }
+  val importador by lazy { Importador(this, biblioteca, preferencias, alcance, avisos) }
   val actualizador by lazy { Actualizador(this, Versiones(), preferencias, avisos) }
 
   // Las carátulas salen de los archivos del celular; Tonada no descarga imágenes de internet.

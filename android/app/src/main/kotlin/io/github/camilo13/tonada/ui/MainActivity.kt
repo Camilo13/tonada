@@ -97,6 +97,7 @@ import io.github.camilo13.tonada.reglas.Apagado
 import io.github.camilo13.tonada.reglas.Modo
 import io.github.camilo13.tonada.reglas.detalleYaLaTienes
 import io.github.camilo13.tonada.reglas.enlaceSeguro
+import io.github.camilo13.tonada.reglas.textoDespues
 import io.github.camilo13.tonada.reglas.textoVersionLista
 import io.github.camilo13.tonada.reglas.textoVersionNueva
 import io.github.camilo13.tonada.reglas.textoYaLaTienes
@@ -302,6 +303,8 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
   // llega algo nuevo por WhatsApp o Bluetooth.
   // Lo de la papelera que ya cumplió la semana se borra del todo al abrir.
   LaunchedEffect(Unit) { contexto.contenedor.papelera.purgar() }
+  // Lo que quedó en la fila de Buscar (HiOS cerró Tonada a la mitad) sigue bajando.
+  LaunchedEffect(Unit) { contexto.contenedor.importador.reanudarFila() }
   LifecycleStartEffect(Unit) {
     val trabajo =
       alcance.launch {
@@ -419,6 +422,8 @@ private fun TarjetaDeBajada() {
   val importador = LocalContext.current.contenedor.importador
   val bajada by importador.bajada.collectAsStateWithLifecycle()
   val pregunta by importador.pregunta.collectAsStateWithLifecycle()
+  val fila by importador.fila.collectAsStateWithLifecycle()
+  val bajandoId by importador.bajandoId.collectAsStateWithLifecycle()
   val texto = MaterialTheme.colorScheme.inverseOnSurface
   val acento = MaterialTheme.colorScheme.inversePrimary
   val b = bajada
@@ -435,7 +440,8 @@ private fun TarjetaDeBajada() {
   ) {
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
       Text(b.texto, color = texto, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-      Text("Sigue aunque salgas de Tonada", color = texto.copy(alpha = 0.75f), fontSize = 13.sp)
+      val despues = textoDespues(fila.filter { it.id != bajandoId }.map { it.titulo })
+      Text(despues ?: "Sigue aunque salgas de Tonada", color = texto.copy(alpha = 0.75f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
       val f = b.fraccion
       val pista = texto.copy(alpha = 0.15f)
       if (f == null) {
@@ -565,12 +571,13 @@ private fun RecibirCompartido(
           acciones.reproductorAbierto = true
         }
         // El avance va en la tarjeta de arriba del reproductor (TarjetaDeBajada).
-        Evento.Bajando -> {
-          acciones.menu = null
-          acciones.capa = null
-          acciones.reproductorAbierto = false
-          navegador.alInicio()
-        }
+        is Evento.Bajando ->
+          if (e.irAlInicio) {
+            acciones.menu = null
+            acciones.capa = null
+            acciones.reproductorAbierto = false
+            navegador.alInicio()
+          }
         is Evento.Listo -> {
           val c = e.cancion
           if (e.abrir && c != null) {
@@ -581,8 +588,11 @@ private fun RecibirCompartido(
           }
           // El resultado reemplaza al «Guardando…». Si ya suena, no hace falta el botón.
           val otraVez = e.reintentar
+          val enFila = e.reintentarEnFila
           if (c != null && !e.abrir) {
             avisar(e.texto, e.ms, "Escuchar") { acciones.reproducir(listOf(c), 0, ORIGEN_COMPARTIDA) }
+          } else if (enFila != null) {
+            avisar(e.texto, e.ms, "Reintentar") { importador.guardarDeInternet(enFila.id, enFila.titulo) }
           } else if (otraVez != null) {
             avisar(e.texto, e.ms, "Reintentar") { importador.recibir(Pedido(emptyList(), abrir = false, texto = otraVez)) }
           } else {
