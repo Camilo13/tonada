@@ -14,6 +14,8 @@ import io.github.camilo13.tonada.datos.Preferencias
 import io.github.camilo13.tonada.datos.Versiones
 import io.github.camilo13.tonada.importar.Importador
 import io.github.camilo13.tonada.ui.CaratulaFetcher
+import io.github.camilo13.tonada.ui.ImagenDeInternetFetcher
+import io.github.camilo13.tonada.youtube.BuscadorEnLinea
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,14 +37,20 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
   val papelera by lazy { Papelera(this, biblioteca) }
   val avisos by lazy { Avisos(this).also { it.crearCanales() } }
   val importador by lazy { Importador(this, biblioteca, preferencias, alcance, avisos) }
+
+  /** «En internet» en Buscar: las canciones de YouTube Music, con las últimas búsquedas guardadas un rato. */
+  val buscador by lazy { BuscadorEnLinea() }
   val actualizador by lazy { Actualizador(this, Versiones(), preferencias, avisos) }
 
-  // Las carátulas salen de los archivos del celular; Tonada no descarga imágenes de internet.
+  // Las carátulas de tu música salen de los archivos del celular. De internet solo se bajan las
+  // de lo que buscas en «En internet», y solo de los servidores de imágenes de YouTube.
   override fun newImageLoader(context: PlatformContext): ImageLoader =
     ImageLoader.Builder(context)
       .components {
         add(CaratulaFetcher.Llave())
         add(CaratulaFetcher.Factory())
+        add(ImagenDeInternetFetcher.Llave())
+        add(ImagenDeInternetFetcher.Factory())
       }
       .build()
 }

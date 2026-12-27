@@ -190,6 +190,26 @@ object Iconos {
 
   val check = icono("check") { trazo("m5 12.5 4.5 4.5L19 7.5") }
 
+  /** Guardar en tu música: una flecha que baja a una bandeja. */
+  val descargar =
+    icono("descargar") {
+      trazo("M12 4v11")
+      trazo("m7 10 5 5 5-5")
+      trazo("M5 20h14")
+    }
+
+  /** Sin internet: la señal del wifi tachada. */
+  val sinInternet =
+    icono("sinInternet") {
+      trazo("M2.5 8.8a14 14 0 0 1 4.6-2.9")
+      trazo("M10.5 5.1a14 14 0 0 1 11 3.7")
+      trazo("M5.6 12.2a9 9 0 0 1 3.4-2.1")
+      trazo("M15.4 10.5a9 9 0 0 1 3 1.7")
+      trazo("M8.8 15.5a4.5 4.5 0 0 1 6.4 0")
+      trazo("M12 19.5h.01")
+      trazo("m3 3 18 18")
+    }
+
   val checkCirculo =
     icono("checkCirculo") {
       trazo(circulo(12f, 12f, 9f))
