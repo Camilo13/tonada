@@ -196,4 +196,14 @@ class BajadaPorPartesTest {
     val e = assertThrows(NoSePudo::class.java) { bajada(s, partes = 3) { throw NoSePudo(Motivo.NO_SE_PUEDE) }.bajar(pista, destino(), { true }, { _, _ -> }) }
     assertEquals(Motivo.NO_SE_PUEDE, e.motivo)
   }
+
+  @Test
+  fun `tras mucho rato sin pedir nada una falla no es conexion lenta`() {
+    // Como el reproductor en pausa: lo último que llegó fue hace 5 minutos.
+    val ultimo = reloj.get()
+    reloj.addAndGet(5 * 60_000L)
+    val p = Paciencia({ true }, { ultimo }, { true }, reloj::get, { reloj.addAndGet(it) })
+    p.trasFalla(IOException("Se cerró la conexión"))
+    p.trasFalla(IOException("Otra vez"))
+  }
 }

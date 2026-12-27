@@ -12,7 +12,7 @@ class GuardiaTest {
   private var ahora = 1_000_000L
   private var dormido = 0L
   private val guardia =
-    Guardia(reloj = { ahora }) { ms ->
+    Guardia(reloj = { ahora }, monotono = { ahora }) { ms ->
       dormido += ms
       ahora += ms
     }
@@ -107,7 +107,7 @@ class GuardiaTest {
   fun `la pausa guardada sigue al volver a abrir`() {
     val hasta = guardia.pidioComprobar()
     val texto = Guardia.comoTexto(guardia.estado.value)
-    val otra = Guardia(reloj = { ahora })
+    val otra = Guardia(reloj = { ahora }, monotono = { ahora })
     otra.cargar(Guardia.deTexto(texto))
     assertEquals(hasta, otra.pausaHasta())
   }
@@ -131,7 +131,7 @@ class GuardiaTest {
 
   @Test
   fun `si cancelan mientras espera sale sin contar`() {
-    val g = Guardia(reloj = { ahora }) { throw InterruptedException() }
+    val g = Guardia(reloj = { ahora }, monotono = { ahora }) { throw InterruptedException() }
     g.turno(Prioridad.ESCUCHAR)
     assertThrows(InterruptedIOException::class.java) { g.turno(Prioridad.ESCUCHAR) }
     Thread.interrupted()
@@ -147,5 +147,19 @@ class GuardiaTest {
     // Sin la primera, la segunda no espera el segundo y medio.
     guardia.turno(Prioridad.ESCUCHAR)
     assertEquals(0L, dormido)
+  }
+
+  @Test
+  fun `si se corrige la hora del celular hacia atras no se queda esperando`() {
+    ahora = 1_700_000_000_000L
+    var monotono = 0L
+    val g = Guardia(reloj = { ahora }, monotono = { monotono }) { monotono += it }
+    g.turno(Prioridad.ESCUCHAR)
+    monotono += 2_000
+    // La hora del celular se atrasa una hora: el ritmo no cambia.
+    ahora -= 60 * 60_000L
+    val antes = monotono
+    g.turno(Prioridad.ESCUCHAR)
+    assertEquals(antes, monotono)
   }
 }

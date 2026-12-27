@@ -37,8 +37,15 @@ class SinTurno : Exception("Sin turno para leer")
  *
  * Solo cuenta las lecturas de canciones (las que YouTube vigila); las búsquedas no. Sin Android,
  * para probarla en el computador.
+ *
+ * El ritmo se mide con [monotono], que no cambia si se corrige la hora del celular; la pausa, con
+ * [reloj], porque se guarda y se dice a qué hora termina.
  */
-class Guardia(private val reloj: () -> Long = System::currentTimeMillis, private val dormir: (Long) -> Unit = Thread::sleep) {
+class Guardia(
+  private val reloj: () -> Long = System::currentTimeMillis,
+  private val monotono: () -> Long = { System.nanoTime() / 1_000_000 },
+  private val dormir: (Long) -> Unit = Thread::sleep,
+) {
   private val estadoAhora = MutableStateFlow(EstadoDeGuardia())
 
   /** La pausa de ahora (o la última que hubo): la pantalla dice hasta qué hora. */
@@ -68,9 +75,9 @@ class Guardia(private val reloj: () -> Long = System::currentTimeMillis, private
     while (true) {
       val espera =
         synchronized(this) {
-          val ahora = reloj()
           val pausa = estadoAhora.value.pausaHasta
-          if (ahora < pausa) throw NoSePudo(Motivo.ROBOT, EnPausa(pausa))
+          if (reloj() < pausa) throw NoSePudo(Motivo.ROBOT, EnPausa(pausa))
+          val ahora = monotono()
           val e = esperaPara(prioridad, ahora)
           if (e <= 0L) {
             lecturas.addLast(ahora)

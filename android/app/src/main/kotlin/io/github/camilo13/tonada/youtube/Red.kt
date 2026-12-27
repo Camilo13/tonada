@@ -18,11 +18,12 @@ fun conDatosMoviles(contexto: Context): Boolean? {
 }
 
 /**
- * Si Android dice que hay alguna red con internet (Wi-Fi o datos). No es que la red ande bien: es
- * lo que separa «se fue el internet» de «la conexión está lenta».
+ * Si Android dice que hay una red que llega a internet (Wi-Fi o datos, y ya comprobó que sale,
+ * como Buscar). No es que ande rápido: es lo que separa «se fue el internet» de «la conexión está
+ * lenta». Un Wi-Fi conectado a un router sin internet cuenta como sin red.
  */
 fun hayRed(contexto: Context): Boolean {
   val conexiones = contexto.getSystemService(ConnectivityManager::class.java) ?: return true
   val capacidades = conexiones.getNetworkCapabilities(conexiones.activeNetwork) ?: return false
-  return capacidades.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+  return capacidades.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && capacidades.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 }

@@ -24,7 +24,7 @@ class DireccionesDeAudioTest {
     return Video(id, "Título\tcon tab", "Canal", 200_000, Pista("https://rr1.googlevideo.com/v?expire=$expira&id=$id", 3_000_000, true, 160), listOf("https://i.ytimg.com/a.jpg", "https://i.ytimg.com/b.jpg"))
   }
 
-  private val guardia = Guardia(reloj = { ahora }) { ahora += it }
+  private val guardia = Guardia(reloj = { ahora }, monotono = { ahora }) { ahora += it }
 
   private fun direcciones() = DireccionesDeAudio(::leer, guardia, carpeta.root, reloj = { ahora })
 
