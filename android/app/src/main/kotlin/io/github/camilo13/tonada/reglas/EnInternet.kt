@@ -1,0 +1,93 @@
+package io.github.camilo13.tonada.reglas
+
+import io.github.camilo13.tonada.youtube.Motivo
+
+/*
+ * Lo que se decide en «En internet», la parte de Buscar que trae canciones de YouTube Music: cuándo
+ * buscar, cómo se ve cada canción y los textos. Sin Android, para probarlo en el computador.
+ */
+
+/** Con una sola letra salen cosas al azar y se gasta internet: desde dos. */
+fun debeBuscarEnInternet(consulta: String): Boolean = consulta.trim().length >= 2
+
+/** Lo que espera Tonada después de la última letra antes de preguntarle a YouTube. */
+const val ESPERA_PARA_BUSCAR_MS = 600L
+
+private val TOPIC = Regex("\\s+-\\s+topic$", RegexOption.IGNORE_CASE)
+
+/** «Los Fantasmas del Caribe - Topic» (los canales que hace YouTube solo) → «Los Fantasmas del Caribe». */
+fun artistaDeCanal(canal: String?): String? = canal?.trim()?.replace(TOPIC, "")?.trim()?.takeIf { it.isNotEmpty() }
+
+private val TAMANO_DE_GOOGLE = Regex("=w\\d+-h\\d+")
+
+/**
+ * Las carátulas de YouTube Music llegan de 60 o 120 px, borrosas en una pantalla de verdad. El
+ * mismo enlace con otro tamaño da la de 240, que se ve bien en la fila sin gastar de más.
+ */
+fun imagenMediana(url: String): String = if ("googleusercontent.com" in url) TAMANO_DE_GOOGLE.replaceFirst(url, "=w240-h240") else url
+
+/** Cómo va una canción de internet en la lista de Buscar. */
+enum class EstadoEnInternet {
+  /** Con su botón ⬇. */
+  PARA_GUARDAR,
+  EN_FILA,
+  BAJANDO,
+  /** Recién guardada desde Buscar. */
+  GUARDADA,
+  /** Ya estaba en el celular (el mismo audio, aunque se llame un poco distinto). */
+  YA_LA_TIENES,
+}
+
+/** Lo que se ve de una canción: lo que pasa con ella ahora gana sobre lo que ya había. */
+fun estadoEnInternet(id: String, tieneCopia: Boolean, guardadas: Set<String>, bajando: String?, enFila: Set<String>): EstadoEnInternet =
+  when {
+    id == bajando -> EstadoEnInternet.BAJANDO
+    id in guardadas -> EstadoEnInternet.GUARDADA
+    tieneCopia -> EstadoEnInternet.YA_LA_TIENES
+    id in enFila -> EstadoEnInternet.EN_FILA
+    else -> EstadoEnInternet.PARA_GUARDAR
+  }
+
+/** Una canción de Buscar que espera su turno para bajar: [id] del video y su nombre. */
+data class EnFila(val id: String, val titulo: String)
+
+/** La fila, como se guarda con los ajustes: una por línea, el id y el nombre separados por un tab. */
+fun filaComoTexto(fila: List<EnFila>): String =
+  fila.joinToString("\n") { "${it.id}\t${it.titulo.replace(Regex("[\\t\\r\\n]+"), " ")}" }
+
+/** Lo que [filaComoTexto] guardó. Lo que no tenga la forma de siempre se descarta. */
+fun filaDeTexto(texto: String?): List<EnFila> =
+  texto.orEmpty().lines().mapNotNull { linea ->
+    val id = linea.substringBefore('\t', "")
+    val titulo = linea.substringAfter('\t', "").trim()
+    if (idDeVideo(enlaceDeVideo(id)) == id && titulo.isNotEmpty()) EnFila(id, titulo) else null
+  }.distinctBy { it.id }
+
+private val HOSTS_DE_IMAGENES = listOf("ytimg.com", "googleusercontent.com", "ggpht.com")
+
+/** Tonada solo baja imágenes de los servidores de YouTube, y solo por https. */
+fun esImagenDeYouTube(url: String): Boolean {
+  val direccion = runCatching { java.net.URI(url) }.getOrNull() ?: return false
+  val host = direccion.host?.lowercase() ?: return false
+  return direccion.scheme == "https" && HOSTS_DE_IMAGENES.any { host == it || host.endsWith(".$it") }
+}
+
+/** La segunda línea de la tarjeta de bajada cuando hay más en la fila: «Después: «X» y 2 más». */
+fun textoDespues(siguientes: List<String>): String? {
+  val primera = siguientes.firstOrNull() ?: return null
+  return if (siguientes.size == 1) "Después: «$primera»" else "Después: «$primera» y ${siguientes.size - 1} más"
+}
+
+/** Por qué no salió nada de internet, con las mismas palabras de los otros avisos de YouTube. */
+fun textoNoSeBusco(motivo: Motivo): String =
+  when (motivo) {
+    Motivo.SIN_INTERNET -> "No se pudo buscar en internet. Revisa la conexión."
+    Motivo.ROBOT -> YOUTUBE_PIDE_COMPROBAR
+    Motivo.CAMBIO,
+    Motivo.NO_SE_PUEDE -> "YouTube cambió algo y esta Tonada no pudo buscar. Puede haber una versión nueva."
+  }
+
+fun textoNadaEnInternet(consulta: String) = "No salió nada en internet para «${consulta.trim()}»."
+
+const val SIN_INTERNET_TITULO = "Sin internet"
+const val SIN_INTERNET_TEXTO = "Buscas solo en tu música. Cuando vuelva la conexión, aparece «En internet» otra vez."

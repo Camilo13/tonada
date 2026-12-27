@@ -162,8 +162,9 @@ class LectorDeYouTube(private val conexion: ConexionHttp = ConexionHttp()) {
 
     @Volatile private var iniciada = false
 
+    /** La librería se prepara una sola vez; el buscador de Buscar también la usa. */
     @Synchronized
-    private fun iniciar(conexion: ConexionHttp) {
+    internal fun iniciar(conexion: ConexionHttp) {
       if (iniciada) return
       NewPipe.init(conexion, Localization("es", "CO"), ContentCountry("CO"))
       iniciada = true
