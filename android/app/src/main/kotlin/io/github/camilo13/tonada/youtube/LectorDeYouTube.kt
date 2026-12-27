@@ -159,8 +159,11 @@ class LectorDeYouTube(private val conexion: ConexionHttp = ConexionHttp()) {
     internal fun elegirAudio(pistas: List<AudioStream>): Pista? {
       val directas = pistas.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
       val originales = directas.filter { it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL }.ifEmpty { directas }
-      val opus = originales.filter { it.format == MediaFormat.WEBMA_OPUS }.maxByOrNull { it.averageBitrate }
-      val aac = originales.filter { it.format == MediaFormat.M4A }.maxByOrNull { it.averageBitrate }
+      // Sin el de volumen comprimido (DRC), como la lectura liviana: las dos tienen que elegir el
+      // mismo archivo, o lo que ya sonó y la bajada a la mitad no casan.
+      val sinDrc = originales.filter { it.itagItem?.isDrc != true }.ifEmpty { originales }
+      val opus = sinDrc.filter { it.format == MediaFormat.WEBMA_OPUS }.maxByOrNull { it.averageBitrate }
+      val aac = sinDrc.filter { it.format == MediaFormat.M4A }.maxByOrNull { it.averageBitrate }
       val elegida = opus ?: aac ?: return null
       val bytes = elegida.itagItem?.contentLength?.takeIf { it > 0 }
       return Pista(elegida.content, bytes, opus = elegida === opus, kbps = elegida.averageBitrate.coerceAtLeast(0))

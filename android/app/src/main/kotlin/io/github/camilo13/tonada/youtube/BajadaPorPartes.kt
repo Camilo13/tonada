@@ -16,7 +16,8 @@ import java.util.concurrent.atomic.AtomicLong
  * - Si Android dice que no hay red, se espera hasta 20 s a que vuelva (el Wi-Fi a veces se cae
  *   un momento); si no vuelve, es «sin internet».
  * - Si hay red, la conexión está lenta o se cortó: se vuelve a intentar, esperando 1, 2, 4 y
- *   hasta 8 s entre intentos, hasta que pasen 2 minutos sin que llegue nada.
+ *   hasta 8 s entre intentos, hasta que pasen 2 minutos fallando sin que llegue nada. Se cuenta
+ *   desde la primera falla: tras una pausa larga (sin pedir nada), una falla no es «lenta».
  */
 class Paciencia(
   private val hayRed: () -> Boolean,
@@ -28,9 +29,13 @@ class Paciencia(
 ) {
   private var seguidas = 0
 
+  /** Cuándo empezaron las fallas seguidas de ahora, o null si no hay. */
+  private var desde: Long? = null
+
   /** Llegó algo: los próximos intentos vuelven a esperar poco. */
   fun avanzo() {
     seguidas = 0
+    desde = null
   }
 
   /**
@@ -47,7 +52,10 @@ class Paciencia(
       }
       return
     }
-    if (reloj() - ultimoAvance() >= SIN_AVANZAR_MS) throw NoSePudo(Motivo.LENTA, e)
+    val ahora = reloj()
+    val primera = desde ?: ahora.also { desde = it }
+    // Si entretanto llegó algo por otro lado (otra parte de la bajada), se cuenta desde ahí.
+    if (ahora - maxOf(primera, ultimoAvance()) >= SIN_AVANZAR_MS) throw NoSePudo(Motivo.LENTA, e)
     alTardar()
     pausa(minOf(1_000L shl minOf(seguidas++, 3), 8_000L))
   }
