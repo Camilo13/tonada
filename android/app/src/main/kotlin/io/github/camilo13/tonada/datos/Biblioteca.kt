@@ -38,7 +38,12 @@ class Vista(
 ) {
   private val porId: Map<String, Cancion> = canciones.associateBy { it.id }
 
+  /** Por su número de MediaStore (colas guardadas por la Etapa 1, y lo que manden otras apps). */
+  private val porNumero: Map<Long, Cancion> by lazy { canciones.mapNotNull { c -> c.mediaStoreId?.let { it to c } }.toMap() }
+
   fun cancion(id: String): Cancion? = porId[id]
+
+  fun cancionPorNumero(numero: Long): Cancion? = porNumero[numero]
 
   val duracionTotalMs: Long = canciones.sumOf { it.duracionMs }
   val tamanoTotal: Long = canciones.sumOf { it.tamano }
@@ -152,7 +157,7 @@ class Biblioteca(
    */
   fun cancion(id: String): Cancion? {
     val v = vista.value ?: return null
-    return v.cancion(id) ?: id.toLongOrNull()?.let { n -> v.canciones.firstOrNull { it.mediaStoreId == n } }
+    return v.cancion(id) ?: id.toLongOrNull()?.let(v::cancionPorNumero)
   }
 
   /** Marca o desmarca el ♥. Devuelve cómo quedó. */

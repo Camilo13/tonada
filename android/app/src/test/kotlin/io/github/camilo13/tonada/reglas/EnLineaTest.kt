@@ -95,8 +95,30 @@ class EnLineaTest {
 
   @Test
   fun `el reproductor no gasta datos si el ajuste esta apagado`() {
-    assertTrue(puedeUsarLaRed(conDatos = false, permitidoConDatos = false))
-    assertTrue(puedeUsarLaRed(conDatos = true, permitidoConDatos = true))
-    assertFalse(puedeUsarLaRed(conDatos = true, permitidoConDatos = false))
+    assertEquals(UsoDeLaRed.PUEDE, puedeUsarLaRed(conDatos = false, permitidoConDatos = false))
+    assertEquals(UsoDeLaRed.PUEDE, puedeUsarLaRed(conDatos = true, permitidoConDatos = true))
+    assertEquals(UsoDeLaRed.SOLO_CON_WIFI, puedeUsarLaRed(conDatos = true, permitidoConDatos = false))
+  }
+
+  @Test
+  fun `sin ninguna red y solo con Wi-Fi no pide nada mientras pasa a los datos`() {
+    assertEquals(UsoDeLaRed.SIN_RED, puedeUsarLaRed(conDatos = null, permitidoConDatos = false))
+    // Con el ajuste prendido da igual: si no hay red, el pedido falla solo.
+    assertEquals(UsoDeLaRed.PUEDE, puedeUsarLaRed(conDatos = null, permitidoConDatos = true))
+  }
+
+  @Test
+  fun `el titulo largo se corta sin partir un emoji`() {
+    val titulo = "a".repeat(199) + "😀😀"
+    val e = enLineaRevisada("_TrlDpMvn0Q", titulo, null, 1000, null)!!
+    assertEquals("a".repeat(199), e.titulo)
+  }
+
+  @Test
+  fun `una direccion de caratula demasiado larga no se guarda`() {
+    val larga = "https://i.ytimg.com/vi/_TrlDpMvn0Q/" + "x".repeat(2_100) + ".jpg"
+    assertEquals(null, enLineaRevisada("_TrlDpMvn0Q", "Celos", null, 1000, larga)!!.imagen)
+    val buena = "https://i.ytimg.com/vi/_TrlDpMvn0Q/hqdefault.jpg"
+    assertEquals(buena, enLineaRevisada("_TrlDpMvn0Q", "Celos", null, 1000, buena)!!.imagen)
   }
 }

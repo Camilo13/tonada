@@ -17,6 +17,17 @@ class ParadaTest {
   }
 
   @Test
+  fun `si YouTube pide comprobar se queda y avisa`() {
+    assertEquals(Parada.YOUTUBE_PIDE_COMPROBAR, paradaDe(FuenteDeYouTube.ERROR_YOUTUBE_PIDE_COMPROBAR, enLinea = true))
+  }
+
+  @Test
+  fun `si YouTube responde con un error no es que se fue el internet`() {
+    // Un 404, 429 o 5xx: internet hay. Se reintenta y, si sigue, pasa a la siguiente.
+    assertEquals(Parada.FALLA, paradaDe(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS, enLinea = true))
+  }
+
+  @Test
   fun `lo que no sale pasa a la siguiente`() {
     // YouTube no da el audio (AudioQueNoSale llega como archivo que no está).
     assertEquals(Parada.FALLA, paradaDe(PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND, enLinea = true))

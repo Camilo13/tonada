@@ -257,8 +257,12 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
   // Las que ya están en el celular, con el mismo nombre que les pondría Tonada al guardarlas.
   val tuyas: Map<String, Cancion?> =
     remember(deInternet, vista.canciones) { deInternet.associate { e -> e.id to parecida(vista.canciones, nombreDeVideo(e.titulo, e.artista).titulo, e.duracionMs) } }
-  val enFila = fila.map { it.id }.toSet()
-  val filas = deInternet.map { e -> FilaDeInternet(e, estadoEnInternet(e.id, tuyas[e.id] != null, guardadas, bajandoId, enFila), tuyas[e.id]) }
+  val enFila = remember(fila) { fila.map { it.id }.toSet() }
+  // Se arman de nuevo solo si cambia algo de lo que muestran (no con cada letra ni cada avance).
+  val filas =
+    remember(deInternet, tuyas, guardadas, bajandoId, enFila) {
+      deInternet.map { e -> FilaDeInternet(e, estadoEnInternet(e.id, tuyas[e.id] != null, guardadas, bajandoId, enFila), tuyas[e.id]) }
+    }
   // Con «En internet» abajo, de las tuyas se ven unas pocas primero.
   var todasLasTuyas by rememberSaveable(consulta) { mutableStateOf(false) }
 
@@ -365,7 +369,7 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
           estado = enLinea.estado,
           filas = filas,
           suena = estado.idActual,
-          fraccion = bajada?.fraccion,
+          fraccion = { bajada?.fraccion },
           alBoton = { f ->
             when (f.estado) {
               EstadoEnInternet.PARA_GUARDAR -> importador.guardarDeInternet(f.cancion.id, f.cancion.titulo)

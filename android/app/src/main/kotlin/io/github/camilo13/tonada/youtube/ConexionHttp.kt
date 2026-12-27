@@ -71,7 +71,9 @@ class ConexionHttp : Downloader() {
   fun trozo(url: String, desde: Long, hasta: Long): Pedazo {
     val conexion = abrir(url, "GET", mapOf("Range" to listOf("bytes=$desde-$hasta")))
     val codigo = conexion.responseCode
-    if (codigo != 200 && codigo != 206) {
+    // Un 200 a un pedido desde la mitad manda el archivo desde el principio: se tomaría como si
+    // empezara en [desde] y el audio saldría revuelto.
+    if (codigo != 206 && (codigo != 200 || desde > 0)) {
       conexion.disconnect()
       throw CodigoHttp(codigo)
     }

@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -180,7 +181,8 @@ class BusquedaEnLinea(private val buscador: BuscadorEnLinea, private val alcance
 }
 
 /** Lo que se ve de cada canción de internet, ya decidido en la pantalla. */
-class FilaDeInternet(val cancion: EnInternet, val estado: EstadoEnInternet, val tuya: Cancion?)
+@Immutable
+data class FilaDeInternet(val cancion: EnInternet, val estado: EstadoEnInternet, val tuya: Cancion?)
 
 /**
  * La parte «En internet» de Buscar, después de lo de tu celular: el título, y según cómo vaya, las
@@ -191,7 +193,8 @@ fun LazyListScope.seccionEnInternet(
   filas: List<FilaDeInternet>,
   /** El id de la que suena ahora (en línea, «yt:…», o del celular). */
   suena: String?,
-  fraccion: Float?,
+  /** Cuánto va la que baja. Se lee solo en esa fila, para que las demás no se redibujen con cada avance. */
+  fraccion: () -> Float?,
   alBoton: (FilaDeInternet) -> Unit,
   alTocar: (FilaDeInternet) -> Unit,
   reintentar: () -> Unit,
@@ -217,7 +220,7 @@ fun LazyListScope.seccionEnInternet(
       }
       items(filas, key = { "i:" + it.cancion.id }) { f ->
         val estaSonando = suena != null && (suena == idEnLinea(f.cancion.id) || suena == f.tuya?.id)
-        FilaEnInternet(f, estaSonando, if (f.estado == EstadoEnInternet.BAJANDO) fraccion else null, { alTocar(f) }, { alBoton(f) })
+        FilaEnInternet(f, estaSonando, fraccion, { alTocar(f) }, { alBoton(f) })
       }
       when {
         estado.trayendoMas -> item(key = "i-mas") { Cargando("Trayendo más…") }
@@ -258,7 +261,7 @@ private fun Cargando(texto: String) {
  * (la tuya, si ya la tienes); si es la que suena, el nombre va del color de la app.
  */
 @Composable
-private fun FilaEnInternet(f: FilaDeInternet, suena: Boolean, fraccion: Float?, alTocar: () -> Unit, alBoton: () -> Unit) {
+private fun FilaEnInternet(f: FilaDeInternet, suena: Boolean, fraccion: () -> Float?, alTocar: () -> Unit, alBoton: () -> Unit) {
   val c = f.cancion
   val variante = MaterialTheme.colorScheme.onSurfaceVariant
   Row(
@@ -290,7 +293,7 @@ private fun FilaEnInternet(f: FilaDeInternet, suena: Boolean, fraccion: Float?, 
       EstadoEnInternet.PARA_GUARDAR ->
         IconButton(onClick = alBoton) { Icon(Iconos.descargar, "Guardar «${c.titulo}» en tu música", tint = variante) }
       EstadoEnInternet.EN_FILA -> Etiqueta(Iconos.reloj, "En fila", variante, "Quitar «${c.titulo}» de la fila", alBoton)
-      EstadoEnInternet.BAJANDO -> IconButton(onClick = alBoton) { AnilloDeBajada(fraccion, "Cancelar la bajada de «${c.titulo}»") }
+      EstadoEnInternet.BAJANDO -> IconButton(onClick = alBoton) { AnilloDeBajada(fraccion(), "Cancelar la bajada de «${c.titulo}»") }
       EstadoEnInternet.GUARDADA -> Etiqueta(Iconos.check, "Guardada", MaterialTheme.colorScheme.primary)
       EstadoEnInternet.YA_LA_TIENES -> Etiqueta(null, "Ya la tienes", variante)
     }

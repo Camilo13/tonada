@@ -96,9 +96,11 @@ import io.github.camilo13.tonada.importar.Pedido
 import io.github.camilo13.tonada.importar.Pregunta
 import io.github.camilo13.tonada.importar.pedidoDe
 import io.github.camilo13.tonada.reglas.Apagado
+import io.github.camilo13.tonada.reglas.GASTO_EN_LINEA
 import io.github.camilo13.tonada.reglas.Modo
 import io.github.camilo13.tonada.reglas.TEXTO_SE_FUE_EL_INTERNET
 import io.github.camilo13.tonada.reglas.TEXTO_SOLO_CON_WIFI
+import io.github.camilo13.tonada.reglas.YOUTUBE_PIDE_COMPROBAR
 import io.github.camilo13.tonada.reglas.detalleYaLaTienes
 import io.github.camilo13.tonada.reglas.enlaceSeguro
 import io.github.camilo13.tonada.reglas.esEnLinea
@@ -325,6 +327,9 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
   val controlador = rememberControlador { apagado = it }
   val controladorActual by rememberUpdatedState(controlador)
   val estado = rememberEstado(controlador)
+  // Uno solo para el mini y el grande, y el mismo mientras no cambie lo que suena: así no se
+  // vuelven a dibujar cada vez que cambia otra cosa de la pantalla.
+  val sonando = remember(estado, vista) { estado.sonando(vista) }
   val avisos = remember { SnackbarHostState() }
   val estadoNav = rememberEstadoNavegacion()
   val navegador = remember(estadoNav) { Navegador(estadoNav) }
@@ -348,6 +353,7 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
       Acciones({ controladorActual }, biblioteca, alcance, navegador, avisar)
     }
   AvisarSiSeParo(controlador, acciones)
+  AvisarDatosAlSeguir(estado, acciones)
   RecibirCompartido(acciones, navegador, { controladorActual }, avisar)
   AvisarVersionNueva(avisos, avisar)
   PedirAvisos()
@@ -360,7 +366,7 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
       bottomBar = {
         Column {
           TarjetaDeBajada()
-          MiniReproductor(controlador, estado, estado.sonando(vista), vista?.canciones.orEmpty())
+          MiniReproductor(controlador, estado, sonando, vista?.canciones.orEmpty())
           NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
             Pestanas.forEach { (ruta, nombre, icono) ->
               NavigationBarItem(
@@ -409,7 +415,7 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
     ReproductorGrande(
       controlador,
       estado,
-      sonando = estado.sonando(vista),
+      sonando = sonando,
       apagado = apagado,
       cancion = { id -> vista?.cancion(id) },
       canciones = vista?.canciones.orEmpty(),
@@ -642,11 +648,31 @@ fun AvisoBateria() {
   }
 }
 
-/** El mini reproductor de abajo: la que suena, ♥, anterior, play, siguiente y el modo. */
+/**
+ * Si una cola en línea empezó con Wi-Fi y siguió con datos móviles (saliste de la casa), la
+ * pregunta de Buscar no salió nunca: la primera vez se dice cuánto gasta, sin pararla, con
+ * «Solo con Wi-Fi» por si no quieres. Después ya no vuelve a salir.
+ */
+@Composable
+private fun AvisarDatosAlSeguir(estado: Estado, acciones: Acciones) {
+  val preferencias = LocalContext.current.contenedor.preferencias
+  val alcance = rememberCoroutineScope()
+  val red = rememberRed()
+  val ajustes by preferencias.ajustesEnLinea.collectAsStateWithLifecycle(null)
+  val toca = red.conDatos && estado.enLinea != null && estado.quiereSonar && ajustes?.let { it.conDatos && !it.avisado } == true
+  LaunchedEffect(toca) {
+    if (!toca) return@LaunchedEffect
+    preferencias.marcarAvisoDeDatos()
+    acciones.decir("Sigues escuchando en línea con datos móviles. $GASTO_EN_LINEA", 10_000, "Solo con Wi-Fi") {
+      alcance.launch { preferencias.ponerEnLineaConDatos(false) }
+    }
+  }
+}
+
 /**
  * Si lo que sonaba en línea se paró sin pasar a la siguiente, se dice por qué: se fue el internet
- * («Reintentar» sigue donde iba), o el celular está con datos móviles y escuchar en línea es solo
- * para Wi-Fi (el reproductor no gasta datos ni a mitad de canción).
+ * («Reintentar» sigue donde iba), el celular está con datos móviles y escuchar en línea es solo
+ * para Wi-Fi (el reproductor no gasta datos ni a mitad de canción), o YouTube pide comprobar.
  */
 @Composable
 private fun AvisarSiSeParo(controlador: MediaController?, acciones: Acciones) {
@@ -657,11 +683,9 @@ private fun AvisarSiSeParo(controlador: MediaController?, acciones: Acciones) {
           val c = controlador ?: return
           when (paradaDe(error.errorCode, esEnLinea(c.currentMediaItem?.mediaId))) {
             Parada.FALLA -> {}
-            Parada.SIN_INTERNET ->
-              acciones.decir(TEXTO_SE_FUE_EL_INTERNET, 8_000, "Reintentar") {
-                c.prepare()
-                c.play()
-              }
+            // Con el reproductor de cuando se toque (si la pantalla se volvió a armar, es otro).
+            Parada.SIN_INTERNET -> acciones.decir(TEXTO_SE_FUE_EL_INTERNET, 8_000, "Reintentar") { acciones.playPausa(sonando = false, hayCola = true) }
+            Parada.YOUTUBE_PIDE_COMPROBAR -> acciones.decir(YOUTUBE_PIDE_COMPROBAR, 10_000)
             Parada.SOLO_CON_WIFI ->
               acciones.decir(TEXTO_SOLO_CON_WIFI, 8_000, "Ajustes") {
                 acciones.reproductorAbierto = false
@@ -675,6 +699,7 @@ private fun AvisarSiSeParo(controlador: MediaController?, acciones: Acciones) {
   }
 }
 
+/** El mini reproductor de abajo: la que suena, ♥, anterior, play, siguiente y el modo. */
 @Composable
 private fun MiniReproductor(controlador: MediaController?, estado: Estado, sonando: Sonando?, canciones: List<Cancion>) {
   val acciones = LocalAcciones.current

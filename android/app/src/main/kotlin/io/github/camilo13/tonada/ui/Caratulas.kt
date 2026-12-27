@@ -46,6 +46,7 @@ import io.github.camilo13.tonada.reglas.tono
 import io.github.camilo13.tonada.youtube.EnInternet
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -130,15 +131,23 @@ suspend fun colorDelReproductor(contexto: Context, c: Cancion): Color {
 suspend fun colorDelReproductor(contexto: Context, e: EnInternet): Color {
   val promedio =
     e.imagen?.let { url ->
-      runCatching {
+      // Sin runCatching: si pasan a otra canción, la cancelación tiene que seguir de largo (si
+      // no, se pintaría el color de respaldo un instante antes del bueno).
+      try {
         val pedido = ImageRequest.Builder(contexto).data(ImagenDeInternet(url)).size(96, 96).allowHardware(false).build()
-        val imagen = (SingletonImageLoader.get(contexto).execute(pedido) as? SuccessResult)?.image ?: return@runCatching null
-        withContext(Dispatchers.Default) {
-          val chica = imagen.toBitmap().copy(Bitmap.Config.ARGB_8888, false).scale(12, 12)
-          val pixeles = IntArray(144).also { chica.getPixels(it, 0, 12, 0, 0, 12, 12) }
-          promedioVivo(pixeles)
+        val imagen = (SingletonImageLoader.get(contexto).execute(pedido) as? SuccessResult)?.image
+        imagen?.let {
+          withContext(Dispatchers.Default) {
+            val chica = it.toBitmap().copy(Bitmap.Config.ARGB_8888, false).scale(12, 12)
+            val pixeles = IntArray(144).also { p -> chica.getPixels(p, 0, 12, 0, 0, 12, 12) }
+            promedioVivo(pixeles)
+          }
         }
-      }.getOrNull()
+      } catch (x: CancellationException) {
+        throw x
+      } catch (_: Exception) {
+        null
+      }
     }
   return colorDeFondo(promedio, e.artista ?: e.titulo)
 }

@@ -152,14 +152,21 @@ El plan completo está en `PLAN-BUSCAR-EN-INTERNET.md`; esto es la Etapa A (busc
   iba: un error de red (`ERROR_CODE_IO_NETWORK_CONNECTION_FAILED` o `_TIMEOUT`) en una en línea
   es `Parada.SIN_INTERNET`, que no salta a la siguiente ni cuenta como falla. La pantalla avisa
   «Se fue el internet…» con «Reintentar», que sigue donde iba. Las del celular no cambian.
+  Si YouTube *responde* con un error, internet hay: `anteLaRespuesta` decide (403/410 renueva la
+  dirección una vez, 416 desde la mitad es el final, 429/5xx se reintenta con
+  `ERROR_CODE_IO_BAD_HTTP_STATUS`, lo demás no sale y pasa a la siguiente). Si YouTube pide
+  comprobar que no es un robot (`ERROR_YOUTUBE_PIDE_COMPROBAR`), se queda y avisa. Si al renovar
+  la dirección cambia el archivo (otro formato o tamaño), no sigue leyendo: revolvería el audio.
 - **Con datos móviles** (`reglas/EnLinea.kt`, `youtube/Red.kt`): en *Ajustes → Internet*,
   «Escuchar en línea con datos móviles», prendido de entrada (`en_linea_con_datos`). La primera
   vez con datos, tocar una de «En internet» pregunta antes, con cuánto gasta (`aviso_de_datos`).
   Apagado y con datos, Buscar no la pone a sonar y avisa. `FuenteDeYouTube` revisa la red antes
   de cada pedido y lanza `SoloConWifi` (error `ERROR_SOLO_CON_WIFI`): no se reintenta, no salta
   a la siguiente, se queda parado donde alcanzó a cargar y la pantalla avisa con «Ajustes». Con
-  Wi-Fi, ▶ sigue. «Datos» es lo que Android llama red medida (también un Wi-Fi compartido desde
-  otro celular).
+  Wi-Fi, ▶ sigue (y si la siguiente se intentó cargar con datos pero al tocarle ya hay Wi-Fi, sigue
+  sola). Sin ninguna red (el Wi-Fi se fue y Android pasa a los datos) tampoco pide nada. Si una cola
+  empezó con Wi-Fi y siguió con datos sin que saliera la pregunta, se avisa una vez sin pararla.
+  «Datos» es lo que Android llama red medida (también un Wi-Fi compartido desde otro celular).
 - El servicio acepta canciones en línea solo de la propia Tonada, y cualquier otra dirección de
   internet que le llegue no la abre. Las en línea no cuentan como escuchadas ni tienen ♥; con
   una en línea sonando, el Wi-Fi no se duerme (`WAKE_MODE_NETWORK`). Al cerrar Tonada se

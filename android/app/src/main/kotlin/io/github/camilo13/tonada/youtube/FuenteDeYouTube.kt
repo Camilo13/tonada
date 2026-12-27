@@ -11,10 +11,13 @@ import androidx.media3.datasource.DataSourceException
 import androidx.media3.datasource.DataSpec
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+import io.github.camilo13.tonada.reglas.UsoDeLaRed
 import io.github.camilo13.tonada.reglas.venceDireccion
 import io.github.camilo13.tonada.reglas.videoDeDireccion
+import java.io.ByteArrayInputStream
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.io.InputStream
 
 /**
  * Las direcciones del audio de cada video, mientras sirven: YouTube las da por unas 6 horas.
@@ -61,7 +64,7 @@ class DireccionesDeAudio(private val lector: LectorDeYouTube = LectorDeYouTube()
 class FuenteDeYouTube(
   private val direcciones: DireccionesDeAudio,
   private val conexion: ConexionHttp,
-  private val puedeUsarLaRed: () -> Boolean = { true },
+  private val puedeUsarLaRed: () -> UsoDeLaRed = { UsoDeLaRed.PUEDE },
 ) : BaseDataSource(/* isNetwork= */ true) {
   private var uri: Uri? = null
   private var video: String? = null
@@ -108,7 +111,11 @@ class FuenteDeYouTube(
     }
   }
 
-  /** Pide a YouTube un pedazo. Si la dirección venció (403), una vez pide otra y vuelve a probar. */
+  /**
+   * Pide a YouTube un pedazo. Si la dirección venció (403), una vez pide otra y vuelve a probar.
+   * Si YouTube responde con un error, internet hay: la canción no sale (o se reintenta, si es de
+   * esos que pasan), pero no es «se fue el internet».
+   */
   private fun abrirTrozo(desde: Long, hasta: Long): Trozo {
     val v = video ?: throw AudioQueNoSale("Sin canción")
     revisarLaRed()
@@ -118,13 +125,26 @@ class FuenteDeYouTube(
       try {
         return conexion.trozo(p.url, desde, hasta)
       } catch (e: ConexionHttp.CodigoHttp) {
-        if (e.codigo == 416) throw DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)
-        if (renovada || (e.codigo != 403 && e.codigo != 410)) throw sinInternet(e)
-        renovada = true
-        direcciones.olvidar(v)
-        pista = null
+        when (anteLaRespuesta(e.codigo, desde, renovada)) {
+          AnteLaRespuesta.RENOVAR_DIRECCION -> {
+            renovada = true
+            direcciones.olvidar(v)
+            pista = null
+          }
+          AnteLaRespuesta.FIN_DEL_ARCHIVO -> return TrozoVacio(desde)
+          AnteLaRespuesta.FUERA_DE_RANGO -> throw DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)
+          AnteLaRespuesta.REINTENTAR -> throw DataSourceException(e, PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS)
+          AnteLaRespuesta.NO_SALE -> throw AudioQueNoSale("YouTube respondió ${e.codigo}", e)
+        }
       }
     }
+  }
+
+  /** Lo que llega tras el último byte (YouTube responde 416): el final del archivo. */
+  private class TrozoVacio(override val total: Long?) : Trozo {
+    override val datos: InputStream = ByteArrayInputStream(ByteArray(0))
+
+    override fun close() {}
   }
 
   /** Lo de la red que se corta es «sin internet» (el reproductor reintenta solo); lo demás pasa tal cual. */
@@ -139,17 +159,39 @@ class FuenteDeYouTube(
       throw sinInternet(e)
     }
 
-  private fun pistaDe(v: String): Pista =
-    try {
-      direcciones.de(v)
-    } catch (e: NoSePudo) {
-      if (e.motivo == Motivo.SIN_INTERNET) throw sinInternet(e) else throw AudioQueNoSale(e.motivo.name, e)
+  private fun pistaDe(v: String): Pista {
+    val p =
+      try {
+        direcciones.de(v)
+      } catch (e: NoSePudo) {
+        when (e.motivo) {
+          Motivo.SIN_INTERNET -> throw sinInternet(e)
+          Motivo.ROBOT -> throw YouTubePideComprobar(e)
+          else -> throw AudioQueNoSale(e.motivo.name, e)
+        }
+      }
+    // Una dirección nueva (venció, o se volvió a abrir) puede ser de otro archivo del mismo video:
+    // seguir leyendo desde la misma posición en otro archivo revuelve el audio. Mejor no sale.
+    val antes = archivo
+    if (antes == null || antes.first != v) archivo = Triple(v, p.opus, p.bytes)
+    else if (antes.second != p.opus || (antes.third != null && p.bytes != null && antes.third != p.bytes)) {
+      direcciones.olvidar(v)
+      throw AudioQueNoSale("YouTube cambió el archivo de la canción")
     }
+    return p
+  }
+
+  /** El video y el archivo que se empezó a leer: si es Opus y cuánto pesa. */
+  private var archivo: Triple<String, Boolean, Long?>? = null
 
   private fun sinInternet(causa: Throwable) = DataSourceException(causa, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
 
   private fun revisarLaRed() {
-    if (!puedeUsarLaRed()) throw SoloConWifi()
+    when (puedeUsarLaRed()) {
+      UsoDeLaRed.PUEDE -> Unit
+      UsoDeLaRed.SOLO_CON_WIFI -> throw SoloConWifi()
+      UsoDeLaRed.SIN_RED -> throw sinInternet(IOException("Sin ninguna red"))
+    }
   }
 
   /**
@@ -157,6 +199,12 @@ class FuenteDeYouTube(
    * error [ERROR_SOLO_CON_WIFI], que avisa; no se reintenta ni se salta a la siguiente.
    */
   class SoloConWifi : DataSourceException("Con datos móviles no se escucha en línea", ERROR_SOLO_CON_WIFI)
+
+  /**
+   * YouTube pide comprobar que no es un robot: las siguientes en línea tampoco saldrían por un
+   * rato. Llega a la pantalla como [ERROR_YOUTUBE_PIDE_COMPROBAR]; no se reintenta ni se salta.
+   */
+  class YouTubePideComprobar(causa: Throwable) : DataSourceException(causa, ERROR_YOUTUBE_PIDE_COMPROBAR)
 
   /** El video no se puede oír (privado, con edad, YouTube cambió algo): el reproductor no reintenta y pasa a la siguiente. */
   class AudioQueNoSale(motivo: String, causa: Throwable? = null) : FileNotFoundException(motivo) {
@@ -168,7 +216,7 @@ class FuenteDeYouTube(
   class Factory(
     private val direcciones: DireccionesDeAudio,
     private val conexion: ConexionHttp = ConexionHttp(),
-    private val puedeUsarLaRed: () -> Boolean = { true },
+    private val puedeUsarLaRed: () -> UsoDeLaRed = { UsoDeLaRed.PUEDE },
   ) : DataSource.Factory {
     override fun createDataSource(): DataSource = FuenteDeYouTube(direcciones, conexion, puedeUsarLaRed)
   }
@@ -179,12 +227,16 @@ class FuenteDeYouTube(
    */
   class Reintentos : DefaultLoadErrorHandlingPolicy() {
     override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo): Long =
-      if (generateSequence<Throwable>(info.exception) { it.cause }.any { it is SoloConWifi }) C.TIME_UNSET else super.getRetryDelayMsFor(info)
+      if (generateSequence<Throwable>(info.exception) { it.cause }.any { it is SoloConWifi || it is YouTubePideComprobar }) C.TIME_UNSET
+      else super.getRetryDelayMsFor(info)
   }
 
   companion object {
     /** El error que ve la pantalla cuando no suena por estar con datos móviles. */
     const val ERROR_SOLO_CON_WIFI = PlaybackException.CUSTOM_ERROR_CODE_BASE + 1
+
+    /** El error que ve la pantalla cuando YouTube pide comprobar que no es un robot. */
+    const val ERROR_YOUTUBE_PIDE_COMPROBAR = PlaybackException.CUSTOM_ERROR_CODE_BASE + 2
 
     /** Como la bajada: 1 MB por pedido, más o menos un minuto de canción. */
     private const val TROZO = 1024L * 1024
@@ -204,6 +256,9 @@ enum class Parada {
 
   /** Con datos móviles y «Escuchar en línea con datos móviles» apagado: se queda y avisa. */
   SOLO_CON_WIFI,
+
+  /** YouTube pide comprobar que no es un robot: las siguientes tampoco saldrían. Se queda y avisa. */
+  YOUTUBE_PIDE_COMPROBAR,
 }
 
 /** La [Parada] para el error [codigo] de Media3. Las del celular no usan internet: siempre es FALLA. */
@@ -211,8 +266,35 @@ fun paradaDe(codigo: Int, enLinea: Boolean): Parada =
   when {
     !enLinea -> Parada.FALLA
     codigo == FuenteDeYouTube.ERROR_SOLO_CON_WIFI -> Parada.SOLO_CON_WIFI
+    codigo == FuenteDeYouTube.ERROR_YOUTUBE_PIDE_COMPROBAR -> Parada.YOUTUBE_PIDE_COMPROBAR
     codigo == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED || codigo == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
       Parada.SIN_INTERNET
     else -> Parada.FALLA
+  }
+
+/** Qué hacer cuando YouTube responde con un error al pedir un pedazo del audio. */
+enum class AnteLaRespuesta {
+  /** La dirección venció (403 o 410): se pide otra, una vez. */
+  RENOVAR_DIRECCION,
+
+  /** 416 desde la mitad: se pidió desde el último byte, o sea que se acabó. */
+  FIN_DEL_ARCHIVO,
+
+  /** 416 desde el principio: no hay nada que leer. */
+  FUERA_DE_RANGO,
+
+  /** Pasa a ratos (YouTube ocupado, demasiados pedidos, respuesta rara): el reproductor reintenta. */
+  REINTENTAR,
+
+  /** No se la da (404, o 403 otra vez con la dirección nueva): la canción no sale. */
+  NO_SALE,
+}
+
+fun anteLaRespuesta(codigo: Int, desde: Long, yaRenovada: Boolean): AnteLaRespuesta =
+  when {
+    codigo == 416 -> if (desde > 0) AnteLaRespuesta.FIN_DEL_ARCHIVO else AnteLaRespuesta.FUERA_DE_RANGO
+    (codigo == 403 || codigo == 410) && !yaRenovada -> AnteLaRespuesta.RENOVAR_DIRECCION
+    codigo == 200 || codigo == 408 || codigo == 429 || codigo >= 500 -> AnteLaRespuesta.REINTENTAR
+    else -> AnteLaRespuesta.NO_SALE
   }
 

@@ -10,9 +10,9 @@ import android.net.NetworkCapabilities
  */
 fun cobraPorLoQueGasta(c: NetworkCapabilities): Boolean = !c.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
 
-/** Si ahora mismo se está con datos móviles. Sin conexión, no: entonces el problema es otro. */
-fun conDatosMoviles(contexto: Context): Boolean {
-  val conexiones = contexto.getSystemService(ConnectivityManager::class.java) ?: return false
-  val capacidades = conexiones.getNetworkCapabilities(conexiones.activeNetwork) ?: return false
+/** Si ahora mismo se está con datos móviles; null si no hay ninguna red activa. */
+fun conDatosMoviles(contexto: Context): Boolean? {
+  val conexiones = contexto.getSystemService(ConnectivityManager::class.java) ?: return null
+  val capacidades = conexiones.getNetworkCapabilities(conexiones.activeNetwork) ?: return null
   return cobraPorLoQueGasta(capacidades)
 }
