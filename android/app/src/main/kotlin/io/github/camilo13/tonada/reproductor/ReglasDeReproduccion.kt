@@ -15,10 +15,12 @@ import io.github.camilo13.tonada.reglas.ContadorDeFallas
 import io.github.camilo13.tonada.reglas.Control
 import io.github.camilo13.tonada.reglas.Modo
 import io.github.camilo13.tonada.reglas.Repetir
+import io.github.camilo13.tonada.reglas.esEnLinea
 import io.github.camilo13.tonada.reglas.ordenConInsertadas
 import io.github.camilo13.tonada.reglas.ordenQueEmpiezaPor
 import io.github.camilo13.tonada.reglas.terminoLaVuelta
-import io.github.camilo13.tonada.youtube.FuenteDeYouTube
+import io.github.camilo13.tonada.youtube.Parada
+import io.github.camilo13.tonada.youtube.paradaDe
 import kotlin.random.Random
 
 /**
@@ -181,12 +183,16 @@ class ReglasDeReproduccion(
   }
 
   override fun onPlayerError(error: PlaybackException) {
-    // Con datos móviles y el ajuste apagado no es que la canción falle: la siguiente en línea
-    // tampoco sonaría. Se queda parado y la pantalla avisa; al tocar ▶ con Wi-Fi sigue.
-    if (error.errorCode == FuenteDeYouTube.ERROR_SOLO_CON_WIFI) return
-    if (fallas.fallo(jugador.mediaItemCount)) {
-      manejador.removeCallbacks(saltar)
-      manejador.postDelayed(saltar, 1_200)
+    when (paradaDe(error.errorCode, esEnLinea(jugador.currentMediaItem?.mediaId))) {
+      // Sin internet, o con datos móviles y el ajuste apagado, no es que la canción falle: la
+      // siguiente en línea tampoco sonaría. Se queda donde iba y la pantalla avisa; ▶ sigue.
+      Parada.SIN_INTERNET,
+      Parada.SOLO_CON_WIFI -> return
+      Parada.FALLA ->
+        if (fallas.fallo(jugador.mediaItemCount)) {
+          manejador.removeCallbacks(saltar)
+          manejador.postDelayed(saltar, 1_200)
+        }
     }
   }
 
