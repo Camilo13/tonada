@@ -91,10 +91,12 @@ class ActualizacionTest {
   }
 
   @Test
-  fun `sobran las apk viejas y lo que quedo a medias, no la nueva`() {
+  fun `sobran las apk viejas, no la nueva ni lo que va bajando de ella`() {
     assertTrue(sobra("Tonada-2.2.apk", "2.3"))
     assertTrue(sobra("Tonada-2.3.apk", "2.3"))
-    assertTrue(sobra("Tonada-2.4.apk.parte", "2.3"))
+    assertTrue(sobra("Tonada-2.3.apk.parte", "2.3"))
+    assertFalse(sobra("Tonada-2.4.apk.parte", "2.3"))
+    assertTrue(sobra("Tonada-2.4.apk.tmp", "2.3"))
     assertTrue(sobra("otra.apk", "2.3"))
     assertFalse(sobra("Tonada-2.4.apk", "2.3"))
     assertFalse(sobra("Tonada-2.10.apk", "2.9-prueba"))

@@ -103,11 +103,15 @@ const val DETALLE_VERSION_LISTA = "Toca para instalarla. La música se para un m
 /** Cómo queda guardada en el celular la APK de cada versión: Tonada-2.3.apk. */
 fun nombreDeApk(version: String) = "Tonada-$version.apk"
 
-private val APK_BAJADA = Regex("Tonada-(\\d+(?:\\.\\d+)*)\\.apk")
+/** Lo que va bajando: si se corta, la próxima vez sigue desde ahí. */
+const val SUFIJO_A_MEDIAS = ".parte"
+
+private val APK_BAJADA = Regex("Tonada-(\\d+(?:\\.\\d+)*)\\.apk(?:\\.parte)?")
 
 /**
- * Si un archivo de la carpeta de versiones ya sobra: lo que quedó a medias y las APK de la
- * versión instalada o de una más vieja. La de una más nueva se queda, para instalarla.
+ * Si un archivo de la carpeta de versiones ya sobra: lo que no es de Tonada y las APK (enteras o
+ * a medias) de la versión instalada o de una más vieja. Las de una más nueva se quedan: para
+ * instalarla, o para seguir bajándola donde quedó.
  */
 fun sobra(nombre: String, instalada: String): Boolean {
   val version = APK_BAJADA.matchEntire(nombre)?.groupValues?.get(1)?.let(::numerosDe) ?: return true
