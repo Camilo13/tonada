@@ -222,6 +222,7 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
   val acciones = LocalAcciones.current
   val nav = acciones.navegador
   val estado = LocalEstado.current
+  // Al tocar una canción para que suene se cierra el teclado: si no, tapa el mini reproductor.
   val foco = LocalFocusManager.current
   var texto by rememberSaveable { mutableStateOf("") }
   // Se busca un instante después de dejar de escribir, como en la web.
@@ -321,7 +322,14 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
           val recortar = conInternet && !todasLasTuyas && canciones.size > POCAS_TUYAS
           item(key = "t-canciones") { Titulo(if (conInternet) "En tu celular" else "Canciones") }
           itemsIndexed(if (recortar) canciones.take(POCAS_TUYAS) else canciones, key = { _, c -> "c:" + c.id }) { i, c ->
-            FilaCancion(c, suena = c.id == estado.idActual, alTocar = { acciones.reproducir(canciones, i, origen) })
+            FilaCancion(
+              c,
+              suena = c.id == estado.idActual,
+              alTocar = {
+                foco.clearFocus()
+                acciones.reproducir(canciones, i, origen)
+              },
+            )
           }
           if (recortar) {
             item(key = "c-todas") {
@@ -362,6 +370,7 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
           alTocar = { f ->
             // Suenan las de «En internet» desde la que tocaron: en línea, sin guardarlas. Las que ya
             // tienes suenan del celular, sin gastar internet.
+            foco.clearFocus()
             val items = filas.map { it.tuya?.comoItem() ?: it.cancion.comoItem() }
             acciones.reproducirItems(items, filas.indexOf(f), "En internet: «$consulta»")
           },
