@@ -13,14 +13,20 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import io.github.camilo13.tonada.datos.Cancion
+import io.github.camilo13.tonada.datos.Vista
 import io.github.camilo13.tonada.reglas.Apagado
 import io.github.camilo13.tonada.reglas.Modo
+import io.github.camilo13.tonada.reglas.idEnLinea
 import io.github.camilo13.tonada.reproductor.Comandos
 import io.github.camilo13.tonada.reproductor.TonadaService
+import io.github.camilo13.tonada.reproductor.enInternet
 import io.github.camilo13.tonada.reproductor.modo
+import io.github.camilo13.tonada.youtube.EnInternet
 
 /**
  * El control remoto del reproductor. La pantalla no reproduce nada: le pide al servicio que
@@ -71,10 +77,48 @@ data class Estado(
   val hayCola: Boolean = false,
   /** De dónde viene lo que suena: «Me gusta», un álbum, una búsqueda… */
   val origen: String? = null,
+  /** Si lo que suena es una canción en línea (de «En internet»), sus datos. */
+  val enLinea: EnInternet? = null,
 ) {
   val aleatorio: Boolean
     get() = modo == Modo.ALEATORIO
+
+  /** Lo que suena, de tu música o en línea; null si no suena nada (o la borraron). */
+  fun sonando(vista: Vista?): Sonando? = enLinea?.let(Sonando::EnLinea) ?: idActual?.let { vista?.cancion(it) }?.let(Sonando::Tuya)
 }
+
+/** Lo que suena o está en la cola: una canción de tu música o una de internet que suena en línea. */
+sealed interface Sonando {
+  /** El id en la cola del reproductor. */
+  val id: String
+  val titulo: String
+  val artista: String?
+
+  data class Tuya(val cancion: Cancion) : Sonando {
+    override val id: String
+      get() = cancion.id
+
+    override val titulo: String
+      get() = cancion.titulo
+
+    override val artista: String
+      get() = cancion.artista
+  }
+
+  data class EnLinea(val cancion: EnInternet) : Sonando {
+    override val id: String
+      get() = idEnLinea(cancion.id)
+
+    override val titulo: String
+      get() = cancion.titulo
+
+    override val artista: String?
+      get() = cancion.artista
+  }
+}
+
+/** Una de la cola: en línea con los datos que trae, o la tuya buscada en la biblioteca. */
+fun sonandoDe(item: MediaItem, cancion: (String) -> Cancion?): Sonando? = item.enInternet()?.let(Sonando::EnLinea) ?: cancion(item.mediaId)?.let(Sonando::Tuya)
 
 val LocalEstado = compositionLocalOf { Estado() }
 
@@ -98,6 +142,7 @@ fun rememberEstado(controlador: Player?): Estado {
           duracionMs = controlador.duration.takeIf { it > 0 } ?: (m.durationMs ?: 0),
           hayCola = controlador.mediaItemCount > 0,
           origen = controlador.playlistMetadata.title?.toString(),
+          enLinea = controlador.currentMediaItem?.enInternet(),
         )
     }
     val oyente =

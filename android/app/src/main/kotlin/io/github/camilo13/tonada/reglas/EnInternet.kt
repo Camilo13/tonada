@@ -26,6 +26,9 @@ private val TAMANO_DE_GOOGLE = Regex("=w\\d+-h\\d+")
  */
 fun imagenMediana(url: String): String = if ("googleusercontent.com" in url) TAMANO_DE_GOOGLE.replaceFirst(url, "=w240-h240") else url
 
+/** La de 544 px, para el reproductor grande (la de 240 se ve borrosa a todo lo ancho). */
+fun imagenGrande(url: String): String = if ("googleusercontent.com" in url) TAMANO_DE_GOOGLE.replaceFirst(url, "=w544-h544") else url
+
 /** Cómo va una canción de internet en la lista de Buscar. */
 enum class EstadoEnInternet {
   /** Con su botón ⬇. */

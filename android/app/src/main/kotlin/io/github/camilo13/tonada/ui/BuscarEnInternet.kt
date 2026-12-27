@@ -40,12 +40,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -57,6 +59,7 @@ import io.github.camilo13.tonada.reglas.SIN_INTERNET_TITULO
 import io.github.camilo13.tonada.reglas.debeBuscarEnInternet
 import io.github.camilo13.tonada.reglas.formatoTiempo
 import io.github.camilo13.tonada.reglas.idEnLinea
+import io.github.camilo13.tonada.reglas.imagenGrande
 import io.github.camilo13.tonada.reglas.textoNadaEnInternet
 import io.github.camilo13.tonada.reglas.textoNoSeBusco
 import io.github.camilo13.tonada.youtube.BuscadorEnLinea
@@ -278,22 +281,26 @@ private fun FilaEnInternet(f: FilaDeInternet, suena: Boolean, fraccion: Float?, 
       EstadoEnInternet.PARA_GUARDAR ->
         IconButton(onClick = alBoton) { Icon(Iconos.descargar, "Guardar «${c.titulo}» en tu música", tint = variante) }
       EstadoEnInternet.EN_FILA -> Etiqueta(Iconos.reloj, "En fila", variante, "Quitar «${c.titulo}» de la fila", alBoton)
-      EstadoEnInternet.BAJANDO ->
-        IconButton(onClick = alBoton) {
-          Box(contentAlignment = Alignment.Center) {
-            val acento = MaterialTheme.colorScheme.primary
-            val pista = variante.copy(alpha = 0.25f)
-            if (fraccion == null) {
-              CircularProgressIndicator(Modifier.size(26.dp), color = acento, strokeWidth = 2.5.dp, trackColor = pista)
-            } else {
-              CircularProgressIndicator(progress = { fraccion }, Modifier.size(26.dp), color = acento, strokeWidth = 2.5.dp, trackColor = pista)
-            }
-            Icon(Iconos.cerrar, "Cancelar la bajada de «${c.titulo}»", Modifier.size(12.dp), tint = variante)
-          }
-        }
+      EstadoEnInternet.BAJANDO -> IconButton(onClick = alBoton) { AnilloDeBajada(fraccion, "Cancelar la bajada de «${c.titulo}»") }
       EstadoEnInternet.GUARDADA -> Etiqueta(Iconos.check, "Guardada", MaterialTheme.colorScheme.primary)
       EstadoEnInternet.YA_LA_TIENES -> Etiqueta(null, "Ya la tienes", variante)
     }
+  }
+}
+
+/** Cuánto va la bajada (o que empieza, si [fraccion] es null), con una × porque tocarlo la cancela. */
+@Composable
+fun AnilloDeBajada(fraccion: Float?, descripcion: String, tamano: Dp = 26.dp) {
+  Box(contentAlignment = Alignment.Center) {
+    val acento = MaterialTheme.colorScheme.primary
+    val variante = MaterialTheme.colorScheme.onSurfaceVariant
+    val pista = variante.copy(alpha = 0.25f)
+    if (fraccion == null) {
+      CircularProgressIndicator(Modifier.size(tamano), color = acento, strokeWidth = 2.5.dp, trackColor = pista)
+    } else {
+      CircularProgressIndicator(progress = { fraccion }, Modifier.size(tamano), color = acento, strokeWidth = 2.5.dp, trackColor = pista)
+    }
+    Icon(Iconos.cerrar, descripcion, Modifier.size(tamano * 0.46f), tint = variante)
   }
 }
 
@@ -307,13 +314,23 @@ private fun Etiqueta(icono: ImageVector?, texto: String, color: Color, descripci
   }
 }
 
-/** La carátula que trae YouTube Music; mientras llega (o si no hay), el color y la nota de siempre. */
+/**
+ * La carátula que trae YouTube Music; mientras llega (o si no hay), el color y la nota de siempre.
+ * [grande] la pide de 544 px, para el reproductor grande.
+ */
 @Composable
-private fun CaratulaDeInternet(c: EnInternet, modifier: Modifier) {
+fun CaratulaDeInternet(c: EnInternet, modifier: Modifier, forma: Shape = RoundedCornerShape(4.dp), grande: Boolean = false) {
   val (fondo, tinta) = colorDe(c.artista ?: c.titulo, LocalTemaClaro.current)
-  Box(modifier.clip(RoundedCornerShape(4.dp)).background(fondo), contentAlignment = Alignment.Center) {
+  Box(modifier.clip(forma).background(fondo), contentAlignment = Alignment.Center) {
     Icon(Iconos.nota, null, Modifier.fillMaxSize(0.42f), tint = tinta)
-    c.imagen?.let { url -> AsyncImage(model = ImagenDeInternet(url), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+    c.imagen?.let { url ->
+      AsyncImage(
+        model = ImagenDeInternet(if (grande) imagenGrande(url) else url),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize(),
+      )
+    }
   }
 }
 

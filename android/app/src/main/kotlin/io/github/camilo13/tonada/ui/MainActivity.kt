@@ -351,9 +351,8 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
       snackbarHost = { SnackbarHost(avisos) },
       bottomBar = {
         Column {
-          val actual = estado.idActual?.let { id -> vista?.cancion(id) }
           TarjetaDeBajada()
-          MiniReproductor(controlador, estado, actual)
+          MiniReproductor(controlador, estado, estado.sonando(vista), vista?.canciones.orEmpty())
           NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
             Pestanas.forEach { (ruta, nombre, icono) ->
               NavigationBarItem(
@@ -402,9 +401,10 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
     ReproductorGrande(
       controlador,
       estado,
-      actual = estado.idActual?.let { id -> vista?.cancion(id) },
+      sonando = estado.sonando(vista),
       apagado = apagado,
       cancion = { id -> vista?.cancion(id) },
+      canciones = vista?.canciones.orEmpty(),
       avisos = avisos,
     )
    }
@@ -636,7 +636,7 @@ fun AvisoBateria() {
 
 /** El mini reproductor de abajo: la que suena, ♥, anterior, play, siguiente y el modo. */
 @Composable
-private fun MiniReproductor(controlador: MediaController?, estado: Estado, actual: Cancion?) {
+private fun MiniReproductor(controlador: MediaController?, estado: Estado, sonando: Sonando?, canciones: List<Cancion>) {
   val acciones = LocalAcciones.current
   Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
     Column {
@@ -648,12 +648,12 @@ private fun MiniReproductor(controlador: MediaController?, estado: Estado, actua
         // Tocar la canción abre el reproductor grande.
         Row(
           Modifier.weight(1f)
-            .clickable(enabled = actual != null, onClickLabel = "Abrir el reproductor") { acciones.reproductorAbierto = true }
+            .clickable(enabled = sonando != null, onClickLabel = "Abrir el reproductor") { acciones.reproductorAbierto = true }
             .padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
-        if (actual != null) {
-          Portada(actual, Modifier.size(44.dp))
+        if (sonando != null) {
+          PortadaDe(sonando, Modifier.size(44.dp))
           Spacer(Modifier.width(10.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -663,26 +663,29 @@ private fun MiniReproductor(controlador: MediaController?, estado: Estado, actua
             overflow = TextOverflow.Ellipsis,
             fontWeight = FontWeight.SemiBold,
           )
-          estado.artista?.let {
-            Text(
-              it,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+          val variante = MaterialTheme.colorScheme.onSurfaceVariant
+          if (sonando is Sonando.EnLinea) {
+            ArtistaDe(sonando, MaterialTheme.typography.bodySmall, variante)
+          } else {
+            estado.artista?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = variante) }
           }
         }
         }
         val listo = controlador != null
-        val favorita = actual?.favorita == true
-        Boton(
-          if (favorita) Iconos.corazonLleno else Iconos.corazon,
-          if (favorita) "Quitar de Me gusta" else "Me gusta",
-          activo = favorita,
-          habilitado = actual != null,
-        ) {
-          actual?.let(acciones::alternarFavorita)
+        // Las en línea no están en tu música: en vez del ♥ traen ⬇ para guardarlas.
+        if (sonando is Sonando.EnLinea) {
+          BotonGuardarEnLinea(sonando.cancion, canciones)
+        } else {
+          val actual = (sonando as? Sonando.Tuya)?.cancion
+          val favorita = actual?.favorita == true
+          Boton(
+            if (favorita) Iconos.corazonLleno else Iconos.corazon,
+            if (favorita) "Quitar de Me gusta" else "Me gusta",
+            activo = favorita,
+            habilitado = actual != null,
+          ) {
+            actual?.let(acciones::alternarFavorita)
+          }
         }
         Boton(Iconos.anterior, "Anterior", habilitado = listo && estado.hayCola) { acciones.anterior() }
         FilledIconButton(

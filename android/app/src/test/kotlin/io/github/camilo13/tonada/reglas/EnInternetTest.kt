@@ -37,6 +37,15 @@ class EnInternetTest {
   }
 
   @Test
+  fun `en el reproductor grande la caratula se pide de 544`() {
+    assertEquals(
+      "https://yt3.googleusercontent.com/abc=w544-h544-l90-rj",
+      imagenGrande("https://yt3.googleusercontent.com/abc=w240-h240-l90-rj"),
+    )
+    assertEquals("https://i.ytimg.com/vi/abc/hqdefault.jpg", imagenGrande("https://i.ytimg.com/vi/abc/hqdefault.jpg"))
+  }
+
+  @Test
   fun `lo que pasa ahora gana sobre lo que ya habia`() {
     val nada = emptySet<String>()
     assertEquals(EstadoEnInternet.PARA_GUARDAR, estadoEnInternet("a", false, nada, null, nada))

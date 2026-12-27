@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.scale
 import coil3.ImageLoader
+import coil3.SingletonImageLoader
 import coil3.asImage
 import coil3.compose.AsyncImage
 import coil3.decode.DataSource
@@ -33,11 +34,16 @@ import coil3.fetch.FetchResult
 import coil3.fetch.Fetcher
 import coil3.fetch.ImageFetchResult
 import coil3.key.Keyer
+import coil3.request.ImageRequest
 import coil3.request.Options
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
 import coil3.size.pxOrElse
+import coil3.toBitmap
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.uriDe
 import io.github.camilo13.tonada.reglas.tono
+import io.github.camilo13.tonada.youtube.EnInternet
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
@@ -117,7 +123,29 @@ suspend fun colorDelReproductor(contexto: Context, c: Cancion): Color {
         }.getOrNull()
       }
     }
-  if (promedio == null) return Color.hsl(tono(c.album ?: c.artista).toFloat(), 0.35f, 0.38f)
+  return colorDeFondo(promedio, c.album ?: c.artista)
+}
+
+/** Lo mismo con una canción en línea, con la carátula de YouTube Music (la misma que se ve, en pequeño). */
+suspend fun colorDelReproductor(contexto: Context, e: EnInternet): Color {
+  val promedio =
+    e.imagen?.let { url ->
+      runCatching {
+        val pedido = ImageRequest.Builder(contexto).data(ImagenDeInternet(url)).size(96, 96).allowHardware(false).build()
+        val imagen = (SingletonImageLoader.get(contexto).execute(pedido) as? SuccessResult)?.image ?: return@runCatching null
+        withContext(Dispatchers.Default) {
+          val chica = imagen.toBitmap().copy(Bitmap.Config.ARGB_8888, false).scale(12, 12)
+          val pixeles = IntArray(144).also { chica.getPixels(it, 0, 12, 0, 0, 12, 12) }
+          promedioVivo(pixeles)
+        }
+      }.getOrNull()
+    }
+  return colorDeFondo(promedio, e.artista ?: e.titulo)
+}
+
+/** El color del reproductor con el promedio de la carátula; sin carátula, uno fijo según [respaldo]. */
+private fun colorDeFondo(promedio: IntArray?, respaldo: String?): Color {
+  if (promedio == null) return Color.hsl(tono(respaldo).toFloat(), 0.35f, 0.38f)
   val hsl = FloatArray(3)
   ColorUtils.RGBToHSL(promedio[0], promedio[1], promedio[2], hsl)
   return Color.hsl(hsl[0], minOf(0.6f, hsl[1]), 0.42f)
