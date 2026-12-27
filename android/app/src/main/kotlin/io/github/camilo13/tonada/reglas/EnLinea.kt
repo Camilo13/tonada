@@ -87,3 +87,32 @@ fun enLineaDeTexto(texto: String?): List<EnInternet> =
     if (partes.size != 5) return@mapNotNull null
     enLineaRevisada(partes[0], partes[1], partes[2], partes[3].toLongOrNull(), partes[4].ifEmpty { null })
   }.distinctBy { it.id }
+
+/*
+ * Con datos móviles. Escuchar en línea gasta alrededor de 1 MB por minuto (el audio va a unos
+ * 160 kbps); en Ajustes → Internet se puede dejar solo para Wi-Fi. La primera vez con datos se
+ * avisa cuánto gasta.
+ */
+
+const val GASTO_EN_LINEA = "Escuchar en línea gasta alrededor de 1 MB por minuto: una canción son unos 4 MB."
+const val TEXTO_SOLO_CON_WIFI = "Estás con datos móviles, y escuchar en línea está solo para Wi-Fi."
+
+/** Lo que pasa al tocar una canción de «En internet» para escucharla. */
+enum class AlEscuchar {
+  ESCUCHAR,
+  /** La primera vez con datos móviles: antes se dice cuánto gasta. */
+  AVISAR_GASTO,
+  /** Con datos móviles y el ajuste apagado: en línea no suena. */
+  SOLO_CON_WIFI,
+}
+
+fun alEscucharEnLinea(conDatos: Boolean, permitidoConDatos: Boolean, yaAvisado: Boolean): AlEscuchar =
+  when {
+    !conDatos -> AlEscuchar.ESCUCHAR
+    !permitidoConDatos -> AlEscuchar.SOLO_CON_WIFI
+    !yaAvisado -> AlEscuchar.AVISAR_GASTO
+    else -> AlEscuchar.ESCUCHAR
+  }
+
+/** Si el reproductor puede pedir audio a YouTube ahora (también a mitad de canción). */
+fun puedeUsarLaRed(conDatos: Boolean, permitidoConDatos: Boolean): Boolean = !conDatos || permitidoConDatos

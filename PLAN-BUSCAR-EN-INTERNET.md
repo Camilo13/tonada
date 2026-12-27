@@ -66,7 +66,7 @@ arman encima de esto.
    vuelves).
 4. **Internet sí o no**: Tonada escucha los cambios de conexión. Sin internet esconde la
    sección y deja la línea «Sin internet: buscas solo en tu música».
-5. **Ajuste nuevo**, en *Ajustes → Internet*: «Escuchar en línea con datos móviles». Escuchar
+5. **Ajuste nuevo** (hecho), en *Ajustes → Internet*: «Escuchar en línea con datos móviles». Escuchar
    en línea gasta alrededor de **1 MB por minuto**; una canción guardada son unos 4 MB.
 
 ## Etapas

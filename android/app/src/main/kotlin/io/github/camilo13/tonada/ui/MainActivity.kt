@@ -76,6 +76,8 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -95,6 +97,7 @@ import io.github.camilo13.tonada.importar.Pregunta
 import io.github.camilo13.tonada.importar.pedidoDe
 import io.github.camilo13.tonada.reglas.Apagado
 import io.github.camilo13.tonada.reglas.Modo
+import io.github.camilo13.tonada.reglas.TEXTO_SOLO_CON_WIFI
 import io.github.camilo13.tonada.reglas.detalleYaLaTienes
 import io.github.camilo13.tonada.reglas.enlaceSeguro
 import io.github.camilo13.tonada.reglas.textoDespues
@@ -102,6 +105,7 @@ import io.github.camilo13.tonada.reglas.textoVersionLista
 import io.github.camilo13.tonada.reglas.textoVersionNueva
 import io.github.camilo13.tonada.reglas.textoYaLaTienes
 import io.github.camilo13.tonada.reproductor.Comandos
+import io.github.camilo13.tonada.youtube.FuenteDeYouTube
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -340,6 +344,7 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
     remember(navegador) {
       Acciones({ controladorActual }, biblioteca, alcance, navegador, avisar)
     }
+  AvisarSoloConWifi(controlador, acciones)
   RecibirCompartido(acciones, navegador, { controladorActual }, avisar)
   AvisarVersionNueva(avisos, avisar)
   PedirAvisos()
@@ -635,6 +640,28 @@ fun AvisoBateria() {
 }
 
 /** El mini reproductor de abajo: la que suena, ♥, anterior, play, siguiente y el modo. */
+/**
+ * Si lo que sonaba en línea se paró porque el celular está con datos móviles y escuchar en línea
+ * es solo para Wi-Fi (el reproductor no gasta datos ni a mitad de canción), se dice por qué.
+ */
+@Composable
+private fun AvisarSoloConWifi(controlador: MediaController?, acciones: Acciones) {
+  DisposableEffect(controlador, acciones) {
+    val oyente =
+      object : Player.Listener {
+        override fun onPlayerError(error: PlaybackException) {
+          if (error.errorCode != FuenteDeYouTube.ERROR_SOLO_CON_WIFI) return
+          acciones.decir(TEXTO_SOLO_CON_WIFI, 8_000, "Ajustes") {
+            acciones.reproductorAbierto = false
+            acciones.navegador.ir(Ruta.Ajustes)
+          }
+        }
+      }
+    controlador?.addListener(oyente)
+    onDispose { controlador?.removeListener(oyente) }
+  }
+}
+
 @Composable
 private fun MiniReproductor(controlador: MediaController?, estado: Estado, sonando: Sonando?, canciones: List<Cancion>) {
   val acciones = LocalAcciones.current

@@ -80,4 +80,23 @@ class EnLineaTest {
     assertEquals(emptyList<EnInternet>(), enLineaDeTexto(null))
     assertEquals(emptyList<EnInternet>(), enLineaDeTexto("basura\nmas\tbasura"))
   }
+
+  @Test
+  fun `con Wi-Fi siempre suena y con datos depende del ajuste`() {
+    // Con Wi-Fi (o sin cobrar por lo que se gasta), da igual el ajuste.
+    assertEquals(AlEscuchar.ESCUCHAR, alEscucharEnLinea(conDatos = false, permitidoConDatos = false, yaAvisado = false))
+    // Con datos y el ajuste prendido: la primera vez se avisa cuánto gasta, después ya no.
+    assertEquals(AlEscuchar.AVISAR_GASTO, alEscucharEnLinea(conDatos = true, permitidoConDatos = true, yaAvisado = false))
+    assertEquals(AlEscuchar.ESCUCHAR, alEscucharEnLinea(conDatos = true, permitidoConDatos = true, yaAvisado = true))
+    // Con datos y el ajuste apagado: no suena, aunque ya se haya avisado.
+    assertEquals(AlEscuchar.SOLO_CON_WIFI, alEscucharEnLinea(conDatos = true, permitidoConDatos = false, yaAvisado = true))
+    assertEquals(AlEscuchar.SOLO_CON_WIFI, alEscucharEnLinea(conDatos = true, permitidoConDatos = false, yaAvisado = false))
+  }
+
+  @Test
+  fun `el reproductor no gasta datos si el ajuste esta apagado`() {
+    assertTrue(puedeUsarLaRed(conDatos = false, permitidoConDatos = false))
+    assertTrue(puedeUsarLaRed(conDatos = true, permitidoConDatos = true))
+    assertFalse(puedeUsarLaRed(conDatos = true, permitidoConDatos = false))
+  }
 }

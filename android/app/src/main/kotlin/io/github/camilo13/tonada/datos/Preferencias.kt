@@ -39,12 +39,30 @@ data class Apariencia(
   val letra: TamanoLetra = TamanoLetra.MEDIANA,
 )
 
+/** Escuchar en línea: si puede con datos móviles (prendido de entrada) y si ya se avisó cuánto gasta. */
+data class AjustesEnLinea(val conDatos: Boolean = true, val avisado: Boolean = false)
+
 /** Lo que no va en la base: dónde iba y cómo se ve. Las canciones, ♥, conteos y listas viven en Room. */
 class Preferencias(private val contexto: Context) {
   val apariencia: Flow<Apariencia> =
     contexto.almacen.data
       .map { Apariencia(Tema.leer(it[TEMA]), Acento.leer(it[ACENTO]), TamanoLetra.leer(it[LETRA])) }
       .distinctUntilChanged()
+
+  val ajustesEnLinea: Flow<AjustesEnLinea> =
+    contexto.almacen.data.map { AjustesEnLinea(it[EN_LINEA_CON_DATOS] ?: true, it[AVISO_DE_DATOS] == true) }.distinctUntilChanged()
+
+  /** Elegirlo (en Ajustes o en el aviso) cuenta como avisado: ahí mismo dice cuánto gasta. */
+  suspend fun ponerEnLineaConDatos(si: Boolean) {
+    contexto.almacen.edit {
+      it[EN_LINEA_CON_DATOS] = si
+      it[AVISO_DE_DATOS] = true
+    }
+  }
+
+  suspend fun marcarAvisoDeDatos() {
+    contexto.almacen.edit { it[AVISO_DE_DATOS] = true }
+  }
 
   suspend fun ponerTema(t: Tema) {
     contexto.almacen.edit { it[TEMA] = t.clave }
@@ -131,5 +149,7 @@ class Preferencias(private val contexto: Context) {
     val VERSION_RECHAZADA = stringPreferencesKey("version_rechazada")
     val FILA = stringPreferencesKey("fila_de_bajadas")
     val EN_LINEA = stringPreferencesKey("cola_en_linea")
+    val EN_LINEA_CON_DATOS = booleanPreferencesKey("en_linea_con_datos")
+    val AVISO_DE_DATOS = booleanPreferencesKey("aviso_de_datos")
   }
 }
