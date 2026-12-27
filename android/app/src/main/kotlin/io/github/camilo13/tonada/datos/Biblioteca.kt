@@ -113,6 +113,15 @@ class Biblioteca(
       }
     }
 
+  /**
+   * Hace [bloque] sin que se sincronice en el medio: la papelera guarda el archivo recuperado y
+   * apunta su fila a él antes de que la sincronización lo vea (y lo tome por otra canción).
+   */
+  suspend fun <T> sinSincronizar(bloque: suspend () -> T): T = sincronizando.withLock { bloque() }
+
+  /** La fila [id] ahora es el archivo [numero]. Solo dentro de [sinSincronizar]. */
+  suspend fun apuntar(id: String, numero: Long, ruta: String, nombre: String, tamano: Long) = canciones.apuntar(id, numero, ruta, nombre, tamano)
+
   /** Avisa cuando Android cambia algo de la música del celular (llegó o se borró una canción). */
   fun cambios(): Flow<Unit> = callbackFlow {
     val observador =

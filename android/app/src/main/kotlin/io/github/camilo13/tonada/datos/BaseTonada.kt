@@ -34,6 +34,10 @@ interface CancionesDao {
   @Query("UPDATE canciones SET titulo = :titulo, artista = :artista, album = :album, editada = 1 WHERE id = :id")
   suspend fun editar(id: String, titulo: String, artista: String, album: String?)
 
+  /** Volvió de la papelera: la fila apunta al archivo nuevo y vuelve a estar, con su ♥ y sus listas. */
+  @Query("UPDATE canciones SET mediaStoreId = :numero, rutaRelativa = :ruta, nombreArchivo = :nombre, tamano = :tamano, disponible = 1 WHERE id = :id")
+  suspend fun apuntar(id: String, numero: Long, ruta: String, nombre: String, tamano: Long)
+
   @Query("UPDATE canciones SET reproducciones = reproducciones + 1, ultimaVez = :cuando WHERE id = :id")
   suspend fun registrarReproduccion(id: String, cuando: Long)
 

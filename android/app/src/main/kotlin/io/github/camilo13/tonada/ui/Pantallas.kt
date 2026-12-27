@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +32,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -60,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -67,6 +68,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.camilo13.tonada.contenedor
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.Resultados
 import io.github.camilo13.tonada.datos.Vista
@@ -74,9 +77,9 @@ import io.github.camilo13.tonada.datos.buscar
 import io.github.camilo13.tonada.reglas.formatoTamano
 import io.github.camilo13.tonada.reglas.letraDe
 import io.github.camilo13.tonada.reglas.plural
+import java.util.Calendar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.util.Calendar
 
 /**
  * Arriba de cada pestaña: el título grande, como la cabecera de la web, y a la derecha un botón.
@@ -311,6 +314,7 @@ private fun Titulo(texto: String) {
 @Composable
 fun PantallaBiblioteca(vista: Vista, margen: PaddingValues) {
   val acciones = LocalAcciones.current
+  val eliminadas by LocalContext.current.contenedor.papelera.eliminadas.collectAsStateWithLifecycle()
   val nav = acciones.navegador
   val pestana = nav.pestanaBiblioteca
   Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -368,6 +372,11 @@ fun PantallaBiblioteca(vista: Vista, margen: PaddingValues) {
             }
             item(key = "mas") {
               FilaEnlace("Las que más escuchas", plural(vista.masEscuchadas.size, "canción", "canciones"), { nav.ir(Ruta.Lista(Ruta.MAS)) }) { ArteDe(ArteEspecial.MAS, it) }
+            }
+            if (eliminadas.isNotEmpty()) {
+              item(key = "eliminadas") {
+                FilaEnlace("Eliminadas", "${plural(eliminadas.size, "canción", "canciones")} · se pueden recuperar", { acciones.capa = Capa.Eliminadas }) { ArteEliminadas(it) }
+              }
             }
             items(vista.listas, key = { it.lista.id }) { l ->
               FilaEnlace(l.lista.nombre, plural(l.canciones.size, "canción", "canciones"), { nav.ir(Ruta.Lista(l.lista.id)) }) { ArteDeLista(l.canciones, it) }

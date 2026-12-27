@@ -40,6 +40,12 @@ sealed interface Capa {
 
   /** «Detalles»: cuándo llegó, dónde está, en qué formato y si hay otras copias. */
   data class Detalles(val cancion: Cancion) : Capa
+
+  /** «Eliminar», con confirmación y una semana en la papelera. */
+  data class Eliminar(val cancion: Cancion) : Capa
+
+  /** Biblioteca → Listas → Eliminadas: las de la papelera, con «Recuperar». */
+  data object Eliminadas : Capa
 }
 
 /**
@@ -51,10 +57,18 @@ class Acciones(
   private val biblioteca: Biblioteca,
   private val alcance: CoroutineScope,
   val navegador: Navegador,
-  /** Muestra un aviso abajo por tantos milisegundos. */
-  private val avisar: (String, Long) -> Unit,
+  /** Muestra un aviso abajo por tantos milisegundos, con un botón si hay. */
+  private val avisar: (String, Long, String?, () -> Unit) -> Unit,
 ) {
-  private fun decir(texto: String, ms: Long = 3_500) = avisar(texto, ms)
+  fun decir(texto: String, ms: Long = 3_500, boton: String? = null, alTocar: () -> Unit = {}) = avisar(texto, ms, boton, alTocar)
+
+  /** La canción ya no está en el celular: sale de la cola (si sonaba, sigue la siguiente). */
+  fun sacarDeLaCola(id: String) {
+    val c = controlador() ?: return
+    for (i in c.mediaItemCount - 1 downTo 0) {
+      if (c.getMediaItemAt(i).mediaId == id) c.removeMediaItem(i)
+    }
+  }
 
   /** La canción cuyo menú (⋮) está abierto. */
   var menu by mutableStateOf<Cancion?>(null)

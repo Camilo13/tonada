@@ -9,6 +9,7 @@ import io.github.camilo13.tonada.actualizar.Actualizador
 import io.github.camilo13.tonada.avisos.Avisos
 import io.github.camilo13.tonada.datos.BaseTonada
 import io.github.camilo13.tonada.datos.Biblioteca
+import io.github.camilo13.tonada.datos.Papelera
 import io.github.camilo13.tonada.datos.Preferencias
 import io.github.camilo13.tonada.datos.Versiones
 import io.github.camilo13.tonada.importar.Importador
@@ -31,6 +32,7 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
   val base by lazy { BaseTonada.abrir(this) }
   val preferencias by lazy { Preferencias(this) }
   val biblioteca by lazy { Biblioteca(this, base, preferencias, alcance) }
+  val papelera by lazy { Papelera(this, biblioteca) }
   val avisos by lazy { Avisos(this).also { it.crearCanales() } }
   val importador by lazy { Importador(this, biblioteca, alcance, avisos) }
   val actualizador by lazy { Actualizador(this, Versiones(), preferencias, avisos) }
