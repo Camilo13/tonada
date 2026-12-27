@@ -45,6 +45,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -74,8 +75,13 @@ import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.Resultados
 import io.github.camilo13.tonada.datos.Vista
 import io.github.camilo13.tonada.datos.buscar
+import io.github.camilo13.tonada.datos.parecida
+import io.github.camilo13.tonada.reglas.EstadoEnInternet
+import io.github.camilo13.tonada.reglas.debeBuscarEnInternet
+import io.github.camilo13.tonada.reglas.estadoEnInternet
 import io.github.camilo13.tonada.reglas.formatoTamano
 import io.github.camilo13.tonada.reglas.letraDe
+import io.github.camilo13.tonada.reglas.nombreDeVideo
 import io.github.camilo13.tonada.reglas.plural
 import java.util.Calendar
 import kotlinx.coroutines.delay
@@ -220,10 +226,31 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
   // Se busca un instante después de dejar de escribir, como en la web.
   var consulta by remember { mutableStateOf(texto) }
   LaunchedEffect(texto) {
-    delay(150)
+    delay(BusquedaEnLinea.ESPERA_LOCAL_MS)
     consulta = texto.trim()
   }
   val r: Resultados = remember(consulta, vista) { buscar(consulta, vista.canciones, vista.artistas, vista.albumes, vista.listas) }
+
+  // «En internet»: canciones de YouTube Music, solo si hay conexión.
+  val contenedor = LocalContext.current.contenedor
+  val importador = contenedor.importador
+  val alcance = rememberCoroutineScope()
+  val hayInternet = rememberHayInternet()
+  val enLinea = remember { BusquedaEnLinea(contenedor.buscador, alcance) }
+  LaunchedEffect(consulta, hayInternet, enLinea.intento) { enLinea.buscar(consulta, hayInternet) }
+  val conInternet = hayInternet && debeBuscarEnInternet(consulta)
+  val guardadas by importador.guardadas.collectAsStateWithLifecycle()
+  val bajandoId by importador.bajandoId.collectAsStateWithLifecycle()
+  val fila by importador.fila.collectAsStateWithLifecycle()
+  val bajada by importador.bajada.collectAsStateWithLifecycle()
+  val deInternet = (enLinea.estado as? EnLinea.Listo)?.pagina?.canciones.orEmpty()
+  // Las que ya están en el celular, con el mismo nombre que les pondría Tonada al guardarlas.
+  val tuyas: Map<String, Cancion?> =
+    remember(deInternet, vista.canciones) { deInternet.associate { e -> e.id to parecida(vista.canciones, nombreDeVideo(e.titulo, e.artista).titulo, e.duracionMs) } }
+  val enFila = fila.map { it.id }.toSet()
+  val filas = deInternet.map { e -> FilaDeInternet(e, estadoEnInternet(e.id, tuyas[e.id] != null, guardadas, bajandoId, enFila), tuyas[e.id]) }
+  // Con «En internet» abajo, de las tuyas se ven unas pocas primero.
+  var todasLasTuyas by rememberSaveable(consulta) { mutableStateOf(false) }
 
   LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = margen) {
     item(key = "cabecera") { Cabecera("Buscar") }
@@ -250,9 +277,13 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
       )
     }
     when {
-      vista.canciones.isEmpty() ->
+      consulta.isEmpty() && vista.canciones.isEmpty() ->
         item(key = "vacio") {
-          Vacio(Iconos.buscar, "Todavía no hay canciones", "Cuando tengas música en el celular, aquí podrás buscarla por nombre, artista o álbum.")
+          Vacio(
+            Iconos.buscar,
+            "Todavía no hay canciones",
+            "Cuando tengas música en el celular, aquí podrás buscarla por nombre, artista o álbum. Con internet, también puedes buscarla en YouTube Music y guardarla.",
+          )
         }
       consulta.isEmpty() -> {
         val artistas = vista.artistas.sortedByDescending { it.canciones.size }.take(30)
@@ -264,6 +295,10 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
           }
         }
       }
+      r.vacio && conInternet ->
+        item(key = "nada") {
+          Text("No tienes «$consulta» en el celular.", Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
       r.vacio ->
         item(key = "nada") {
           Vacio(
@@ -282,9 +317,15 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
         if (r.canciones.isNotEmpty()) {
           val origen = "Búsqueda «$consulta»"
           val canciones = r.canciones.take(100)
-          item(key = "t-canciones") { Titulo("Canciones") }
-          itemsIndexed(canciones, key = { _, c -> "c:" + c.id }) { i, c ->
+          val recortar = conInternet && !todasLasTuyas && canciones.size > POCAS_TUYAS
+          item(key = "t-canciones") { Titulo(if (conInternet) "En tu celular" else "Canciones") }
+          itemsIndexed(if (recortar) canciones.take(POCAS_TUYAS) else canciones, key = { _, c -> "c:" + c.id }) { i, c ->
             FilaCancion(c, suena = c.id == estado.idActual, alTocar = { acciones.reproducir(canciones, i, origen) })
+          }
+          if (recortar) {
+            item(key = "c-todas") {
+              TextButton(onClick = { todasLasTuyas = true }, Modifier.padding(start = 4.dp)) { Text("Ver las ${canciones.size}") }
+            }
           }
         }
         if (r.albumes.isNotEmpty()) {
@@ -301,8 +342,41 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
         }
       }
     }
+    if (consulta.isNotEmpty()) {
+      if (conInternet) {
+        seccionEnInternet(
+          estado = enLinea.estado,
+          filas = filas,
+          fraccion = bajada?.fraccion,
+          alBoton = { f ->
+            when (f.estado) {
+              EstadoEnInternet.PARA_GUARDAR -> importador.guardarDeInternet(f.cancion.id, f.cancion.titulo)
+              EstadoEnInternet.EN_FILA,
+              EstadoEnInternet.BAJANDO -> importador.quitarDeFila(f.cancion.id)
+              EstadoEnInternet.GUARDADA,
+              EstadoEnInternet.YA_LA_TIENES -> Unit
+            }
+          },
+          alTocar = { f ->
+            val tuya = f.tuya
+            when {
+              // Lo que ya está en el celular suena; lo demás se guarda (escucharla en línea viene después).
+              tuya != null -> acciones.reproducir(listOf(tuya), 0, "Búsqueda «$consulta»")
+              f.estado == EstadoEnInternet.PARA_GUARDAR -> importador.guardarDeInternet(f.cancion.id, f.cancion.titulo)
+            }
+          },
+          reintentar = enLinea::reintentar,
+          verMas = enLinea::verMas,
+        )
+      } else if (!hayInternet && debeBuscarEnInternet(consulta)) {
+        item(key = "sin-internet") { CajaSinInternet() }
+      }
+    }
   }
 }
+
+/** Con «En internet» abajo, las de tu celular que se ven antes de «Ver las N». */
+private const val POCAS_TUYAS = 6
 
 @Composable
 private fun Titulo(texto: String) {

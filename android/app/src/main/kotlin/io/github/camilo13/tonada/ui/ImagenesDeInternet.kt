@@ -1,0 +1,54 @@
+package io.github.camilo13.tonada.ui
+
+import android.graphics.BitmapFactory
+import coil3.ImageLoader
+import coil3.asImage
+import coil3.decode.DataSource
+import coil3.fetch.FetchResult
+import coil3.fetch.Fetcher
+import coil3.fetch.ImageFetchResult
+import coil3.key.Keyer
+import coil3.request.Options
+import coil3.size.pxOrElse
+import io.github.camilo13.tonada.reglas.esImagenDeYouTube
+import io.github.camilo13.tonada.youtube.ConexionHttp
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
+
+/** La carátula de una canción de «En internet», por su dirección en YouTube. */
+data class ImagenDeInternet(val url: String)
+
+/**
+ * Baja las carátulas de «En internet» con la misma conexión que el resto de YouTube, sin otra
+ * librería. Solo de los servidores de imágenes de YouTube y nada más grande que [MAXIMO]. Coil
+ * las guarda en la memoria mientras la app está abierta; no se guardan en el celular.
+ */
+class ImagenDeInternetFetcher(private val dato: ImagenDeInternet, private val opciones: Options) : Fetcher {
+  override suspend fun fetch(): FetchResult {
+    if (!esImagenDeYouTube(dato.url)) throw IOException("No es una imagen de YouTube")
+    val bytes = runInterruptible(Dispatchers.IO) { conexion.todo(dato.url, MAXIMO) }
+    val ancho = opciones.size.width.pxOrElse { GRANDE }.coerceIn(1, GRANDE)
+    val alto = opciones.size.height.pxOrElse { GRANDE }.coerceIn(1, GRANDE)
+    val medidas = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, medidas)
+    var muestra = 1
+    while (medidas.outWidth / (muestra * 2) >= ancho && medidas.outHeight / (muestra * 2) >= alto) muestra *= 2
+    val imagen = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = muestra }) ?: throw IOException("Imagen dañada")
+    return ImageFetchResult(image = imagen.asImage(), isSampled = muestra > 1, dataSource = DataSource.NETWORK)
+  }
+
+  class Factory : Fetcher.Factory<ImagenDeInternet> {
+    override fun create(data: ImagenDeInternet, options: Options, imageLoader: ImageLoader): Fetcher = ImagenDeInternetFetcher(data, options)
+  }
+
+  class Llave : Keyer<ImagenDeInternet> {
+    override fun key(data: ImagenDeInternet, options: Options): String = "internet:${data.url}"
+  }
+
+  private companion object {
+    const val GRANDE = 480
+    const val MAXIMO = 1024 * 1024
+    val conexion = ConexionHttp()
+  }
+}

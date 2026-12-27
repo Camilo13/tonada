@@ -434,7 +434,7 @@ private fun Acerca() {
   val version = remember { runCatching { contexto.packageManager.getPackageInfo(contexto.packageName, 0).versionName }.getOrNull() }
   Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Text(
-      "Una tonada es una canción del campo. Esta app es tuya: no tiene publicidad, ni cuentas, ni rastreo. Las canciones viven en tu celular y nunca salen de él; Tonada solo usa internet para ver si hay una versión nueva.",
+      "Una tonada es una canción del campo. Esta app es tuya: no tiene publicidad, ni cuentas, ni rastreo. Las canciones viven en tu celular y nunca salen de él. Tonada usa internet solo para buscar y bajar de YouTube lo que le pides y para ver si hay una versión nueva.",
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     // El logo, del color que se eligió arriba.

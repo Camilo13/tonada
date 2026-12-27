@@ -1,0 +1,324 @@
+package io.github.camilo13.tonada.ui
+
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import io.github.camilo13.tonada.datos.Cancion
+import io.github.camilo13.tonada.reglas.ESPERA_PARA_BUSCAR_MS
+import io.github.camilo13.tonada.reglas.EstadoEnInternet
+import io.github.camilo13.tonada.reglas.SIN_INTERNET_TEXTO
+import io.github.camilo13.tonada.reglas.SIN_INTERNET_TITULO
+import io.github.camilo13.tonada.reglas.debeBuscarEnInternet
+import io.github.camilo13.tonada.reglas.formatoTiempo
+import io.github.camilo13.tonada.reglas.textoNadaEnInternet
+import io.github.camilo13.tonada.reglas.textoNoSeBusco
+import io.github.camilo13.tonada.youtube.BuscadorEnLinea
+import io.github.camilo13.tonada.youtube.EnInternet
+import io.github.camilo13.tonada.youtube.Motivo
+import io.github.camilo13.tonada.youtube.NoSePudo
+import io.github.camilo13.tonada.youtube.PaginaEnInternet
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
+
+/**
+ * Si el celular tiene internet que sirve (Android ya comprobó que llega a algún lado), y cambia
+ * solo cuando se va o vuelve la conexión.
+ */
+@Composable
+fun rememberHayInternet(): Boolean {
+  val contexto = LocalContext.current
+  val conexiones = remember { contexto.getSystemService(ConnectivityManager::class.java) }
+  var hay by remember { mutableStateOf(conexiones?.let { c -> c.getNetworkCapabilities(c.activeNetwork)?.let(::sirve) } ?: false) }
+  DisposableEffect(conexiones) {
+    val llamada =
+      object : ConnectivityManager.NetworkCallback() {
+        override fun onCapabilitiesChanged(network: Network, capacidades: NetworkCapabilities) {
+          hay = sirve(capacidades)
+        }
+
+        override fun onLost(network: Network) {
+          hay = false
+        }
+      }
+    val puesta = conexiones != null && runCatching { conexiones.registerDefaultNetworkCallback(llamada, Handler(Looper.getMainLooper())) }.isSuccess
+    onDispose { if (puesta) runCatching { conexiones?.unregisterNetworkCallback(llamada) } }
+  }
+  return hay
+}
+
+private fun sirve(c: NetworkCapabilities) =
+  c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+
+/** Cómo va «En internet» para lo que se escribió. */
+sealed interface EnLinea {
+  data object Nada : EnLinea
+
+  data object Buscando : EnLinea
+
+  data class Listo(val consulta: String, val pagina: PaginaEnInternet, val trayendoMas: Boolean = false, val falloMas: Boolean = false) : EnLinea
+
+  data class Fallo(val motivo: Motivo) : EnLinea
+}
+
+/** Lo que pasa en «En internet»: buscar cuando dejan de escribir, «Reintentar» y «Ver más». */
+@Stable
+class BusquedaEnLinea(private val buscador: BuscadorEnLinea, private val alcance: CoroutineScope) {
+  var estado by mutableStateOf<EnLinea>(EnLinea.Nada)
+    private set
+
+  /** Cambia con «Reintentar», para que la búsqueda vuelva a correr con lo mismo escrito. */
+  var intento by mutableIntStateOf(0)
+    private set
+
+  fun reintentar() {
+    intento++
+  }
+
+  /** Corre dentro de un LaunchedEffect: si cambian lo escrito, se cancela y empieza otra. */
+  suspend fun buscar(consulta: String, hayInternet: Boolean) {
+    if (!hayInternet || !debeBuscarEnInternet(consulta)) {
+      estado = EnLinea.Nada
+      return
+    }
+    buscador.yaBuscado(consulta)?.let {
+      estado = EnLinea.Listo(consulta, it)
+      return
+    }
+    estado = EnLinea.Buscando
+    // Buscar ya esperó un poco por las de tu celular; aquí se espera el resto.
+    delay(ESPERA_PARA_BUSCAR_MS - ESPERA_LOCAL_MS)
+    estado =
+      try {
+        EnLinea.Listo(consulta, runInterruptible(Dispatchers.IO) { buscador.buscar(consulta) })
+      } catch (e: NoSePudo) {
+        EnLinea.Fallo(e.motivo)
+      }
+  }
+
+  fun verMas() {
+    val e = estado as? EnLinea.Listo ?: return
+    if (e.trayendoMas || !e.pagina.hayMas) return
+    estado = e.copy(trayendoMas = true, falloMas = false)
+    alcance.launch {
+      val despues =
+        try {
+          e.copy(pagina = runInterruptible(Dispatchers.IO) { buscador.masDe(e.consulta, e.pagina) }, trayendoMas = false)
+        } catch (x: NoSePudo) {
+          e.copy(trayendoMas = false, falloMas = true)
+        }
+      // Si entretanto escribieron otra cosa, esto ya no va.
+      if ((estado as? EnLinea.Listo)?.consulta == e.consulta) estado = despues
+    }
+  }
+
+  companion object {
+    /** Lo que Buscar espera antes de buscar en tu celular (Pantallas.kt). */
+    const val ESPERA_LOCAL_MS = 150L
+  }
+}
+
+/** Lo que se ve de cada canción de internet, ya decidido en la pantalla. */
+class FilaDeInternet(val cancion: EnInternet, val estado: EstadoEnInternet, val tuya: Cancion?)
+
+/**
+ * La parte «En internet» de Buscar, después de lo de tu celular: el título, y según cómo vaya, las
+ * canciones, «Buscando…», el error con «Reintentar» o «Ver más».
+ */
+fun LazyListScope.seccionEnInternet(
+  estado: EnLinea,
+  filas: List<FilaDeInternet>,
+  fraccion: Float?,
+  alBoton: (FilaDeInternet) -> Unit,
+  alTocar: (FilaDeInternet) -> Unit,
+  reintentar: () -> Unit,
+  verMas: () -> Unit,
+) {
+  if (estado == EnLinea.Nada) return
+  item(key = "t-internet") { TituloEnInternet() }
+  when (estado) {
+    EnLinea.Nada -> Unit
+    EnLinea.Buscando -> item(key = "i-buscando") { Cargando("Buscando en internet…") }
+    is EnLinea.Fallo ->
+      item(key = "i-fallo") {
+        Column(Modifier.padding(start = 16.dp, end = 8.dp)) {
+          Text(textoNoSeBusco(estado.motivo), color = MaterialTheme.colorScheme.onSurfaceVariant)
+          TextButton(onClick = reintentar) { Text("Reintentar") }
+        }
+      }
+    is EnLinea.Listo -> {
+      if (filas.isEmpty()) {
+        item(key = "i-nada") {
+          Text(textoNadaEnInternet(estado.consulta), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+      }
+      items(filas, key = { "i:" + it.cancion.id }) { f -> FilaEnInternet(f, if (f.estado == EstadoEnInternet.BAJANDO) fraccion else null, { alTocar(f) }, { alBoton(f) }) }
+      when {
+        estado.trayendoMas -> item(key = "i-mas") { Cargando("Trayendo más…") }
+        estado.falloMas ->
+          item(key = "i-mas") {
+            Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+              Text("No se pudo traer más.", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+              TextButton(onClick = verMas) { Text("Reintentar") }
+            }
+          }
+        estado.pagina.hayMas -> item(key = "i-mas") { TextButton(onClick = verMas, Modifier.padding(start = 4.dp)) { Text("Ver más") } }
+      }
+    }
+  }
+}
+
+@Composable
+private fun TituloEnInternet() {
+  Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
+    Text("En internet", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+    Spacer(Modifier.width(10.dp))
+    Text("YouTube Music", Modifier.padding(bottom = 3.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+  }
+}
+
+@Composable
+private fun Cargando(texto: String) {
+  Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+    Spacer(Modifier.width(12.dp))
+    Text(texto, color = MaterialTheme.colorScheme.onSurfaceVariant)
+  }
+}
+
+/**
+ * Una canción de internet: su carátula, el nombre y el artista, y a la derecha lo que pasa con
+ * ella (⬇, «En fila», cuánto va, «Guardada» o «Ya la tienes»).
+ */
+@Composable
+private fun FilaEnInternet(f: FilaDeInternet, fraccion: Float?, alTocar: () -> Unit, alBoton: () -> Unit) {
+  val c = f.cancion
+  val variante = MaterialTheme.colorScheme.onSurfaceVariant
+  Row(
+    Modifier.fillMaxWidth()
+      .heightIn(min = 66.dp)
+      .clickable(onClick = alTocar, role = Role.Button)
+      .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    CaratulaDeInternet(c, Modifier.size(50.dp))
+    Spacer(Modifier.width(12.dp))
+    Column(Modifier.weight(1f)) {
+      Text(c.titulo, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+      Text(
+        listOfNotNull(c.artista, c.duracionMs.takeIf { it > 0 }?.let(::formatoTiempo)).joinToString(" · "),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        style = MaterialTheme.typography.bodySmall,
+        color = variante,
+      )
+    }
+    when (f.estado) {
+      EstadoEnInternet.PARA_GUARDAR ->
+        IconButton(onClick = alBoton) { Icon(Iconos.descargar, "Guardar «${c.titulo}» en tu música", tint = variante) }
+      EstadoEnInternet.EN_FILA -> Etiqueta(Iconos.reloj, "En fila", variante, "Quitar «${c.titulo}» de la fila", alBoton)
+      EstadoEnInternet.BAJANDO ->
+        IconButton(onClick = alBoton) {
+          Box(contentAlignment = Alignment.Center) {
+            val acento = MaterialTheme.colorScheme.primary
+            val pista = variante.copy(alpha = 0.25f)
+            if (fraccion == null) {
+              CircularProgressIndicator(Modifier.size(26.dp), color = acento, strokeWidth = 2.5.dp, trackColor = pista)
+            } else {
+              CircularProgressIndicator(progress = { fraccion }, Modifier.size(26.dp), color = acento, strokeWidth = 2.5.dp, trackColor = pista)
+            }
+            Icon(Iconos.cerrar, "Cancelar la bajada de «${c.titulo}»", Modifier.size(12.dp), tint = variante)
+          }
+        }
+      EstadoEnInternet.GUARDADA -> Etiqueta(Iconos.check, "Guardada", MaterialTheme.colorScheme.primary)
+      EstadoEnInternet.YA_LA_TIENES -> Etiqueta(null, "Ya la tienes", variante)
+    }
+  }
+}
+
+/** Un texto corto a la derecha de la fila, que se puede tocar si trae [alTocar]. */
+@Composable
+private fun Etiqueta(icono: ImageVector?, texto: String, color: Color, descripcion: String? = null, alTocar: (() -> Unit)? = null) {
+  val toque = if (alTocar != null) Modifier.clip(RoundedCornerShape(50)).clickable(onClick = alTocar, onClickLabel = descripcion, role = Role.Button) else Modifier
+  Row(toque.heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    if (icono != null) Icon(icono, null, Modifier.size(16.dp), tint = color)
+    Text(texto, color = color, style = MaterialTheme.typography.labelLarge)
+  }
+}
+
+/** La carátula que trae YouTube Music; mientras llega (o si no hay), el color y la nota de siempre. */
+@Composable
+private fun CaratulaDeInternet(c: EnInternet, modifier: Modifier) {
+  val (fondo, tinta) = colorDe(c.artista ?: c.titulo, LocalTemaClaro.current)
+  Box(modifier.clip(RoundedCornerShape(4.dp)).background(fondo), contentAlignment = Alignment.Center) {
+    Icon(Iconos.nota, null, Modifier.fillMaxSize(0.42f), tint = tinta)
+    c.imagen?.let { url -> AsyncImage(model = ImagenDeInternet(url), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+  }
+}
+
+/** Sin conexión: se busca solo en tu música, y se dice por qué no sale «En internet». */
+@Composable
+fun CajaSinInternet() {
+  Surface(
+    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    shape = MaterialTheme.shapes.medium,
+    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp),
+  ) {
+    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+      Icon(Iconos.sinInternet, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+      Spacer(Modifier.width(14.dp))
+      Column(Modifier.weight(1f)) {
+        Text(SIN_INTERNET_TITULO, fontWeight = FontWeight.SemiBold)
+        Text(SIN_INTERNET_TEXTO, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+    }
+  }
+}
