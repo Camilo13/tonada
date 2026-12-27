@@ -1,9 +1,12 @@
-**Tonada 2.4: busca en internet y guarda con un toque.**
+**Tonada 2.5: escucha en línea sin guardar.**
 
 **Instalar:** descarga `Tonada.apk` aquí abajo, ábrela y toca «Instalar». Si el celular pregunta, permite instalar apps desde Chrome o desde Archivos. Si ya tenías Tonada, se instala encima como una actualización: el mismo ícono, tus canciones, listas y ♥ se quedan.
 
-- **En internet**, en Buscar: con internet, debajo de lo que ya tienes salen canciones de YouTube Music con su carátula, el artista y cuánto duran. Toca ⬇ para guardarla en tu música, igual que si la compartieras desde YouTube, pero sin salir de Tonada. *Ver más* trae más.
-- **Ya la tienes**: si la canción ya está en tu celular, lo dice en vez del ⬇, y al tocarla suena la tuya.
-- **Una fila de bajadas**: puedes tocar ⬇ en varias; bajan una por una y la tarjeta dice cuál sigue. Toca «En fila» para quitar una, o el círculo de la que baja para cancelarla. Si el celular cierra Tonada a la mitad, al abrirla sigue con las que faltaban.
-- **Sin internet** Buscar busca solo en tu música y lo dice.
+- **Escuchar en línea**: en Buscar, toca una canción de «En internet» y suena sin guardarla; después siguen las demás de la lista. Las que ya tienes suenan del celular, sin gastar internet. Para quedarte con una, toca ⬇.
+- **Videos y mixes**: debajo de «En internet», elige «Videos y mixes» para buscar en los videos de YouTube. Ahí están los mixes, como «mix de cumbias».
+- **En línea en el reproductor**: el mini, el grande y la cola dicen «En línea», con la carátula de YouTube, y traen ⬇ para guardarla mientras suena.
+- **Con datos móviles**: escuchar en línea gasta alrededor de 1 MB por minuto. La primera vez con datos, Tonada te pregunta. En Ajustes → Internet puedes dejarlo solo para Wi-Fi.
+- **Si se va el internet**, suena lo que alcanzó a cargar, se queda donde iba y te avisa; «Reintentar» sigue desde ahí.
+- **Cargando**: mientras trae el audio, el botón ▶ da vueltas. Tócalo para pausar.
+- Lo que escuchas en línea no cuenta para «Las que más escuchas».
 - Necesita Android 8 o más nuevo.
