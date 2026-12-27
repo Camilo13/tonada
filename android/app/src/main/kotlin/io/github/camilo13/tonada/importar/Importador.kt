@@ -226,7 +226,7 @@ class Importador(
     }
   }
 
-  private val youtube = DesdeYouTube(contexto, contexto.contenedor.direcciones, ::escribir, ::hayEspacio) { bajadaAhora.value = it }
+  private val youtube = DesdeYouTube(contexto, contexto.contenedor.direcciones, contexto.contenedor.cacheEnLinea, ::escribir, ::hayEspacio) { bajadaAhora.value = it }
 
   @Volatile private var trabajoDeYouTube: Job? = null
 

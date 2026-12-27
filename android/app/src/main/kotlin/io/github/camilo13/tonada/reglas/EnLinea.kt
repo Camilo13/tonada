@@ -109,6 +109,11 @@ const val TEXTO_SOLO_CON_WIFI = "Estás con datos móviles, y escuchar en línea
 const val TEXTO_SE_FUE_EL_INTERNET = "Se fue el internet y la canción en línea se detuvo."
 const val TEXTO_CONEXION_LENTA = "La conexión está muy lenta y la canción en línea se detuvo."
 
+/** En Ajustes → Internet: cuánto ocupa lo que ya sonó en línea ([ocupa] ya con formato, o null si no hay nada). */
+fun textoLoQueSono(ocupa: String?): String =
+  if (ocupa == null) "Nada por ahora. Lo que escuchas en línea se guarda un tiempo, hasta 150\u00A0MB, para que repetirlo no gaste internet."
+  else "Ocupa $ocupa. Repetirlo no gasta internet, y ⬇ lo guarda al momento. Pasados 150\u00A0MB se borra solo lo más viejo."
+
 /** Lo que pasa al tocar una canción de «En internet» para escucharla. */
 enum class AlEscuchar {
   ESCUCHAR,

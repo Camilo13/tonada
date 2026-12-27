@@ -22,6 +22,7 @@ import io.github.camilo13.tonada.reglas.CONEXION_LENTA_SIGO
 import io.github.camilo13.tonada.reglas.ESPERANDO_TURNO
 import io.github.camilo13.tonada.reglas.textoEnPausa
 import io.github.camilo13.tonada.youtube.BajadaPorPartes
+import io.github.camilo13.tonada.youtube.CacheEnLinea
 import io.github.camilo13.tonada.youtube.ConexionHttp
 import io.github.camilo13.tonada.youtube.DireccionesDeAudio
 import io.github.camilo13.tonada.youtube.LectorDeYouTube
@@ -74,6 +75,8 @@ internal class DesdeYouTube(
   private val contexto: Context,
   /** Las mismas lecturas que usa escuchar en línea: bajar la que suena no le pregunta a YouTube. */
   private val direcciones: DireccionesDeAudio,
+  /** Lo que ya sonó en línea: si sonó entera, se guarda de ahí sin bajarla. */
+  private val yaSono: CacheEnLinea?,
   private val escribir: suspend (String, Formato, (ParcelFileDescriptor) -> Unit) -> Long,
   private val hayEspacio: (Long) -> Boolean,
   private val avance: (Bajada?) -> Unit,
@@ -134,7 +137,9 @@ internal class DesdeYouTube(
     val temporal = File(contexto.cacheDir, "youtube-$id.webm")
     try {
       bajando = id
-      bajar(video, temporal, titulo)
+      val trabajo = currentCoroutineContext()
+      val deLoQueSono = runInterruptible { yaSono?.copiar(id, video.audio.bytes, temporal) { trabajo.isActive } == true }
+      if (!deLoQueSono) bajar(video, temporal, titulo)
       currentCoroutineContext().ensureActive()
       avance(Bajada("Guardando «$titulo»…", null))
       val caratula = runInterruptible { lector.imagen(video) }?.let(::cuadrada)

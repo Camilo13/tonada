@@ -35,6 +35,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -81,8 +82,11 @@ import io.github.camilo13.tonada.reglas.Tema
 import io.github.camilo13.tonada.reglas.formatoDuracionLarga
 import io.github.camilo13.tonada.reglas.formatoTamano
 import io.github.camilo13.tonada.reglas.plural
+import io.github.camilo13.tonada.reglas.textoLoQueSono
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Ajustes, como en la web: el modo de la pantalla, el color de la app, el tamaño de la letra, si
@@ -119,7 +123,12 @@ fun PantallaAjustes(vista: Vista, apariencia: Apariencia, sinRestriccion: Boolea
     }
     item(key = "bateria") { Seccion("Con la pantalla apagada") { Bateria(sinRestriccion) } }
     item(key = "avisos") { Seccion("Avisos") { Notificaciones() } }
-    item(key = "internet") { Seccion("Internet") { EnLineaConDatos() } }
+    item(key = "internet") {
+      Seccion("Internet") {
+        EnLineaConDatos()
+        LoQueSonoEnLinea()
+      }
+    }
     item(key = "musica") { Seccion("Tu música") { TuMusica(vista) } }
     item(key = "acerca") { Seccion("Acerca de Tonada") { Acerca() } }
   }
@@ -426,6 +435,35 @@ private fun EnLineaConDatos() {
     Spacer(Modifier.width(16.dp))
     // El toque lo recibe toda la fila; el interruptor solo lo muestra.
     Switch(checked = ajustes.conDatos, onCheckedChange = null)
+  }
+}
+
+/** Cuánto ocupa lo que ya sonó en línea, con «Borrar». */
+@Composable
+private fun LoQueSonoEnLinea() {
+  val cache = LocalContext.current.contenedor.cacheEnLinea
+  val alcance = rememberCoroutineScope()
+  var ocupa by remember { mutableStateOf<Long?>(null) }
+  LaunchedEffect(cache) { ocupa = withContext(Dispatchers.IO) { cache.ocupa() } }
+  Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Text("Lo que ya sonó en línea", fontWeight = FontWeight.SemiBold)
+      Text(textoLoQueSono(ocupa?.takeIf { it > 0 }?.let(::formatoTamano)), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Spacer(Modifier.width(8.dp))
+    TextButton(
+      onClick = {
+        alcance.launch {
+          ocupa = withContext(Dispatchers.IO) {
+            cache.borrar()
+            cache.ocupa()
+          }
+        }
+      },
+      enabled = (ocupa ?: 0L) > 0L,
+    ) {
+      Text("Borrar", fontWeight = FontWeight.Bold)
+    }
   }
 }
 

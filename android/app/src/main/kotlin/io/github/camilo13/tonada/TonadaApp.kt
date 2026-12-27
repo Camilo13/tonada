@@ -16,6 +16,7 @@ import io.github.camilo13.tonada.importar.Importador
 import io.github.camilo13.tonada.ui.CaratulaFetcher
 import io.github.camilo13.tonada.ui.ImagenDeInternetFetcher
 import io.github.camilo13.tonada.youtube.BuscadorEnLinea
+import io.github.camilo13.tonada.youtube.CacheEnLinea
 import io.github.camilo13.tonada.youtube.DireccionesDeAudio
 import io.github.camilo13.tonada.youtube.Guardia
 import io.github.camilo13.tonada.youtube.LectorDeYouTube
@@ -59,6 +60,9 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
 
   /** Lo que se lee de YouTube para escuchar en línea o bajar: una sola vez por canción, mientras sirve. */
   val direcciones by lazy { DireccionesDeAudio(LectorDeYouTube()::leer, guardia, File(cacheDir, "lecturas")) }
+
+  /** Lo que sonó en línea, guardado un tiempo (hasta 150 MB): volver a oírlo no gasta internet. */
+  val cacheEnLinea by lazy { CacheEnLinea(this) }
   val actualizador by lazy { Actualizador(this, Versiones(), preferencias, avisos) }
 
   // Las carátulas de tu música salen de los archivos del celular. De internet solo se bajan las

@@ -85,7 +85,7 @@ class ServicioDeBajada : Service() {
       NotificationCompat.Builder(this, CANAL)
         .setSmallIcon(android.R.drawable.stat_sys_download)
         .setContentTitle(b.texto)
-        .setContentText("Sigue aunque salgas de Tonada")
+        .setContentText(b.nota ?: "Sigue aunque salgas de Tonada")
         .setProgress(100, ((b.fraccion ?: 0f) * 100).toInt(), b.fraccion == null)
         .setOngoing(true)
         .setOnlyAlertOnce(true)

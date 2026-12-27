@@ -461,7 +461,8 @@ private fun TarjetaDeBajada() {
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
       Text(b.texto, color = texto, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
       val despues = textoDespues(fila.filter { it.id != bajandoId }.map { it.titulo })
-      Text(despues ?: "Sigue aunque salgas de Tonada", color = texto.copy(alpha = 0.75f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      // Si pasa algo (la conexión lenta, el turno con YouTube), eso primero: la fila puede esperar.
+      Text(b.nota ?: despues ?: "Sigue aunque salgas de Tonada", color = texto.copy(alpha = 0.75f), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
       val f = b.fraccion
       val pista = texto.copy(alpha = 0.15f)
       if (f == null) {

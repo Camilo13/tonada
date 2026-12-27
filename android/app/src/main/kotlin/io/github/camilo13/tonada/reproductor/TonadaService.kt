@@ -11,6 +11,8 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.CommandButton
@@ -37,9 +39,11 @@ import io.github.camilo13.tonada.reglas.idEnLinea
 import io.github.camilo13.tonada.reglas.puedeUsarLaRed
 import io.github.camilo13.tonada.reglas.tramoDeLaCola
 import io.github.camilo13.tonada.ui.MainActivity
-import io.github.camilo13.tonada.youtube.hayRed
+import io.github.camilo13.tonada.reglas.videoEnLinea
 import io.github.camilo13.tonada.youtube.FuenteDeYouTube
+import io.github.camilo13.tonada.youtube.Prioridad
 import io.github.camilo13.tonada.youtube.conDatosMoviles
+import io.github.camilo13.tonada.youtube.hayRed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -78,6 +82,7 @@ class TonadaService : MediaLibraryService() {
    */
   @Volatile private var enLineaConDatos: Boolean? = null
   private var guardadoPeriodico: Job? = null
+  private var dejarLista: Job? = null
 
   override fun onCreate() {
     super.onCreate()
@@ -89,12 +94,18 @@ class TonadaService : MediaLibraryService() {
         )
         .setHandleAudioBecomingNoisy(true) // pausa al desconectar los audífonos
         .setWakeMode(C.WAKE_MODE_LOCAL) // el celular no se duerme a mitad de canción
+        // 2 minutos por delante en vez de 50 s: un Wi-Fi que falla a ratos no corta la canción en
+        // línea. Empieza a sonar con 1 s cargado. Las del celular leen del archivo: no cambia nada.
+        .setLoadControl(
+          DefaultLoadControl.Builder()
+            .setBufferDurationsMs(POR_DELANTE_MS, POR_DELANTE_MS, PARA_EMPEZAR_MS, PARA_SEGUIR_MS)
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .build()
+        )
         // Los archivos del celular como siempre; tonada-yt:// (en línea) lo lee FuenteDeYouTube.
         // Cualquier otra dirección de internet va también ahí, y esa no la abre.
         .setMediaSourceFactory(
-          DefaultMediaSourceFactory(
-              DefaultDataSource.Factory(this, FuenteDeYouTube.Factory(contenedor.direcciones, puedeUsarLaRed = ::redPermitida, hayRed = { hayRed(applicationContext) }))
-            )
+          DefaultMediaSourceFactory(DefaultDataSource.Factory(this, enLineaConCache()))
             .setLoadErrorHandlingPolicy(FuenteDeYouTube.Reintentos())
         )
         .build()
@@ -116,12 +127,14 @@ class TonadaService : MediaLibraryService() {
       object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
           if (isPlaying) empezarGuardado() else detenerGuardado()
+          if (isPlaying) programarLaSiguiente()
         }
 
         // Mientras suena una en línea, el Wi-Fi tampoco se duerme con la pantalla apagada. Con
         // las del celular no hace falta, y así no gasta batería de más.
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
           jugador.setWakeMode(if (esEnLinea(mediaItem?.mediaId)) C.WAKE_MODE_NETWORK else C.WAKE_MODE_LOCAL)
+          programarLaSiguiente()
         }
       }
     )
@@ -181,6 +194,16 @@ class TonadaService : MediaLibraryService() {
   // ---------- Notificación ----------
 
   private fun idActual(): String? = jugador.currentMediaItem?.mediaId
+
+  /**
+   * Lo en línea pasa primero por lo que ya sonó (CacheEnLinea): si está, suena de ahí sin
+   * internet; lo que falta se le pide a YouTube y queda guardado.
+   */
+  private fun enLineaConCache(): CacheDataSource.Factory {
+    val cache = contenedor.cacheEnLinea.cache
+    val youtube = FuenteDeYouTube.Factory(contenedor.direcciones, puedeUsarLaRed = ::redPermitida, hayRed = { hayRed(applicationContext) }, cache = cache)
+    return CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(youtube).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+  }
 
   /** Antes de cada pedido de audio en línea: con datos móviles, solo si el ajuste lo deja. */
   private fun redPermitida(): UsoDeLaRed {
@@ -247,6 +270,33 @@ class TonadaService : MediaLibraryService() {
     guardadoPeriodico?.cancel()
     guardadoPeriodico = null
     guardar()
+  }
+
+  /**
+   * A los 20 s de sonar una canción, si la siguiente es en línea, se le pregunta ya a YouTube por
+   * ella: «Siguiente» suena en 1 o 2 s en vez de esperar la lectura. Solo si la red se puede usar
+   * (Wi-Fi, o datos si se dejaron) y si la guardia tiene lugar; si no, se lee al llegar, como antes.
+   */
+  private fun programarLaSiguiente() {
+    dejarLista?.cancel()
+    val indice = jugador.currentMediaItemIndex
+    dejarLista =
+      alcance.launch {
+        delay(DEJAR_LISTA_MS)
+        if (!jugador.isPlaying || jugador.currentMediaItemIndex != indice) return@launch
+        val siguiente = jugador.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET } ?: return@launch
+        val video = videoEnLinea(jugador.getMediaItemAt(siguiente).mediaId) ?: return@launch
+        val direcciones = contenedor.direcciones
+        if (direcciones.yaLeido(video)) return@launch
+        contenedor.alcance.launch(Dispatchers.IO) {
+          if (redPermitida() != UsoDeLaRed.PUEDE) return@launch
+          try {
+            direcciones.video(video, Prioridad.PREVIA)
+          } catch (e: Exception) {
+            // Sin turno, sin internet o lo que sea: se lee al llegar, como antes.
+          }
+        }
+      }
   }
 
   /**
@@ -509,5 +559,12 @@ class TonadaService : MediaLibraryService() {
     const val RAIZ = "raiz"
     /** Ningún control necesita meter más de esto de una vez (un álbum, una lista larga). */
     const val MAXIMO_A_LA_VEZ = 5_000
+
+    const val POR_DELANTE_MS = 120_000
+    const val PARA_EMPEZAR_MS = 1_000
+    const val PARA_SEGUIR_MS = 3_000
+
+    /** Cuánto suena una antes de preguntar por la siguiente: si la saltan antes, no se gasta. */
+    const val DEJAR_LISTA_MS = 20_000L
   }
 }
