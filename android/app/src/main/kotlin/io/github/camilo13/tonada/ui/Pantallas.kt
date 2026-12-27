@@ -417,8 +417,12 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
  * suenan del celular, sin gastar internet.
  */
 private fun escucharDeInternet(acciones: Acciones, filas: List<FilaDeInternet>, f: FilaDeInternet, consulta: String) {
-  val items = filas.map { it.tuya?.comoItem() ?: it.cancion.comoItem() }
-  acciones.reproducirItems(items, filas.indexOf(f).coerceAtLeast(0), "En internet: «$consulta»")
+  // Por id y no por la fila: las filas se arman de nuevo cada vez que se dibuja la pantalla, y la
+  // pregunta de los datos móviles responde con las de después. Si ya no está, suena ella sola.
+  val desde = filas.indexOfFirst { it.cancion.id == f.cancion.id }
+  val lista = if (desde >= 0) filas else listOf(f)
+  val items = lista.map { it.tuya?.comoItem() ?: it.cancion.comoItem() }
+  acciones.reproducirItems(items, desde.coerceAtLeast(0), "En internet: «$consulta»")
 }
 
 /** Con «En internet» abajo, las de tu celular que se ven antes de «Ver las N». */
