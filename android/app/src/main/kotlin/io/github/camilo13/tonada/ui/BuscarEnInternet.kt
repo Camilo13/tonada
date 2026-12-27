@@ -135,7 +135,12 @@ sealed interface EnLinea {
 
 /** Lo que pasa en «En internet»: buscar cuando dejan de escribir, «Reintentar» y «Ver más». */
 @Stable
-class BusquedaEnLinea(private val buscador: BuscadorEnLinea, private val alcance: CoroutineScope) {
+class BusquedaEnLinea(
+  private val buscador: BuscadorEnLinea,
+  private val alcance: CoroutineScope,
+  /** Lo que dice Android justo antes de cada pedido: sin red no se le pregunta nada a YouTube. */
+  private val hayRed: () -> Boolean = { true },
+) {
   var estado by mutableStateOf<EnLinea>(EnLinea.Nada)
     private set
 
@@ -160,6 +165,11 @@ class BusquedaEnLinea(private val buscador: BuscadorEnLinea, private val alcance
     estado = EnLinea.Buscando
     // Buscar ya esperó un poco por las de tu celular; aquí se espera el resto.
     delay(ESPERA_PARA_BUSCAR_MS - ESPERA_LOCAL_MS)
+    // La red pudo irse mientras escribían (el aviso de Android llega con un poco de atraso).
+    if (!hayRed()) {
+      estado = EnLinea.Fallo(Motivo.SIN_INTERNET)
+      return
+    }
     estado =
       try {
         EnLinea.Listo(consulta, runInterruptible(Dispatchers.IO) { buscador.buscar(consulta, t) }, tipo = t)
@@ -171,6 +181,10 @@ class BusquedaEnLinea(private val buscador: BuscadorEnLinea, private val alcance
   fun verMas() {
     val e = estado as? EnLinea.Listo ?: return
     if (e.trayendoMas || !e.pagina.hayMas) return
+    if (!hayRed()) {
+      estado = e.copy(falloMas = true)
+      return
+    }
     estado = e.copy(trayendoMas = true, falloMas = false)
     alcance.launch {
       val despues =

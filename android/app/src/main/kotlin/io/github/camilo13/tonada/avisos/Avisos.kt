@@ -14,6 +14,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import io.github.camilo13.tonada.R
+import io.github.camilo13.tonada.contenedor
 import io.github.camilo13.tonada.importar.Pregunta
 import io.github.camilo13.tonada.reglas.DETALLE_VERSION_LISTA
 import io.github.camilo13.tonada.reglas.detalleYaLaTienes
@@ -144,6 +145,7 @@ class Avisos(private val contexto: Context) {
     val abrir = Intent(contexto, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     return NotificationCompat.Builder(contexto, canal)
       .setSmallIcon(R.drawable.aviso)
+      .setColor(contexto.contenedor.acento.claro.toInt())
       .setContentTitle(titulo)
       .setAutoCancel(true)
       .setContentIntent(PendingIntent.getActivity(contexto, PEDIDO_ABRIR, abrir, BANDERAS))

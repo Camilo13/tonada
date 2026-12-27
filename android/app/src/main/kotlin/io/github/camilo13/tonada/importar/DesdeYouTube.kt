@@ -12,14 +12,14 @@ import androidx.core.graphics.get
 import androidx.core.graphics.scale
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.parecida
+import io.github.camilo13.tonada.reglas.CONEXION_LENTA_SIGO
+import io.github.camilo13.tonada.reglas.ESPERANDO_TURNO
 import io.github.camilo13.tonada.reglas.Formato
 import io.github.camilo13.tonada.reglas.enlaceDeVideo
 import io.github.camilo13.tonada.reglas.nombreDeVideo
 import io.github.camilo13.tonada.reglas.nombreParaGuardar
 import io.github.camilo13.tonada.reglas.porcentaje
 import io.github.camilo13.tonada.reglas.textoBajando
-import io.github.camilo13.tonada.reglas.CONEXION_LENTA_SIGO
-import io.github.camilo13.tonada.reglas.ESPERANDO_TURNO
 import io.github.camilo13.tonada.reglas.textoEnPausa
 import io.github.camilo13.tonada.youtube.BajadaPorPartes
 import io.github.camilo13.tonada.youtube.CacheEnLinea

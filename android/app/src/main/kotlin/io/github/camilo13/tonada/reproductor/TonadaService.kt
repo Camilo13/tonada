@@ -38,8 +38,8 @@ import io.github.camilo13.tonada.reglas.esEnLinea
 import io.github.camilo13.tonada.reglas.idEnLinea
 import io.github.camilo13.tonada.reglas.puedeUsarLaRed
 import io.github.camilo13.tonada.reglas.tramoDeLaCola
-import io.github.camilo13.tonada.ui.MainActivity
 import io.github.camilo13.tonada.reglas.videoEnLinea
+import io.github.camilo13.tonada.ui.MainActivity
 import io.github.camilo13.tonada.youtube.FuenteDeYouTube
 import io.github.camilo13.tonada.youtube.Prioridad
 import io.github.camilo13.tonada.youtube.conDatosMoviles

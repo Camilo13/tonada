@@ -519,17 +519,20 @@ private fun Acerca() {
   }
 }
 
-/** Una nota con ícono, en verde si es una buena noticia, como .nota-exito de la web. */
+/**
+ * Una nota con ícono, del color de la app si es una buena noticia (como .nota-exito de la web,
+ * que era verde): con el acento en Rosa, la buena noticia también es rosa.
+ */
 @Composable
 private fun Nota(icono: androidx.compose.ui.graphics.vector.ImageVector, texto: String, exito: Boolean) {
   val claro = LocalTemaClaro.current
-  val verde = if (claro) Color(0xFF136C3A) else Color(0xFF6FD99B)
-  val color = if (exito) verde else MaterialTheme.colorScheme.onSurfaceVariant
+  val bueno = colorAcentoTexto
+  val color = if (exito) bueno else MaterialTheme.colorScheme.onSurfaceVariant
   Row(
     Modifier.fillMaxWidth()
       .padding(horizontal = 16.dp)
       .clip(RoundedCornerShape(12.dp))
-      .background(if (exito) verde.copy(alpha = if (claro) 0.10f else 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh)
+      .background(if (exito) bueno.copy(alpha = if (claro) 0.10f else 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh)
       .padding(14.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {

@@ -99,10 +99,10 @@ import io.github.camilo13.tonada.importar.pedidoDe
 import io.github.camilo13.tonada.reglas.Apagado
 import io.github.camilo13.tonada.reglas.GASTO_EN_LINEA
 import io.github.camilo13.tonada.reglas.Modo
+import io.github.camilo13.tonada.reglas.TEXTO_CONEXION_LENTA
 import io.github.camilo13.tonada.reglas.TEXTO_SE_FUE_EL_INTERNET
 import io.github.camilo13.tonada.reglas.TEXTO_SOLO_CON_WIFI
 import io.github.camilo13.tonada.reglas.UsoDeLaRed
-import io.github.camilo13.tonada.reglas.TEXTO_CONEXION_LENTA
 import io.github.camilo13.tonada.reglas.avisoDePausa
 import io.github.camilo13.tonada.reglas.detalleYaLaTienes
 import io.github.camilo13.tonada.reglas.enlaceSeguro
