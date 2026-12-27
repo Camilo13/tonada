@@ -15,12 +15,14 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import io.github.camilo13.tonada.contenedor
 import io.github.camilo13.tonada.importar.Bajada
+import io.github.camilo13.tonada.reglas.textoBajando
 import io.github.camilo13.tonada.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
 
@@ -46,8 +48,11 @@ class ServicioDeBajada : Service() {
     if (mirando == null) {
       mirando =
         alcance.launch {
-          // Una vez por segundo basta para la notificación.
-          importador.bajada.sample(1_000).collect { b -> if (b == null) terminar() else mostrar(b) }
+          // Una vez por segundo basta para la notificación. Entre una canción de la fila y la
+          // siguiente no hay bajada por un instante: el servicio sigue, para que Android no lo corte.
+          combine(importador.bajada, importador.fila) { b, fila -> b ?: if (fila.isEmpty()) null else Bajada(textoBajando(null, null), null) }
+            .sample(1_000)
+            .collect { b -> if (b == null) terminar() else mostrar(b) }
         }
     }
     if (ahora == null) terminar()

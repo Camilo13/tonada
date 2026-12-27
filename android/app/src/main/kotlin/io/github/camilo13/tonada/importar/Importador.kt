@@ -20,17 +20,20 @@ import androidx.core.content.ContextCompat
 import io.github.camilo13.tonada.avisos.Avisos
 import io.github.camilo13.tonada.datos.Biblioteca
 import io.github.camilo13.tonada.datos.Cancion
+import io.github.camilo13.tonada.datos.Preferencias
 import io.github.camilo13.tonada.datos.nombreYArtista
 import io.github.camilo13.tonada.datos.puedeLeerMusica
 import io.github.camilo13.tonada.datos.yaLaConvirtio
 import io.github.camilo13.tonada.datos.yaLaTiene
 import io.github.camilo13.tonada.reglas.BYTES_PARA_RECONOCER
+import io.github.camilo13.tonada.reglas.EnFila
 import io.github.camilo13.tonada.reglas.NO_ES_DE_YOUTUBE
 import io.github.camilo13.tonada.reglas.NO_HAY_ESPACIO
 import io.github.camilo13.tonada.reglas.SE_CANCELO
 import io.github.camilo13.tonada.reglas.VIDEO_QUE_NO_SE_PUEDE
 import io.github.camilo13.tonada.reglas.YOUTUBE_CAMBIO
 import io.github.camilo13.tonada.reglas.YOUTUBE_PIDE_COMPROBAR
+import io.github.camilo13.tonada.reglas.enlaceDeVideo
 import io.github.camilo13.tonada.reglas.idDeVideo
 import io.github.camilo13.tonada.reglas.sinInternet
 import io.github.camilo13.tonada.reglas.textoBajando
@@ -50,6 +53,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.ByteBuffer
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -67,21 +71,35 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Lo que la pantalla tiene que mostrar mientras llega lo compartido y cuando termina. */
-/** Un video de YouTube que ya estaba: [enlace] para bajarlo igual, [titulo] el del video. */
-data class Pregunta(val enlace: String, val titulo: String, val cancion: Cancion)
+/**
+ * Un video de YouTube que ya estaba: [enlace] para bajarlo igual, [titulo] el del video.
+ * [deBuscar]: lo pidieron con ⬇ en Buscar, y si dicen que sí vuelve a la fila.
+ */
+data class Pregunta(val enlace: String, val titulo: String, val cancion: Cancion, val deBuscar: Boolean = false)
 
+/** Lo que la pantalla tiene que mostrar mientras llega lo compartido y cuando termina. */
 sealed interface Evento {
   data class Guardando(val texto: String) : Evento
 
-  /** Empezó a bajar un video de YouTube; cómo va está en [Importador.bajada]. */
-  data object Bajando : Evento
+  /**
+   * Empezó a bajar un video de YouTube; cómo va está en [Importador.bajada]. Lo compartido lleva
+   * a Inicio ([irAlInicio]); lo de Buscar no saca a la persona de donde está.
+   */
+  data class Bajando(val irAlInicio: Boolean) : Evento
 
   /**
    * [cancion] es la que suena con «Escuchar» (o enseguida, si era «Abrir con»). Si se cortó el
-   * internet, [reintentar] trae el enlace para el botón «Reintentar».
+   * internet, [reintentar] trae el enlace para el botón «Reintentar» ([reintentarEnFila] si lo
+   * pidieron desde Buscar: vuelve a la fila).
    */
-  data class Listo(val texto: String, val ms: Long, val cancion: Cancion?, val abrir: Boolean, val reintentar: String? = null) : Evento
+  data class Listo(
+    val texto: String,
+    val ms: Long,
+    val cancion: Cancion?,
+    val abrir: Boolean,
+    val reintentar: String? = null,
+    val reintentarEnFila: EnFila? = null,
+  ) : Evento
 
   /** Tocaron «Escuchar» en la notificación: suena enseguida, con el reproductor grande. */
   data class Escuchar(val cancion: Cancion) : Evento
@@ -95,6 +113,7 @@ sealed interface Evento {
 class Importador(
   private val contexto: Context,
   private val biblioteca: Biblioteca,
+  private val preferencias: Preferencias,
   private val alcance: CoroutineScope,
   private val avisos: Avisos,
 ) {
@@ -115,12 +134,71 @@ class Importador(
   /** Un video que ya estaba en la música: la tarjeta pregunta si bajarlo igual. */
   val pregunta: StateFlow<Pregunta?> = preguntaAhora
 
+  private val filaAhora = MutableStateFlow<List<EnFila>>(emptyList())
+
+  /** Lo que se pidió con ⬇ en Buscar y no ha terminado, en orden (la que baja va primero). */
+  val fila: StateFlow<List<EnFila>> = filaAhora
+
+  private val bajandoAhora = MutableStateFlow<String?>(null)
+
+  /** El id del video que baja ahora, o null. */
+  val bajandoId: StateFlow<String?> = bajandoAhora
+
+  private val guardadasAhora = MutableStateFlow<Set<String>>(emptySet())
+
+  /** Los videos que se guardaron desde que se abrió Tonada: en Buscar dicen «Guardada». */
+  val guardadas: StateFlow<Set<String>> = guardadasAhora
+
+  /**
+   * ⬇ en Buscar: a la fila, y baja cuando le toque. Si ya estaba en la fila, no pasa nada. Con
+   * [forzar] se baja aunque ya la tengan (dijeron «Bajarla igual»).
+   */
+  fun guardarDeInternet(id: String, titulo: String, forzar: Boolean = false) {
+    synchronized(filaAhora) {
+      if (filaAhora.value.any { it.id == id }) return
+      filaAhora.value = filaAhora.value + EnFila(id, titulo)
+    }
+    recordarFila()
+    recibir(Pedido(emptyList(), abrir = false, texto = enlaceDeVideo(id), forzar = forzar, desdeBuscar = true))
+  }
+
+  /** Tocaron la que baja (se cancela) o una que espera (sale de la fila sin bajar). */
+  fun quitarDeFila(id: String) {
+    if (bajandoAhora.value == id) {
+      cancelarBajada()
+      return
+    }
+    sacarDeFila(id)
+  }
+
+  private fun sacarDeFila(id: String) {
+    synchronized(filaAhora) { filaAhora.value = filaAhora.value.filterNot { it.id == id } }
+    recordarFila()
+  }
+
+  private val guardandoFila = Mutex()
+
+  /** Siempre la última: si dos cambios llegan juntos, gana el más nuevo. */
+  private fun recordarFila() {
+    alcance.launch(Dispatchers.IO) { guardandoFila.withLock { preferencias.guardarFila(filaAhora.value) } }
+  }
+
+  private val reanudada = AtomicBoolean(false)
+
+  /** Al abrir: lo que quedó en la fila (HiOS cerró Tonada a la mitad) vuelve a bajar. Una vez por proceso. */
+  fun reanudarFila() {
+    if (!reanudada.compareAndSet(false, true)) return
+    alcance.launch(Dispatchers.IO) { preferencias.leerFila().forEach { guardarDeInternet(it.id, it.titulo) } }
+  }
+
   /** «Bajarla igual» o «No» en la tarjeta. */
   fun responder(bajar: Boolean) {
     val p = preguntaAhora.value ?: return
     preguntaAhora.value = null
     avisos.quitarPregunta()
-    if (bajar) recibir(Pedido(emptyList(), abrir = false, texto = p.enlace, forzar = true))
+    if (!bajar) return
+    val id = idDeVideo(p.enlace)
+    if (p.deBuscar && id != null) guardarDeInternet(id, p.titulo, forzar = true) else recibir(Pedido(emptyList(), abrir = false, texto = p.enlace, forzar = true))
   }
 
   /**
@@ -178,7 +256,7 @@ class Importador(
       return
     }
     if (p.texto != null) {
-      procesarEnlace(p.texto, p.forzar)
+      procesarEnlace(p.texto, p.forzar, p.desdeBuscar)
       return
     }
     // Sin el permiso de la música no se lee la biblioteca: se guarda igual y se verá al darlo.
@@ -229,19 +307,28 @@ class Importador(
     canal.trySend(Evento.Listo(aviso.texto, aviso.ms, cancion.takeIf { aviso.escuchar }, p.abrir))
   }
 
-  /** Un enlace compartido (de la app de YouTube): se baja la canción y se guarda como las demás. */
-  private suspend fun procesarEnlace(texto: String, forzar: Boolean) {
-    // Llegó otro: la pregunta de antes ya no aplica.
-    preguntaAhora.value = null
-    avisos.quitarPregunta()
+  /**
+   * Un enlace compartido (de la app de YouTube) o una canción de Buscar ([desdeBuscar]): se baja
+   * la canción y se guarda como las demás.
+   */
+  private suspend fun procesarEnlace(texto: String, forzar: Boolean, desdeBuscar: Boolean) {
     val id = idDeVideo(texto)
     if (id == null) {
       canal.trySend(Evento.Listo(NO_ES_DE_YOUTUBE, 8_000, null, false))
       return
     }
+    // La quitaron de la fila mientras esperaba su turno.
+    val enFila = filaAhora.value.firstOrNull { it.id == id }
+    if (desdeBuscar && enFila == null) return
+    // Compartieron otro: la pregunta de antes ya no aplica. Lo de la fila no la quita.
+    if (!desdeBuscar) {
+      preguntaAhora.value = null
+      avisos.quitarPregunta()
+    }
     bajadaAhora.value = Bajada(textoBajando(null, null), null)
+    bajandoAhora.value = id
     trabajoDeYouTube = currentCoroutineContext()[Job]
-    canal.trySend(Evento.Bajando)
+    canal.trySend(Evento.Bajando(irAlInicio = !desdeBuscar))
     // Para que siga aunque salgan de Tonada y Android la mande al fondo.
     ServicioDeBajada.empezar(contexto)
     try {
@@ -259,6 +346,7 @@ class Importador(
       val evento: Evento? =
         when (r) {
           is Resultado.Guardada -> {
+            guardadasAhora.value = guardadasAhora.value + id
             val nueva =
               if (leer) {
                 biblioteca.sincronizar()
@@ -270,13 +358,18 @@ class Importador(
             Evento.Listo(aviso.texto, aviso.ms, nueva, false)
           }
           is Resultado.Tenia -> {
-            preguntaAhora.value = Pregunta(texto, r.titulo, r.cancion)
+            preguntaAhora.value = Pregunta(texto, r.titulo, r.cancion, deBuscar = desdeBuscar)
             null
           }
           Resultado.SinEspacio -> Evento.Listo(NO_HAY_ESPACIO, 8_000, null, false)
           is Resultado.Fallo ->
             when (r.motivo) {
-              Motivo.SIN_INTERNET -> Evento.Listo(sinInternet(r.titulo), 12_000, null, false, reintentar = texto)
+              Motivo.SIN_INTERNET ->
+                if (enFila != null) {
+                  Evento.Listo(sinInternet(r.titulo), 12_000, null, false, reintentarEnFila = enFila)
+                } else {
+                  Evento.Listo(sinInternet(r.titulo), 12_000, null, false, reintentar = texto)
+                }
               Motivo.NO_SE_PUEDE -> Evento.Listo(VIDEO_QUE_NO_SE_PUEDE, 10_000, null, false)
               Motivo.ROBOT -> Evento.Listo(YOUTUBE_PIDE_COMPROBAR, 10_000, null, false)
               Motivo.CAMBIO -> Evento.Listo(YOUTUBE_CAMBIO, 12_000, null, false)
@@ -301,6 +394,8 @@ class Importador(
     } finally {
       trabajoDeYouTube = null
       bajadaAhora.value = null
+      bajandoAhora.value = null
+      if (desdeBuscar) sacarDeFila(id)
     }
   }
 
