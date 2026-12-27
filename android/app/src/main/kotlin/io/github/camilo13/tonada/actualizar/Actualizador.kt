@@ -14,12 +14,14 @@ import io.github.camilo13.tonada.avisos.Avisos
 import io.github.camilo13.tonada.datos.Preferencias
 import io.github.camilo13.tonada.datos.Versiones
 import io.github.camilo13.tonada.reglas.DatosDeApk
+import io.github.camilo13.tonada.reglas.SUFIJO_A_MEDIAS
 import io.github.camilo13.tonada.reglas.VersionNueva
 import io.github.camilo13.tonada.reglas.esActualizacion
 import io.github.camilo13.tonada.reglas.esEnlaceDeApk
 import io.github.camilo13.tonada.reglas.nombreDeApk
 import io.github.camilo13.tonada.reglas.sobra
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -96,7 +98,7 @@ class Actualizador(
     candado.withLock {
       withContext(Dispatchers.IO) {
         val nueva = versiones.consultar(BuildConfig.VERSION_NAME)
-        limpiar()
+        limpiar(nueva?.version)
         if (nueva == null) return@withContext null
         lista(nueva.version)?.let { return@withContext Novedad.Lista(nueva.version, it) }
         val soloEnlace = Novedad.Nueva(nueva.version, nueva.enlace)
@@ -120,15 +122,15 @@ class Actualizador(
 
   private suspend fun bajar(nueva: VersionNueva): Novedad? {
     carpeta.mkdirs()
-    val parte = File(carpeta, nombreDeApk(nueva.version) + ".parte")
+    val parte = File(carpeta, nombreDeApk(nueva.version) + SUFIJO_A_MEDIAS)
     val final = File(carpeta, nombreDeApk(nueva.version))
     try {
       if (!descargar(nueva.enlace, parte)) return null
     } catch (e: IOException) {
-      // Se cortó el Wi-Fi o GitHub no respondió: mañana (o con el próximo Wi-Fi) otra vez.
-      Log.i(TAG, "No se pudo bajar la versión nueva (${e.javaClass.simpleName})")
-      parte.delete()
-      RevisorDiario.conWifi(contexto, esperaMs = TimeUnit.HOURS.toMillis(1))
+      // Se cortó el Wi-Fi, GitHub no respondió o HiOS congeló la app: lo bajado se queda y la
+      // próxima vuelta (en media hora con Wi-Fi, o al abrir) sigue desde ahí.
+      Log.i(TAG, "No se pudo bajar la versión nueva (${e.javaClass.simpleName}: ${e.message})")
+      RevisorDiario.conWifi(contexto, esperaMs = TimeUnit.MINUTES.toMillis(30))
       return null
     }
     if (!sirve(parte)) {
@@ -145,28 +147,52 @@ class Actualizador(
     return Novedad.Lista(nueva.version, final)
   }
 
+  /**
+   * Baja [enlace] en [destino]. Si ya hay un pedazo, le pide a GitHub solo lo que falta (Range):
+   * en el TECNO HiOS congela las apps en segundo plano a los pocos segundos, y así cada vuelta
+   * avanza un poco. true si quedó entera; IOException si se cortó (lo bajado se queda).
+   */
   private fun descargar(enlace: String, destino: File): Boolean {
+    val ya = if (destino.isFile) destino.length() else 0L
     val conexion = URL(enlace).openConnection() as HttpURLConnection
     try {
       conexion.connectTimeout = 15_000
       conexion.readTimeout = 30_000
       conexion.instanceFollowRedirects = true
       conexion.setRequestProperty("User-Agent", "Tonada")
-      if (conexion.responseCode != HttpURLConnection.HTTP_OK) return false
-      if (conexion.contentLengthLong > MAXIMO_BYTES) return false
+      if (ya > 0) conexion.setRequestProperty("Range", "bytes=$ya-")
+      val codigo = conexion.responseCode
+      if (codigo == RANGO_NO_SIRVE) {
+        // Lo que había no corresponde (ya estaba entera, o es de otra APK): desde cero la próxima.
+        destino.delete()
+        throw IOException("GitHub no tiene lo que faltaba desde el byte $ya")
+      }
+      // GitHub con problemas: como un corte, se intenta otra vez en un rato.
+      if (codigo >= HttpURLConnection.HTTP_INTERNAL_ERROR) throw IOException("GitHub respondió $codigo")
+      val sigue = ya > 0 && codigo == HttpURLConnection.HTTP_PARTIAL
+      if (codigo != HttpURLConnection.HTTP_OK && !sigue) return false
+      val desde = if (sigue) ya else 0L
+      val largo = conexion.contentLengthLong
+      val total = if (largo >= 0) desde + largo else -1L
+      if (total > MAXIMO_BYTES) return false
+      var hechos = desde
       conexion.inputStream.use { entrada ->
-        destino.outputStream().use { salida ->
+        FileOutputStream(destino, sigue).use { salida ->
           val pedazo = ByteArray(64 * 1024)
-          var total = 0L
           while (true) {
             val n = entrada.read(pedazo)
             if (n < 0) break
-            total += n
-            if (total > MAXIMO_BYTES) return false
+            hechos += n
+            if (hechos > MAXIMO_BYTES) {
+              destino.delete()
+              return false
+            }
             salida.write(pedazo, 0, n)
           }
         }
       }
+      // Si el internet se cae sin error, llega menos de lo que dijo GitHub: es un corte más.
+      if (total >= 0 && hechos < total) throw IOException("Llegaron $hechos de $total bytes")
       return true
     } finally {
       conexion.disconnect()
@@ -197,9 +223,15 @@ class Actualizador(
     return DatosDeApk(p.packageName, PackageInfoCompat.getLongVersionCode(p), huellas.toSet())
   }
 
-  /** Las de versiones ya instaladas (o más viejas) y lo que quedó a medias. */
-  private fun limpiar() {
-    carpeta.listFiles()?.forEach { if (sobra(it.name, BuildConfig.VERSION_NAME)) it.delete() }
+  /**
+   * Las de versiones ya instaladas (o más viejas) y, si se sabe cuál es la nueva, las de otras
+   * versiones. Lo que va bajando de la nueva se queda, para seguir desde ahí.
+   */
+  private fun limpiar(vigente: String?) {
+    val suyas = vigente?.let { setOf(nombreDeApk(it), nombreDeApk(it) + SUFIJO_A_MEDIAS) }
+    carpeta.listFiles()?.forEach { f ->
+      if (sobra(f.name, BuildConfig.VERSION_NAME) || (suyas != null && f.name !in suyas)) f.delete()
+    }
   }
 
   /** Wi-Fi (o cualquier red que no se cobre por lo que se baja). */
@@ -212,6 +244,8 @@ class Actualizador(
     const val TAG = "TonadaVersiones"
     const val CARPETA = "versiones"
     const val TIPO_APK = "application/vnd.android.package-archive"
+    /** 416: lo que se pidió desde la mitad no existe. */
+    const val RANGO_NO_SIRVE = 416
     /** La APK pesa unos 4 MB; más de 64 sería algo raro. */
     const val MAXIMO_BYTES = 64L shl 20
   }
