@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import io.github.camilo13.tonada.datos.Cancion
+import io.github.camilo13.tonada.reglas.BUSCAR_EN_VIDEOS
 import io.github.camilo13.tonada.reglas.ESPERA_PARA_BUSCAR_MS
 import io.github.camilo13.tonada.reglas.EstadoEnInternet
 import io.github.camilo13.tonada.reglas.GASTO_EN_LINEA
@@ -64,6 +65,7 @@ import io.github.camilo13.tonada.reglas.debeBuscarEnInternet
 import io.github.camilo13.tonada.reglas.formatoTiempo
 import io.github.camilo13.tonada.reglas.idEnLinea
 import io.github.camilo13.tonada.reglas.imagenGrande
+import io.github.camilo13.tonada.reglas.textoNadaEnCanciones
 import io.github.camilo13.tonada.reglas.textoNadaEnInternet
 import io.github.camilo13.tonada.reglas.textoNoSeBusco
 import io.github.camilo13.tonada.youtube.BuscadorEnLinea
@@ -235,7 +237,14 @@ fun LazyListScope.seccionEnInternet(
     is EnLinea.Listo -> {
       if (filas.isEmpty()) {
         item(key = "i-nada") {
-          Text(textoNadaEnInternet(estado.consulta), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+          if (estado.tipo == TipoDeBusqueda.CANCIONES) {
+            Column(Modifier.padding(start = 16.dp, end = 8.dp)) {
+              Text(textoNadaEnCanciones(estado.consulta), color = MaterialTheme.colorScheme.onSurfaceVariant)
+              TextButton(onClick = { alElegir(TipoDeBusqueda.VIDEOS) }) { Text(BUSCAR_EN_VIDEOS) }
+            }
+          } else {
+            Text(textoNadaEnInternet(estado.consulta), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
         }
       }
       items(filas, key = { "i:" + it.cancion.id }) { f ->
