@@ -61,10 +61,17 @@ class BuscadorEnLinea(conexion: ConexionHttp = ConexionHttp()) {
 
   fun buscar(texto: String, tipo: TipoDeBusqueda = TipoDeBusqueda.CANCIONES): PaginaEnInternet {
     yaBuscado(texto, tipo)?.let { return it }
-    val pagina = pedir { SearchInfo.getInfo(ServiceList.YouTube, consulta(texto, tipo)).let { PaginaEnInternet(canciones(it.relatedItems, tipo), it.nextPage) } }
-    synchronized(this) { recientes[llave(texto, tipo)] = Guardada(pagina, System.currentTimeMillis()) }
+    var pagina = primera(texto, tipo)
+    // YouTube a veces responde sin nada a una búsqueda que sí tiene (en el TECNO pasó con «mix
+    // de cumbias» en canciones, que en el PC trae 30): se pregunta una vez más.
+    if (pagina.canciones.isEmpty()) pagina = primera(texto, tipo)
+    // Lo vacío no se guarda: así, al volver, se vuelve a preguntar.
+    if (pagina.canciones.isNotEmpty()) synchronized(this) { recientes[llave(texto, tipo)] = Guardada(pagina, System.currentTimeMillis()) }
     return pagina
   }
+
+  private fun primera(texto: String, tipo: TipoDeBusqueda): PaginaEnInternet =
+    pedir { SearchInfo.getInfo(ServiceList.YouTube, consulta(texto, tipo)).let { PaginaEnInternet(canciones(it.relatedItems, tipo), it.nextPage) } }
 
   /** Las siguientes de [antes], sin repetir ninguna de las que ya se ven. */
   fun masDe(texto: String, antes: PaginaEnInternet, tipo: TipoDeBusqueda = TipoDeBusqueda.CANCIONES): PaginaEnInternet {

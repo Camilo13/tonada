@@ -92,5 +92,10 @@ fun textoNoSeBusco(motivo: Motivo): String =
 
 fun textoNadaEnInternet(consulta: String) = "No salió nada en internet para «${consulta.trim()}»."
 
+/** En canciones no salió nada: puede estar en los videos (los mixes casi siempre). */
+fun textoNadaEnCanciones(consulta: String) = "No salió nada en canciones para «${consulta.trim()}»."
+
+const val BUSCAR_EN_VIDEOS = "Buscar en videos y mixes"
+
 const val SIN_INTERNET_TITULO = "Sin internet"
 const val SIN_INTERNET_TEXTO = "Buscas solo en tu música. Cuando vuelva la conexión, aparece «En internet» otra vez."

@@ -147,7 +147,10 @@ El plan completo está en `PLAN-BUSCAR-EN-INTERNET.md`; esto es la Etapa A (busc
   «Canciones» (YouTube Music, `MUSIC_SONGS`, lo de siempre) o «Videos y mixes» (videos de
   YouTube, `VIDEOS`, sin directos ni «shorts»). Los mixes de DJ casi nunca están en las canciones
   de YouTube Music. Cada tipo se guarda aparte en las búsquedas recientes. Suenan en línea y se
-  guardan igual que una canción (un mix de 40 min son unos 40 MB).
+  guardan igual que una canción (un mix de 40 min son unos 40 MB). YouTube a veces responde sin nada a
+  una búsqueda que sí tiene (pasó en el TECNO con «mix de cumbias» en canciones): se pregunta una vez
+  más, lo vacío no se guarda en las recientes, y si en canciones no sale nada se ofrece «Buscar en
+  videos y mixes».
 - **Cargando** (`IconoPlayPausa` en `ui/Reproductor.kt`, `cargandoDe` en `ui/Conexion.kt`):
   con ▶ pedido y el reproductor en `STATE_BUFFERING` (`Estado.cargando`), el botón del mini y
   del grande da vueltas en vez del ⏸ (sale a los 500 ms, para no parpadear con las del celular)
