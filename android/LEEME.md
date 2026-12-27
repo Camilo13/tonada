@@ -130,8 +130,20 @@ El plan completo está en `PLAN-BUSCAR-EN-INTERNET.md`; esto es la Etapa A (busc
 - Las carátulas de internet las baja `ui/ImagenesDeInternet.kt` con la misma conexión de
   YouTube, solo de `ytimg.com`, `googleusercontent.com` y `ggpht.com` por https, de 1 MB como
   mucho y sin guardarlas en el celular (solo en la memoria mientras la app está abierta).
-- Pruebas: `reglas/EnInternetTest.kt` siempre; la búsqueda de verdad está en
-  `YouTubeEnVivoTest` (con `TONADA_EN_VIVO=1`).
+- **Escuchar en línea** (Etapa B, en curso): tocar una canción de «En internet» pone a sonar
+  esa lista desde ella, sin guardarla (las que ya tienes suenan del celular). En la cola van
+  con el id `yt:` + el del video y la dirección `tonada-yt://ID` (`reglas/EnLinea.kt`), que solo
+  abre `youtube/FuenteDeYouTube.kt`: al sonar pide a YouTube la dirección del audio
+  (`DireccionesDeAudio`, guardada mientras sirve, unas 6 horas) y la lee por pedazos de 1 MB
+  (`LecturaPorPedazos`); si vence a la mitad (403), pide otra y sigue. Sin internet, el
+  reproductor reintenta solo y luego pasa a la siguiente.
+- El servicio acepta canciones en línea solo de la propia Tonada, y cualquier otra dirección de
+  internet que le llegue no la abre. Las en línea no cuentan como escuchadas ni tienen ♥; con
+  una en línea sonando, el Wi-Fi no se duerme (`WAKE_MODE_NETWORK`). Al cerrar Tonada se
+  guardan su nombre y su imagen (`cola_en_linea`), y al volver la dirección se pide de nuevo.
+- Pruebas: `reglas/EnInternetTest.kt`, `reglas/EnLineaTest.kt` y
+  `youtube/LecturaPorPedazosTest.kt` siempre; la búsqueda y escuchar por pedazos de verdad están
+  en `YouTubeEnVivoTest` (con `TONADA_EN_VIVO=1`).
 
 ## Detalles, Eliminar y avisos
 

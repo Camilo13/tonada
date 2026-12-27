@@ -83,6 +83,7 @@ import io.github.camilo13.tonada.reglas.formatoTamano
 import io.github.camilo13.tonada.reglas.letraDe
 import io.github.camilo13.tonada.reglas.nombreDeVideo
 import io.github.camilo13.tonada.reglas.plural
+import io.github.camilo13.tonada.reproductor.comoItem
 import java.util.Calendar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -347,6 +348,7 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
         seccionEnInternet(
           estado = enLinea.estado,
           filas = filas,
+          suena = estado.idActual,
           fraccion = bajada?.fraccion,
           alBoton = { f ->
             when (f.estado) {
@@ -358,12 +360,10 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
             }
           },
           alTocar = { f ->
-            val tuya = f.tuya
-            when {
-              // Lo que ya está en el celular suena; lo demás se guarda (escucharla en línea viene después).
-              tuya != null -> acciones.reproducir(listOf(tuya), 0, "Búsqueda «$consulta»")
-              f.estado == EstadoEnInternet.PARA_GUARDAR -> importador.guardarDeInternet(f.cancion.id, f.cancion.titulo)
-            }
+            // Suenan las de «En internet» desde la que tocaron: en línea, sin guardarlas. Las que ya
+            // tienes suenan del celular, sin gastar internet.
+            val items = filas.map { it.tuya?.comoItem() ?: it.cancion.comoItem() }
+            acciones.reproducirItems(items, filas.indexOf(f), "En internet: «$consulta»")
           },
           reintentar = enLinea::reintentar,
           verMas = enLinea::verMas,

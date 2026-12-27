@@ -13,8 +13,11 @@ import io.github.camilo13.tonada.reglas.EnFila
 import io.github.camilo13.tonada.reglas.Modo
 import io.github.camilo13.tonada.reglas.TamanoLetra
 import io.github.camilo13.tonada.reglas.Tema
+import io.github.camilo13.tonada.reglas.enLineaComoTexto
+import io.github.camilo13.tonada.reglas.enLineaDeTexto
 import io.github.camilo13.tonada.reglas.filaComoTexto
 import io.github.camilo13.tonada.reglas.filaDeTexto
+import io.github.camilo13.tonada.youtube.EnInternet
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -24,9 +27,10 @@ private val Context.almacen by preferencesDataStore(name = "tonada")
 
 /**
  * Dónde iba la música: para seguir ahí al abrir de nuevo o al reanudar desde el panel. La cola
- * son ids de canción (las colas que guardó la Etapa 1 traen números de MediaStore).
+ * son ids de canción (las colas que guardó la Etapa 1 traen números de MediaStore). Las que
+ * sonaban en línea van en la cola como «yt:…», con su nombre y su imagen en [enLinea].
  */
-data class DondeIba(val cola: List<String>, val indice: Int, val posicionMs: Long, val modo: Modo)
+data class DondeIba(val cola: List<String>, val indice: Int, val posicionMs: Long, val modo: Modo, val enLinea: List<EnInternet> = emptyList())
 
 /** Cómo se ve la app: el modo de la pantalla, el color y el tamaño de la letra (Ajustes). */
 data class Apariencia(
@@ -96,6 +100,7 @@ class Preferencias(private val contexto: Context) {
       p[INDICE] = d.indice
       p[POSICION] = d.posicionMs
       p[MODO] = d.modo.name
+      if (d.enLinea.isEmpty()) p.remove(EN_LINEA) else p[EN_LINEA] = enLineaComoTexto(d.enLinea)
     }
   }
 
@@ -108,6 +113,7 @@ class Preferencias(private val contexto: Context) {
       indice = (p[INDICE] ?: 0).coerceIn(0, cola.lastIndex),
       posicionMs = (p[POSICION] ?: 0L).coerceAtLeast(0L),
       modo = Modo.leer(p[MODO]),
+      enLinea = enLineaDeTexto(p[EN_LINEA]),
     )
   }
 
@@ -124,5 +130,6 @@ class Preferencias(private val contexto: Context) {
     val VERSION_AVISADA = stringPreferencesKey("version_avisada")
     val VERSION_RECHAZADA = stringPreferencesKey("version_rechazada")
     val FILA = stringPreferencesKey("fila_de_bajadas")
+    val EN_LINEA = stringPreferencesKey("cola_en_linea")
   }
 }

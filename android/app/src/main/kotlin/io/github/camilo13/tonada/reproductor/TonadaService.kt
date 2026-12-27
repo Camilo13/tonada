@@ -10,7 +10,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
@@ -29,7 +31,10 @@ import io.github.camilo13.tonada.contenedor
 import io.github.camilo13.tonada.datos.DondeIba
 import io.github.camilo13.tonada.datos.Vista
 import io.github.camilo13.tonada.reglas.Modo
+import io.github.camilo13.tonada.reglas.esEnLinea
+import io.github.camilo13.tonada.reglas.idEnLinea
 import io.github.camilo13.tonada.ui.MainActivity
+import io.github.camilo13.tonada.youtube.FuenteDeYouTube
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -70,17 +75,27 @@ class TonadaService : MediaLibraryService() {
         )
         .setHandleAudioBecomingNoisy(true) // pausa al desconectar los audífonos
         .setWakeMode(C.WAKE_MODE_LOCAL) // el celular no se duerme a mitad de canción
+        // Los archivos del celular como siempre; tonada-yt:// (en línea) lo lee FuenteDeYouTube.
+        // Cualquier otra dirección de internet va también ahí, y esa no la abre.
+        .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, FuenteDeYouTube.Factory(contenedor.direcciones))))
         .build()
     reglas = ReglasDeReproduccion(jugador) { alCambiar() }
     contador =
       ContadorDeEscuchas(jugador, alcance, duracionDe = { biblioteca.cancion(it)?.duracionMs ?: 0 }) { id ->
-        contenedor.alcance.launch { biblioteca.registrarReproduccion(id) }
+        // Las que suenan en línea no cuentan: empiezan a contar cuando la guardas.
+        if (!esEnLinea(id)) contenedor.alcance.launch { biblioteca.registrarReproduccion(id) }
       }
     temporizador = Temporizador(jugador, alcance) { a -> sesion?.setSessionExtras(Comandos.extrasDe(a)) }
     jugador.addListener(
       object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
           if (isPlaying) empezarGuardado() else detenerGuardado()
+        }
+
+        // Mientras suena una en línea, el Wi-Fi tampoco se duerme con la pantalla apagada. Con
+        // las del celular no hace falta, y así no gasta batería de más.
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+          jugador.setWakeMode(if (esEnLinea(mediaItem?.mediaId)) C.WAKE_MODE_NETWORK else C.WAKE_MODE_LOCAL)
         }
       }
     )
@@ -170,8 +185,10 @@ class TonadaService : MediaLibraryService() {
     if (!::jugador.isInitialized) return
     val n = jugador.mediaItemCount
     if (n == 0) return
-    val cola = (0 until n).map { jugador.getMediaItemAt(it).mediaId }
-    val d = DondeIba(cola, jugador.currentMediaItemIndex.coerceIn(0, n - 1), jugador.currentPosition, reglas.modo)
+    val items = (0 until n).map { jugador.getMediaItemAt(it) }
+    val cola = items.map { it.mediaId }
+    val enLinea = items.mapNotNull { it.enInternet() }.distinctBy { it.id }
+    val d = DondeIba(cola, jugador.currentMediaItemIndex.coerceIn(0, n - 1), jugador.currentPosition, reglas.modo, enLinea)
     // En el alcance de la app, para que termine aunque el servicio se esté cerrando.
     contenedor.alcance.launch { preferencias.guardarDondeIba(d) }
   }
@@ -209,9 +226,12 @@ class TonadaService : MediaLibraryService() {
 
   private suspend fun itemsDe(d: DondeIba): MediaItemsWithStartPosition? {
     biblioteca.sincronizarSiHaceFalta()
-    val items = d.cola.mapNotNull { biblioteca.cancion(it)?.comoItem() }
+    // Las en línea vuelven con su nombre y su imagen; la dirección del audio se pide al sonar.
+    val enLinea = d.enLinea.associateBy { idEnLinea(it.id) }
+    val items = d.cola.mapNotNull { id -> if (esEnLinea(id)) enLinea[id]?.comoItem() else biblioteca.cancion(id)?.comoItem() }
     if (items.isEmpty()) return null
-    val idQueSonaba = biblioteca.cancion(d.cola[d.indice])?.id
+    val sonaba = d.cola[d.indice]
+    val idQueSonaba = if (esEnLinea(sonaba)) sonaba else biblioteca.cancion(sonaba)?.id
     val indice = items.indexOfFirst { it.mediaId == idQueSonaba }
     // Si la que sonaba ya no está, se empieza la cola desde el principio.
     return if (indice >= 0) MediaItemsWithStartPosition(items, indice, d.posicionMs)
@@ -273,7 +293,8 @@ class TonadaService : MediaLibraryService() {
     ): ListenableFuture<SessionResult> =
       when (customCommand.customAction) {
         Comandos.ME_GUSTA -> {
-          val id = idActual()
+          // Una en línea no está en tu música: no puede tener ♥ hasta que la guardes.
+          val id = idActual()?.takeUnless(::esEnLinea)
           if (id != null) contenedor.alcance.launch { biblioteca.alternarFavorita(id) }
           listo()
         }
@@ -326,9 +347,18 @@ class TonadaService : MediaLibraryService() {
 
     private fun listo() = Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
 
+    /** La canción de verdad para lo que mandó el control, o null si no es de Tonada. */
+    private fun resolver(item: MediaItem, controller: ControllerInfo): MediaItem? =
+      if (esEnLinea(item.mediaId)) {
+        if (controller.packageName == packageName) item.enInternet()?.comoItem() else null
+      } else {
+        biblioteca.cancion(item.mediaId)?.comoItem()
+      }
+
     // Cada canción se busca por su número en la biblioteca y el archivo lo pone Tonada. Nunca se
     // usa la dirección que mande el control: así otra app no puede hacer que Tonada abra
-    // archivos que no son canciones del celular, con el permiso de música de Tonada.
+    // archivos que no son canciones del celular, con el permiso de música de Tonada. Las en
+    // línea solo las acepta de la propia Tonada, y la dirección también la pone Tonada.
     override fun onAddMediaItems(
       mediaSession: MediaSession,
       controller: ControllerInfo,
@@ -336,7 +366,7 @@ class TonadaService : MediaLibraryService() {
     ): ListenableFuture<MutableList<MediaItem>> =
       alcance.future {
         biblioteca.sincronizarSiHaceFalta()
-        mediaItems.mapNotNull { biblioteca.cancion(it.mediaId)?.comoItem() }.toMutableList()
+        mediaItems.mapNotNull { resolver(it, controller) }.toMutableList()
       }
 
     // Una cola entera nueva (tocar una canción en la pantalla): en aleatorio se mezcla empezando
@@ -351,7 +381,7 @@ class TonadaService : MediaLibraryService() {
       alcance.future {
         biblioteca.sincronizarSiHaceFalta()
         val elegida = mediaItems.getOrNull(startIndex)?.mediaId
-        val items = mediaItems.mapNotNull { biblioteca.cancion(it.mediaId)?.comoItem() }
+        val items = mediaItems.mapNotNull { resolver(it, controller) }
         val hallada = items.indexOfFirst { it.mediaId == elegida }
         reglas.colaNueva()
         when {

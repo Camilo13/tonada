@@ -50,4 +50,47 @@ class YouTubeEnVivoTest {
       assertTrue(mas.canciones.map { it.id }.toSet().size == mas.canciones.size)
     }
   }
+
+  @Test
+  fun `escucha en linea leyendo por pedazos como el reproductor`() {
+    assumeTrue(System.getenv("TONADA_EN_VIVO") == "1")
+    val conexion = ConexionHttp()
+    val direcciones = DireccionesDeAudio(LectorDeYouTube(conexion))
+    // «Celos», de Los Fantasmas del Caribe (la de las pruebas en el TECNO).
+    val pista = direcciones.de("_TrlDpMvn0Q")
+    println("Audio: opus=${pista.opus} ${pista.kbps} kbps, ${pista.bytes} bytes")
+    // La segunda vez no le pregunta a YouTube.
+    assertTrue(direcciones.de("_TrlDpMvn0Q") === pista)
+    val l = LecturaPorPedazos({ desde, hasta -> conexion.trozo(pista.url, desde, hasta) }, 0, 2L * 1024 * 1024 + 10, pista.bytes, 1024L * 1024)
+    val inicio = System.currentTimeMillis()
+    l.empezar()
+    val buffer = ByteArray(64 * 1024)
+    var primero: ByteArray? = null
+    var leidos = 0L
+    while (true) {
+      val n = l.leer(buffer, 0, buffer.size)
+      if (n < 0) break
+      if (primero == null) primero = buffer.copyOf(4).also { println("Primer pedazo en ${System.currentTimeMillis() - inicio} ms") }
+      leidos += n
+    }
+    l.cerrar()
+    println("Leídos $leidos bytes en ${System.currentTimeMillis() - inicio} ms, el archivo pesa ${l.total}")
+    assertTrue(leidos == 2L * 1024 * 1024 + 10)
+    assertTrue(l.total != null && l.total!! > 1_000_000)
+    // WebM empieza con 1A 45 DF A3; MP4 trae «ftyp» en el byte 4.
+    val p = primero!!
+    assertTrue(if (pista.opus) p.contentEquals(byteArrayOf(0x1A, 0x45, 0xDF.toByte(), 0xA3.toByte())) else true)
+    // Adelantar: pedir desde la mitad también funciona.
+    val mitad = l.total!! / 2
+    val m = LecturaPorPedazos({ desde, hasta -> conexion.trozo(pista.url, desde, hasta) }, mitad, mitad + 1000, l.total, 1024L * 1024)
+    m.empezar()
+    var desdeMitad = 0
+    while (true) {
+      val n = m.leer(buffer, 0, buffer.size)
+      if (n < 0) break
+      desdeMitad += n
+    }
+    m.cerrar()
+    assertTrue(desdeMitad == 1000)
+  }
 }
