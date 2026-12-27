@@ -100,16 +100,19 @@ import io.github.camilo13.tonada.reglas.GASTO_EN_LINEA
 import io.github.camilo13.tonada.reglas.Modo
 import io.github.camilo13.tonada.reglas.TEXTO_SE_FUE_EL_INTERNET
 import io.github.camilo13.tonada.reglas.TEXTO_SOLO_CON_WIFI
+import io.github.camilo13.tonada.reglas.UsoDeLaRed
 import io.github.camilo13.tonada.reglas.YOUTUBE_PIDE_COMPROBAR
 import io.github.camilo13.tonada.reglas.detalleYaLaTienes
 import io.github.camilo13.tonada.reglas.enlaceSeguro
 import io.github.camilo13.tonada.reglas.esEnLinea
+import io.github.camilo13.tonada.reglas.puedeUsarLaRed
 import io.github.camilo13.tonada.reglas.textoDespues
 import io.github.camilo13.tonada.reglas.textoVersionLista
 import io.github.camilo13.tonada.reglas.textoVersionNueva
 import io.github.camilo13.tonada.reglas.textoYaLaTienes
 import io.github.camilo13.tonada.reproductor.Comandos
 import io.github.camilo13.tonada.youtube.Parada
+import io.github.camilo13.tonada.youtube.conDatosMoviles
 import io.github.camilo13.tonada.youtube.paradaDe
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -662,6 +665,8 @@ private fun AvisarDatosAlSeguir(estado: Estado, acciones: Acciones) {
   val toca = red.conDatos && estado.enLinea != null && estado.quiereSonar && ajustes?.let { it.conDatos && !it.avisado } == true
   LaunchedEffect(toca) {
     if (!toca) return@LaunchedEffect
+    // Se lee otra vez: la pregunta de Buscar pudo anotarlo recién.
+    if (preferencias.ajustesEnLinea.first().avisado) return@LaunchedEffect
     preferencias.marcarAvisoDeDatos()
     acciones.decir("Sigues escuchando en línea con datos móviles. $GASTO_EN_LINEA", 10_000, "Solo con Wi-Fi") {
       alcance.launch { preferencias.ponerEnLineaConDatos(false) }
@@ -676,6 +681,9 @@ private fun AvisarDatosAlSeguir(estado: Estado, acciones: Acciones) {
  */
 @Composable
 private fun AvisarSiSeParo(controlador: MediaController?, acciones: Acciones) {
+  val contexto = LocalContext.current
+  val ajustes by contexto.contenedor.preferencias.ajustesEnLinea.collectAsStateWithLifecycle(null)
+  val conDatosPermitido by rememberUpdatedState(ajustes?.conDatos == true)
   DisposableEffect(controlador, acciones) {
     val oyente =
       object : Player.Listener {
@@ -686,8 +694,10 @@ private fun AvisarSiSeParo(controlador: MediaController?, acciones: Acciones) {
             // Con el reproductor de cuando se toque (si la pantalla se volvió a armar, es otro).
             Parada.SIN_INTERNET -> acciones.decir(TEXTO_SE_FUE_EL_INTERNET, 8_000, "Reintentar") { acciones.playPausa(sonando = false, hayCola = true) }
             Parada.YOUTUBE_PIDE_COMPROBAR -> acciones.decir(YOUTUBE_PIDE_COMPROBAR, 10_000)
+            // Si ya volvió el Wi-Fi (o se prendió el ajuste), el servicio la retoma solo: no se
+            // dice que estás con datos.
             Parada.SOLO_CON_WIFI ->
-              acciones.decir(TEXTO_SOLO_CON_WIFI, 8_000, "Ajustes") {
+              if (puedeUsarLaRed(conDatosMoviles(contexto), conDatosPermitido) != UsoDeLaRed.PUEDE) acciones.decir(TEXTO_SOLO_CON_WIFI, 8_000, "Ajustes") {
                 acciones.reproductorAbierto = false
                 acciones.navegador.ir(Ruta.Ajustes)
               }

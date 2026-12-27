@@ -403,8 +403,12 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
     AvisoDeDatos(
       alEscuchar = {
         antesDeEscuchar = null
-        alcance.launch { preferencias.marcarAvisoDeDatos() }
-        escucharDeInternet(acciones, filas, f, consulta)
+        // Primero se anota que ya se preguntó, y después suena: si no, el aviso de «sigues con
+        // datos» la vería sonando antes de saberlo y diría lo mismo otra vez.
+        alcance.launch {
+          preferencias.marcarAvisoDeDatos()
+          escucharDeInternet(acciones, filas, f, consulta)
+        }
       },
       soloConWifi = {
         antesDeEscuchar = null
