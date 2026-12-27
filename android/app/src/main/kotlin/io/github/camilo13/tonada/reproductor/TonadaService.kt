@@ -33,8 +33,10 @@ import io.github.camilo13.tonada.datos.Vista
 import io.github.camilo13.tonada.reglas.Modo
 import io.github.camilo13.tonada.reglas.esEnLinea
 import io.github.camilo13.tonada.reglas.idEnLinea
+import io.github.camilo13.tonada.reglas.puedeUsarLaRed
 import io.github.camilo13.tonada.ui.MainActivity
 import io.github.camilo13.tonada.youtube.FuenteDeYouTube
+import io.github.camilo13.tonada.youtube.conDatosMoviles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -64,6 +66,9 @@ class TonadaService : MediaLibraryService() {
   private var favoritas: Set<String> = emptySet()
   /** El ♥ (null si suena una en línea, que no lo tiene) y el modo que muestran ahora los botones. */
   private var botonesPuestos: Pair<Boolean?, Modo>? = null
+
+  /** «Escuchar en línea con datos móviles», al día con los ajustes. Lo lee el hilo que carga el audio. */
+  @Volatile private var enLineaConDatos = true
   private var guardadoPeriodico: Job? = null
 
   override fun onCreate() {
@@ -78,7 +83,10 @@ class TonadaService : MediaLibraryService() {
         .setWakeMode(C.WAKE_MODE_LOCAL) // el celular no se duerme a mitad de canción
         // Los archivos del celular como siempre; tonada-yt:// (en línea) lo lee FuenteDeYouTube.
         // Cualquier otra dirección de internet va también ahí, y esa no la abre.
-        .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, FuenteDeYouTube.Factory(contenedor.direcciones))))
+        .setMediaSourceFactory(
+          DefaultMediaSourceFactory(DefaultDataSource.Factory(this, FuenteDeYouTube.Factory(contenedor.direcciones, puedeUsarLaRed = ::redPermitida)))
+            .setLoadErrorHandlingPolicy(FuenteDeYouTube.Reintentos())
+        )
         .build()
     reglas = ReglasDeReproduccion(jugador) { alCambiar() }
     contador =
@@ -105,6 +113,7 @@ class TonadaService : MediaLibraryService() {
         .setSessionActivity(abrirApp())
         .setMediaButtonPreferences(botones())
         .build()
+    alcance.launch { contenedor.preferencias.ajustesEnLinea.collect { enLineaConDatos = it.conDatos } }
     alcance.launch {
       biblioteca.vista.collect { v ->
         favoritas = v?.favoritas?.mapTo(HashSet()) { it.id }.orEmpty()
@@ -155,6 +164,9 @@ class TonadaService : MediaLibraryService() {
   // ---------- Notificación ----------
 
   private fun idActual(): String? = jugador.currentMediaItem?.mediaId
+
+  /** Antes de cada pedido de audio en línea: con datos móviles, solo si el ajuste lo deja. */
+  private fun redPermitida(): Boolean = puedeUsarLaRed(conDatosMoviles(applicationContext), enLineaConDatos)
 
   /** Una en línea no está en tu música: no puede tener ♥ hasta que la guardes. */
   private fun meGustaActual(): Boolean? = idActual().let { if (esEnLinea(it)) null else it in favoritas }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,6 +55,7 @@ import coil3.compose.AsyncImage
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.reglas.ESPERA_PARA_BUSCAR_MS
 import io.github.camilo13.tonada.reglas.EstadoEnInternet
+import io.github.camilo13.tonada.reglas.GASTO_EN_LINEA
 import io.github.camilo13.tonada.reglas.SIN_INTERNET_TEXTO
 import io.github.camilo13.tonada.reglas.SIN_INTERNET_TITULO
 import io.github.camilo13.tonada.reglas.debeBuscarEnInternet
@@ -67,40 +69,47 @@ import io.github.camilo13.tonada.youtube.EnInternet
 import io.github.camilo13.tonada.youtube.Motivo
 import io.github.camilo13.tonada.youtube.NoSePudo
 import io.github.camilo13.tonada.youtube.PaginaEnInternet
+import io.github.camilo13.tonada.youtube.cobraPorLoQueGasta
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 
+/** La conexión de ahora: si sirve para internet y si es con datos móviles. */
+data class Red(val hayInternet: Boolean = false, val conDatos: Boolean = false)
+
 /**
- * Si el celular tiene internet que sirve (Android ya comprobó que llega a algún lado), y cambia
- * solo cuando se va o vuelve la conexión.
+ * Si el celular tiene internet que sirve (Android ya comprobó que llega a algún lado) y si es con
+ * datos móviles. Cambia solo cuando se va o vuelve la conexión, o pasa del Wi-Fi a los datos.
  */
 @Composable
-fun rememberHayInternet(): Boolean {
+fun rememberRed(): Red {
   val contexto = LocalContext.current
   val conexiones = remember { contexto.getSystemService(ConnectivityManager::class.java) }
-  var hay by remember { mutableStateOf(conexiones?.let { c -> c.getNetworkCapabilities(c.activeNetwork)?.let(::sirve) } ?: false) }
+  var red by remember { mutableStateOf(conexiones?.let { c -> c.getNetworkCapabilities(c.activeNetwork)?.let(::redDe) } ?: Red()) }
   DisposableEffect(conexiones) {
     val llamada =
       object : ConnectivityManager.NetworkCallback() {
         override fun onCapabilitiesChanged(network: Network, capacidades: NetworkCapabilities) {
-          hay = sirve(capacidades)
+          red = redDe(capacidades)
         }
 
         override fun onLost(network: Network) {
-          hay = false
+          red = Red()
         }
       }
     val puesta = conexiones != null && runCatching { conexiones.registerDefaultNetworkCallback(llamada, Handler(Looper.getMainLooper())) }.isSuccess
     onDispose { if (puesta) runCatching { conexiones?.unregisterNetworkCallback(llamada) } }
   }
-  return hay
+  return red
 }
 
-private fun sirve(c: NetworkCapabilities) =
-  c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+private fun redDe(c: NetworkCapabilities) =
+  Red(
+    hayInternet = c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+    conDatos = cobraPorLoQueGasta(c),
+  )
 
 /** Cómo va «En internet» para lo que se escribió. */
 sealed interface EnLinea {
@@ -351,4 +360,19 @@ fun CajaSinInternet() {
       }
     }
   }
+}
+
+/**
+ * La primera vez que se escucha en línea con datos móviles: cuánto gasta, y si seguir o dejarlo
+ * solo para Wi-Fi. Cerrarlo sin elegir no cambia nada: vuelve a salir la próxima vez.
+ */
+@Composable
+fun AvisoDeDatos(alEscuchar: () -> Unit, soloConWifi: () -> Unit, cerrar: () -> Unit) {
+  AlertDialog(
+    onDismissRequest = cerrar,
+    title = { Text("¿Escuchar con datos móviles?") },
+    text = { Text("$GASTO_EN_LINEA Lo que ya tienes en el celular no gasta nada. Puedes cambiarlo cuando quieras en Ajustes.") },
+    confirmButton = { TextButton(onClick = alEscuchar) { Text("Escuchar") } },
+    dismissButton = { TextButton(onClick = soloConWifi) { Text("Solo con Wi-Fi") } },
+  )
 }

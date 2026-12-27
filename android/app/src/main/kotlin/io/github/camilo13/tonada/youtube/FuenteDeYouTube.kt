@@ -9,6 +9,8 @@ import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSourceException
 import androidx.media3.datasource.DataSpec
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import io.github.camilo13.tonada.reglas.venceDireccion
 import io.github.camilo13.tonada.reglas.videoDeDireccion
 import java.io.FileNotFoundException
@@ -52,9 +54,15 @@ class DireccionesDeAudio(private val lector: LectorDeYouTube = LectorDeYouTube()
  * Si la dirección venció a la mitad (YouTube responde 403), pide otra y sigue donde iba.
  *
  * Solo abre tonada-yt://: cualquier otra dirección que llegue aquí (http, por ejemplo) se rechaza.
+ * Antes de cada pedido revisa [puedeUsarLaRed]: con datos móviles y el ajuste apagado no pide nada
+ * (ni a mitad de canción, si el celular pasó del Wi-Fi a los datos) y lanza [SoloConWifi].
  */
 @OptIn(UnstableApi::class)
-class FuenteDeYouTube(private val direcciones: DireccionesDeAudio, private val conexion: ConexionHttp) : BaseDataSource(/* isNetwork= */ true) {
+class FuenteDeYouTube(
+  private val direcciones: DireccionesDeAudio,
+  private val conexion: ConexionHttp,
+  private val puedeUsarLaRed: () -> Boolean = { true },
+) : BaseDataSource(/* isNetwork= */ true) {
   private var uri: Uri? = null
   private var video: String? = null
   private var pista: Pista? = null
@@ -66,6 +74,7 @@ class FuenteDeYouTube(private val direcciones: DireccionesDeAudio, private val c
     val v = videoDeDireccion(dataSpec.uri.toString()) ?: throw AudioQueNoSale("No es una canción en línea de Tonada")
     video = v
     transferInitializing(dataSpec)
+    revisarLaRed()
     val p = pistaDe(v)
     pista = p
     val total = p.bytes
@@ -102,6 +111,7 @@ class FuenteDeYouTube(private val direcciones: DireccionesDeAudio, private val c
   /** Pide a YouTube un pedazo. Si la dirección venció (403), una vez pide otra y vuelve a probar. */
   private fun abrirTrozo(desde: Long, hasta: Long): Trozo {
     val v = video ?: throw AudioQueNoSale("Sin canción")
+    revisarLaRed()
     var renovada = false
     while (true) {
       val p = pista ?: pistaDe(v).also { pista = it }
@@ -138,6 +148,16 @@ class FuenteDeYouTube(private val direcciones: DireccionesDeAudio, private val c
 
   private fun sinInternet(causa: Throwable) = DataSourceException(causa, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
 
+  private fun revisarLaRed() {
+    if (!puedeUsarLaRed()) throw SoloConWifi()
+  }
+
+  /**
+   * Con datos móviles y «Escuchar en línea con datos móviles» apagado. Llega a la pantalla como el
+   * error [ERROR_SOLO_CON_WIFI], que avisa; no se reintenta ni se salta a la siguiente.
+   */
+  class SoloConWifi : DataSourceException("Con datos móviles no se escucha en línea", ERROR_SOLO_CON_WIFI)
+
   /** El video no se puede oír (privado, con edad, YouTube cambió algo): el reproductor no reintenta y pasa a la siguiente. */
   class AudioQueNoSale(motivo: String, causa: Throwable? = null) : FileNotFoundException(motivo) {
     init {
@@ -145,12 +165,28 @@ class FuenteDeYouTube(private val direcciones: DireccionesDeAudio, private val c
     }
   }
 
-  class Factory(private val direcciones: DireccionesDeAudio, private val conexion: ConexionHttp = ConexionHttp()) : DataSource.Factory {
-    override fun createDataSource(): DataSource = FuenteDeYouTube(direcciones, conexion)
+  class Factory(
+    private val direcciones: DireccionesDeAudio,
+    private val conexion: ConexionHttp = ConexionHttp(),
+    private val puedeUsarLaRed: () -> Boolean = { true },
+  ) : DataSource.Factory {
+    override fun createDataSource(): DataSource = FuenteDeYouTube(direcciones, conexion, puedeUsarLaRed)
   }
 
-  private companion object {
+  /**
+   * Los reintentos de Media3 para lo que no carga, menos «solo con Wi-Fi»: reintentarlo no cambia
+   * nada hasta que vuelva el Wi-Fi, y el reproductor se queda parado con su aviso.
+   */
+  class Reintentos : DefaultLoadErrorHandlingPolicy() {
+    override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo): Long =
+      if (generateSequence<Throwable>(info.exception) { it.cause }.any { it is SoloConWifi }) C.TIME_UNSET else super.getRetryDelayMsFor(info)
+  }
+
+  companion object {
+    /** El error que ve la pantalla cuando no suena por estar con datos móviles. */
+    const val ERROR_SOLO_CON_WIFI = PlaybackException.CUSTOM_ERROR_CODE_BASE + 1
+
     /** Como la bajada: 1 MB por pedido, más o menos un minuto de canción. */
-    const val TROZO = 1024L * 1024
+    private const val TROZO = 1024L * 1024
   }
 }

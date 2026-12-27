@@ -71,12 +71,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.camilo13.tonada.contenedor
+import io.github.camilo13.tonada.datos.AjustesEnLinea
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.Resultados
 import io.github.camilo13.tonada.datos.Vista
 import io.github.camilo13.tonada.datos.buscar
 import io.github.camilo13.tonada.datos.parecida
+import io.github.camilo13.tonada.reglas.AlEscuchar
 import io.github.camilo13.tonada.reglas.EstadoEnInternet
+import io.github.camilo13.tonada.reglas.TEXTO_SOLO_CON_WIFI
+import io.github.camilo13.tonada.reglas.alEscucharEnLinea
 import io.github.camilo13.tonada.reglas.debeBuscarEnInternet
 import io.github.camilo13.tonada.reglas.estadoEnInternet
 import io.github.camilo13.tonada.reglas.formatoTamano
@@ -237,7 +241,11 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
   val contenedor = LocalContext.current.contenedor
   val importador = contenedor.importador
   val alcance = rememberCoroutineScope()
-  val hayInternet = rememberHayInternet()
+  val red = rememberRed()
+  val hayInternet = red.hayInternet
+  val ajustesEnLinea by contenedor.preferencias.ajustesEnLinea.collectAsStateWithLifecycle(AjustesEnLinea())
+  // La primera vez con datos móviles, la canción que se tocó espera a que se diga cuánto gasta.
+  var antesDeEscuchar by remember { mutableStateOf<FilaDeInternet?>(null) }
   val enLinea = remember { BusquedaEnLinea(contenedor.buscador, alcance) }
   LaunchedEffect(consulta, hayInternet, enLinea.intento) { enLinea.buscar(consulta, hayInternet) }
   val conInternet = hayInternet && debeBuscarEnInternet(consulta)
@@ -368,11 +376,15 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
             }
           },
           alTocar = { f ->
-            // Suenan las de «En internet» desde la que tocaron: en línea, sin guardarlas. Las que ya
-            // tienes suenan del celular, sin gastar internet.
             foco.clearFocus()
-            val items = filas.map { it.tuya?.comoItem() ?: it.cancion.comoItem() }
-            acciones.reproducirItems(items, filas.indexOf(f), "En internet: «$consulta»")
+            when (alEscucharEnLinea(red.conDatos, ajustesEnLinea.conDatos, ajustesEnLinea.avisado)) {
+              AlEscuchar.ESCUCHAR -> escucharDeInternet(acciones, filas, f, consulta)
+              AlEscuchar.AVISAR_GASTO -> antesDeEscuchar = f
+              // Con datos y solo para Wi-Fi: si es una que ya tienes suenan solo las tuyas; si no, se dice por qué no suena.
+              AlEscuchar.SOLO_CON_WIFI ->
+                if (f.tuya != null) escucharDeInternet(acciones, filas.filter { it.tuya != null }, f, consulta)
+                else acciones.decir(TEXTO_SOLO_CON_WIFI, 6_000, "Ajustes") { nav.ir(Ruta.Ajustes) }
+            }
           },
           reintentar = enLinea::reintentar,
           verMas = enLinea::verMas,
@@ -382,6 +394,31 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
       }
     }
   }
+  antesDeEscuchar?.let { f ->
+    val preferencias = contenedor.preferencias
+    AvisoDeDatos(
+      alEscuchar = {
+        antesDeEscuchar = null
+        alcance.launch { preferencias.marcarAvisoDeDatos() }
+        escucharDeInternet(acciones, filas, f, consulta)
+      },
+      soloConWifi = {
+        antesDeEscuchar = null
+        alcance.launch { preferencias.ponerEnLineaConDatos(false) }
+        acciones.decir("Listo: escuchas en línea solo con Wi-Fi. Lo cambias en Ajustes.")
+      },
+      cerrar = { antesDeEscuchar = null },
+    )
+  }
+}
+
+/**
+ * Suenan las de «En internet» desde la que tocaron: en línea, sin guardarlas. Las que ya tienes
+ * suenan del celular, sin gastar internet.
+ */
+private fun escucharDeInternet(acciones: Acciones, filas: List<FilaDeInternet>, f: FilaDeInternet, consulta: String) {
+  val items = filas.map { it.tuya?.comoItem() ?: it.cancion.comoItem() }
+  acciones.reproducirItems(items, filas.indexOf(f).coerceAtLeast(0), "En internet: «$consulta»")
 }
 
 /** Con «En internet» abajo, las de tu celular que se ven antes de «Ver las N». */

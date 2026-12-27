@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -32,6 +33,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -67,10 +69,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.camilo13.tonada.contenedor
+import io.github.camilo13.tonada.datos.AjustesEnLinea
 import io.github.camilo13.tonada.datos.Apariencia
 import io.github.camilo13.tonada.datos.Vista
 import io.github.camilo13.tonada.reglas.Acento
+import io.github.camilo13.tonada.reglas.GASTO_EN_LINEA
 import io.github.camilo13.tonada.reglas.TamanoLetra
 import io.github.camilo13.tonada.reglas.Tema
 import io.github.camilo13.tonada.reglas.formatoDuracionLarga
@@ -81,8 +86,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Ajustes, como en la web: el modo de la pantalla, el color de la app, el tamaño de la letra, si
- * puede sonar con la pantalla apagada, cuánta música hay y qué es Tonada. Se guarda al tocar, sin
- * botón de guardar.
+ * puede sonar con la pantalla apagada, si escucha en línea con datos móviles, cuánta música hay
+ * y qué es Tonada. Se guarda al tocar, sin botón de guardar.
  */
 @Composable
 fun PantallaAjustes(vista: Vista, apariencia: Apariencia, sinRestriccion: Boolean, margen: PaddingValues) {
@@ -114,6 +119,7 @@ fun PantallaAjustes(vista: Vista, apariencia: Apariencia, sinRestriccion: Boolea
     }
     item(key = "bateria") { Seccion("Con la pantalla apagada") { Bateria(sinRestriccion) } }
     item(key = "avisos") { Seccion("Avisos") { Notificaciones() } }
+    item(key = "internet") { Seccion("Internet") { EnLineaConDatos() } }
     item(key = "musica") { Seccion("Tu música") { TuMusica(vista) } }
     item(key = "acerca") { Seccion("Acerca de Tonada") { Acerca() } }
   }
@@ -398,6 +404,31 @@ private fun Notificaciones() {
   }
 }
 
+/** «Escuchar en línea con datos móviles»: apagado, en línea suena solo con Wi-Fi. */
+@Composable
+private fun EnLineaConDatos() {
+  val preferencias = LocalContext.current.contenedor.preferencias
+  val alcance = rememberCoroutineScope()
+  val ajustes by preferencias.ajustesEnLinea.collectAsStateWithLifecycle(AjustesEnLinea())
+  Row(
+    Modifier.fillMaxWidth()
+      .toggleable(value = ajustes.conDatos, role = Role.Switch) { si -> alcance.launch { preferencias.ponerEnLineaConDatos(si) } }
+      .padding(horizontal = 16.dp, vertical = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Text("Escuchar en línea con datos móviles", fontWeight = FontWeight.SemiBold)
+      Text(
+        if (ajustes.conDatos) GASTO_EN_LINEA else "Apagado: escuchas en línea solo con Wi-Fi. Lo que ya tienes en el celular suena siempre.",
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+    Spacer(Modifier.width(16.dp))
+    // El toque lo recibe toda la fila; el interruptor solo lo muestra.
+    Switch(checked = ajustes.conDatos, onCheckedChange = null)
+  }
+}
+
 @Composable
 private fun TuMusica(vista: Vista) {
   Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -434,7 +465,7 @@ private fun Acerca() {
   val version = remember { runCatching { contexto.packageManager.getPackageInfo(contexto.packageName, 0).versionName }.getOrNull() }
   Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Text(
-      "Una tonada es una canción del campo. Esta app es tuya: no tiene publicidad, ni cuentas, ni rastreo. Las canciones viven en tu celular y nunca salen de él. Tonada usa internet solo para buscar y bajar de YouTube lo que le pides y para ver si hay una versión nueva.",
+      "Una tonada es una canción del campo. Esta app es tuya: no tiene publicidad, ni cuentas, ni rastreo. Las canciones viven en tu celular y nunca salen de él. Tonada usa internet solo para buscar, escuchar y bajar de YouTube lo que le pides y para ver si hay una versión nueva.",
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     // El logo, del color que se eligió arriba.

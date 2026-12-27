@@ -143,6 +143,14 @@ El plan completo está en `PLAN-BUSCAR-EN-INTERNET.md`; esto es la Etapa A (busc
   `EnLinea`, en `ui/Conexion.kt`); la carátula grande se pide de 544 px y el color del
   reproductor sale de ella. El reproductor grande no trae el menú ⋮ para las en línea, y la
   notificación no les pone ♥.
+- **Con datos móviles** (`reglas/EnLinea.kt`, `youtube/Red.kt`): en *Ajustes → Internet*,
+  «Escuchar en línea con datos móviles», prendido de entrada (`en_linea_con_datos`). La primera
+  vez con datos, tocar una de «En internet» pregunta antes, con cuánto gasta (`aviso_de_datos`).
+  Apagado y con datos, Buscar no la pone a sonar y avisa. `FuenteDeYouTube` revisa la red antes
+  de cada pedido y lanza `SoloConWifi` (error `ERROR_SOLO_CON_WIFI`): no se reintenta, no salta
+  a la siguiente, se queda parado donde alcanzó a cargar y la pantalla avisa con «Ajustes». Con
+  Wi-Fi, ▶ sigue. «Datos» es lo que Android llama red medida (también un Wi-Fi compartido desde
+  otro celular).
 - El servicio acepta canciones en línea solo de la propia Tonada, y cualquier otra dirección de
   internet que le llegue no la abre. Las en línea no cuentan como escuchadas ni tienen ♥; con
   una en línea sonando, el Wi-Fi no se duerme (`WAKE_MODE_NETWORK`). Al cerrar Tonada se
