@@ -36,6 +36,11 @@ import kotlin.random.Random
 @OptIn(UnstableApi::class)
 class ReglasDeReproduccion(
   private val jugador: ExoPlayer,
+  /**
+   * Tras parar por «solo con Wi-Fi»: si ya se puede usar la red. Pasa si la siguiente en línea se
+   * intentó cargar con datos y para cuando le tocó sonar ya había vuelto el Wi-Fi.
+   */
+  private val yaHayWifi: () -> Boolean = { false },
   private val alCambiar: () -> Unit,
 ) : Player.Listener {
   var modo: Modo = Modo.EN_ORDEN
@@ -186,8 +191,13 @@ class ReglasDeReproduccion(
     when (paradaDe(error.errorCode, esEnLinea(jugador.currentMediaItem?.mediaId))) {
       // Sin internet, o con datos móviles y el ajuste apagado, no es que la canción falle: la
       // siguiente en línea tampoco sonaría. Se queda donde iba y la pantalla avisa; ▶ sigue.
+      Parada.SOLO_CON_WIFI ->
+        if (yaHayWifi()) {
+          manejador.removeCallbacks(reanudar)
+          manejador.post(reanudar)
+        }
       Parada.SIN_INTERNET,
-      Parada.SOLO_CON_WIFI -> return
+      Parada.YOUTUBE_PIDE_COMPROBAR -> Unit
       Parada.FALLA ->
         if (fallas.fallo(jugador.mediaItemCount)) {
           manejador.removeCallbacks(saltar)
@@ -195,6 +205,9 @@ class ReglasDeReproduccion(
         }
     }
   }
+
+  /** Vuelve a cargar la que se paró donde iba, y suena si se había pedido ▶. */
+  private val reanudar = Runnable { jugador.prepare() }
 
   private fun saltarLaQueFallo() {
     if (jugador.mediaItemCount == 0) return

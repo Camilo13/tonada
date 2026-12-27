@@ -31,6 +31,7 @@ import io.github.camilo13.tonada.contenedor
 import io.github.camilo13.tonada.datos.DondeIba
 import io.github.camilo13.tonada.datos.Vista
 import io.github.camilo13.tonada.reglas.Modo
+import io.github.camilo13.tonada.reglas.UsoDeLaRed
 import io.github.camilo13.tonada.reglas.esEnLinea
 import io.github.camilo13.tonada.reglas.idEnLinea
 import io.github.camilo13.tonada.reglas.puedeUsarLaRed
@@ -43,9 +44,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 /**
  * El reproductor de Tonada. Vive en un servicio en primer plano, aparte de la pantalla: si
@@ -67,8 +70,11 @@ class TonadaService : MediaLibraryService() {
   /** El ♥ (null si suena una en línea, que no lo tiene) y el modo que muestran ahora los botones. */
   private var botonesPuestos: Pair<Boolean?, Modo>? = null
 
-  /** «Escuchar en línea con datos móviles», al día con los ajustes. Lo lee el hilo que carga el audio. */
-  @Volatile private var enLineaConDatos = true
+  /**
+   * «Escuchar en línea con datos móviles», al día con los ajustes; null hasta que llegan. Lo lee
+   * el hilo que carga el audio.
+   */
+  @Volatile private var enLineaConDatos: Boolean? = null
   private var guardadoPeriodico: Job? = null
 
   override fun onCreate() {
@@ -88,7 +94,7 @@ class TonadaService : MediaLibraryService() {
             .setLoadErrorHandlingPolicy(FuenteDeYouTube.Reintentos())
         )
         .build()
-    reglas = ReglasDeReproduccion(jugador) { alCambiar() }
+    reglas = ReglasDeReproduccion(jugador, yaHayWifi = { conDatosMoviles(applicationContext) == false || enLineaConDatos == true }) { alCambiar() }
     contador =
       ContadorDeEscuchas(jugador, alcance, duracionDe = { biblioteca.cancion(it)?.duracionMs ?: 0 }) { id ->
         // Las que suenan en línea no cuentan: empiezan a contar cuando la guardas.
@@ -166,7 +172,14 @@ class TonadaService : MediaLibraryService() {
   private fun idActual(): String? = jugador.currentMediaItem?.mediaId
 
   /** Antes de cada pedido de audio en línea: con datos móviles, solo si el ajuste lo deja. */
-  private fun redPermitida(): Boolean = puedeUsarLaRed(conDatosMoviles(applicationContext), enLineaConDatos)
+  private fun redPermitida(): UsoDeLaRed {
+    val conDatos = conDatosMoviles(applicationContext)
+    if (conDatos == false) return UsoDeLaRed.PUEDE
+    // Si los ajustes todavía no han llegado (el servicio recién empieza), se leen aquí mismo: este
+    // es el hilo que carga el audio, no el de la pantalla.
+    val permitido = enLineaConDatos ?: runBlocking { contenedor.preferencias.ajustesEnLinea.first().conDatos }
+    return puedeUsarLaRed(conDatos, permitido)
+  }
 
   /** Una en línea no está en tu música: no puede tener ♥ hasta que la guardes. */
   private fun meGustaActual(): Boolean? = idActual().let { if (esEnLinea(it)) null else it in favoritas }
@@ -381,7 +394,8 @@ class TonadaService : MediaLibraryService() {
     ): ListenableFuture<MutableList<MediaItem>> =
       alcance.future {
         biblioteca.sincronizarSiHaceFalta()
-        mediaItems.mapNotNull { resolver(it, controller) }.toMutableList()
+        // Como en los comandos: una cola de más no la manda ninguna pantalla, y no traba a Tonada.
+        mediaItems.take(MAXIMO_A_LA_VEZ).mapNotNull { resolver(it, controller) }.toMutableList()
       }
 
     // Una cola entera nueva (tocar una canción en la pantalla): en aleatorio se mezcla empezando
@@ -396,7 +410,7 @@ class TonadaService : MediaLibraryService() {
       alcance.future {
         biblioteca.sincronizarSiHaceFalta()
         val elegida = mediaItems.getOrNull(startIndex)?.mediaId
-        val items = mediaItems.mapNotNull { resolver(it, controller) }
+        val items = mediaItems.take(MAXIMO_A_LA_VEZ).mapNotNull { resolver(it, controller) }
         val hallada = items.indexOfFirst { it.mediaId == elegida }
         reglas.colaNueva()
         when {

@@ -60,15 +60,24 @@ fun hastaDelPedazo(desde: Long, fin: Long?, trozo: Long): Long {
  */
 fun enLineaRevisada(video: String, titulo: CharSequence?, artista: CharSequence?, duracionMs: Long?, imagen: String?): EnInternet? {
   if (!ID_DE_VIDEO.matches(video)) return null
-  val nombre = titulo?.toString()?.trim()?.take(MAXIMO_TEXTO)?.takeIf { it.isNotEmpty() } ?: return null
+  val nombre = titulo?.toString()?.trim()?.recortado(MAXIMO_TEXTO)?.takeIf { it.isNotEmpty() } ?: return null
   return EnInternet(
     id = video,
     titulo = nombre,
-    artista = artista?.toString()?.trim()?.take(MAXIMO_TEXTO)?.takeIf { it.isNotEmpty() },
+    artista = artista?.toString()?.trim()?.recortado(MAXIMO_TEXTO)?.takeIf { it.isNotEmpty() },
     duracionMs = (duracionMs ?: 0L).coerceIn(0L, COMO_MUCHO_MS),
-    imagen = imagen?.takeIf(::esImagenDeYouTube),
+    imagen = imagen?.takeIf { it.length <= MAXIMO_DIRECCION && esImagenDeYouTube(it) },
   )
 }
+
+/** Como take(n), sin partir un emoji (o cualquier letra de dos mitades) por la mitad. */
+private fun String.recortado(n: Int): String {
+  val t = take(n)
+  return if (t.length == n && t.last().isHighSurrogate()) t.dropLast(1) else t
+}
+
+/** Las direcciones de las carátulas de YouTube son mucho más cortas. */
+private const val MAXIMO_DIRECCION = 2_000
 
 private const val MAXIMO_TEXTO = 200
 
@@ -117,4 +126,22 @@ fun alEscucharEnLinea(conDatos: Boolean, permitidoConDatos: Boolean, yaAvisado: 
   }
 
 /** Si el reproductor puede pedir audio a YouTube ahora (también a mitad de canción). */
-fun puedeUsarLaRed(conDatos: Boolean, permitidoConDatos: Boolean): Boolean = !conDatos || permitidoConDatos
+enum class UsoDeLaRed {
+  PUEDE,
+  /** Con datos móviles y el ajuste apagado. */
+  SOLO_CON_WIFI,
+  /**
+   * Sin ninguna red, con el ajuste apagado: es el momento en que el Wi-Fi se fue y Android está
+   * pasando a los datos, así que mejor no pedir nada. Se toma como «sin internet».
+   */
+  SIN_RED,
+}
+
+/** [conDatos] es null si no hay ninguna red activa. Con el ajuste prendido, siempre puede. */
+fun puedeUsarLaRed(conDatos: Boolean?, permitidoConDatos: Boolean): UsoDeLaRed =
+  when {
+    permitidoConDatos -> UsoDeLaRed.PUEDE
+    conDatos == null -> UsoDeLaRed.SIN_RED
+    conDatos -> UsoDeLaRed.SOLO_CON_WIFI
+    else -> UsoDeLaRed.PUEDE
+  }
