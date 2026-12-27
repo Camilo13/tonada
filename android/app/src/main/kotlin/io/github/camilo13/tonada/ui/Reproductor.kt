@@ -36,18 +36,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -72,12 +72,14 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import io.github.camilo13.tonada.datos.Cancion
@@ -97,24 +99,26 @@ import kotlinx.coroutines.delay
 fun ReproductorGrande(
   controlador: MediaController?,
   estado: Estado,
-  actual: Cancion?,
+  sonando: Sonando?,
   apagado: Apagado,
   cancion: (String) -> Cancion?,
+  /** Tu música, para saber si una en línea ya la tienes. */
+  canciones: List<Cancion>,
   avisos: SnackbarHostState,
 ) {
   val acciones = LocalAcciones.current
-  val abierto = acciones.reproductorAbierto && actual != null
+  val abierto = acciones.reproductorAbierto && sonando != null
   // Si ya no suena nada (vaciaron todo, borraron la canción), se cierra solo.
-  LaunchedEffect(actual == null) { if (actual == null) acciones.reproductorAbierto = false }
+  LaunchedEffect(sonando == null) { if (sonando == null) acciones.reproductorAbierto = false }
   BackHandler(enabled = abierto) { acciones.reproductorAbierto = false }
   // Mientras se cierra sigue mostrando la última canción.
-  val mostrada = ultimaNoNula(actual)
+  val mostrada = ultimaNoNula(sonando)
   AnimatedVisibility(
     visible = abierto,
     enter = slideInVertically(tween(320)) { it },
     exit = slideOutVertically(tween(320)) { it },
   ) {
-    if (mostrada != null) Contenido(controlador, estado, mostrada, apagado, cancion, avisos)
+    if (mostrada != null) Contenido(controlador, estado, mostrada, apagado, cancion, canciones, avisos)
   }
 }
 
@@ -130,16 +134,24 @@ private fun <T : Any> ultimaNoNula(valor: T?): T? {
 private fun Contenido(
   controlador: MediaController?,
   estado: Estado,
-  c: Cancion,
+  c: Sonando,
   apagado: Apagado,
   cancion: (String) -> Cancion?,
+  canciones: List<Cancion>,
   avisos: SnackbarHostState,
 ) {
   val acciones = LocalAcciones.current
   val contexto = LocalContext.current
   val fondo = MaterialTheme.colorScheme.background
   var color by remember { mutableStateOf(Color.hsl(222f, 0.30f, 0.34f)) }
-  LaunchedEffect(c.id, c.mediaStoreId) { color = colorDelReproductor(contexto, c) }
+  val tuya = (c as? Sonando.Tuya)?.cancion
+  LaunchedEffect(c.id, tuya?.mediaStoreId) {
+    color =
+      when (c) {
+        is Sonando.Tuya -> colorDelReproductor(contexto, c.cancion)
+        is Sonando.EnLinea -> colorDelReproductor(contexto, c.cancion)
+      }
+  }
   val colorSuave by animateColorAsState(color, tween(600), label = "color")
   var verCola by remember { mutableStateOf(false) }
   var verApagado by remember { mutableStateOf(false) }
@@ -169,13 +181,14 @@ private fun Contenido(
       Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 18.dp),
       verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-      Cabecera(estado.origen, alCerrar = { acciones.reproductorAbierto = false }, alMenu = { acciones.abrirMenu(c) })
+      // El menú (agregar a una lista, detalles, eliminar…) es para tu música; una en línea no lo trae.
+      Cabecera(estado.origen, alCerrar = { acciones.reproductorAbierto = false }, alMenu = tuya?.let { t -> { acciones.abrirMenu(t) } })
       BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
         val lado = minOf(maxWidth, maxHeight, 440.dp)
-        Portada(c, Modifier.size(lado).shadow(16.dp, RoundedCornerShape(12.dp)), RoundedCornerShape(12.dp))
+        PortadaDe(c, Modifier.size(lado).shadow(16.dp, RoundedCornerShape(12.dp)), RoundedCornerShape(12.dp), grande = true)
       }
       Column(Modifier.padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Datos(c)
+        Datos(c, canciones)
         Barra(controlador, estado)
         Controles(estado)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -221,7 +234,7 @@ private fun Aviso(texto: String) {
 }
 
 @Composable
-private fun Cabecera(origen: String?, alCerrar: () -> Unit, alMenu: () -> Unit) {
+private fun Cabecera(origen: String?, alCerrar: () -> Unit, alMenu: (() -> Unit)?) {
   Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
     IconButton(onClick = alCerrar) { Icon(Iconos.abajo, "Cerrar el reproductor", Modifier.size(28.dp)) }
     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -234,33 +247,49 @@ private fun Cabecera(origen: String?, alCerrar: () -> Unit, alMenu: () -> Unit) 
       )
       Text(origen ?: "Tu música", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    IconButton(onClick = alMenu) { Icon(Iconos.mas, "Más opciones") }
+    // Sin menú, el mismo espacio: así «Sonando desde» sigue en el centro.
+    if (alMenu != null) IconButton(onClick = alMenu) { Icon(Iconos.mas, "Más opciones") } else Spacer(Modifier.size(48.dp))
+  }
+}
+
+/** El nombre y el artista, y a la derecha el ♥ (o el ⬇ si suena en línea). */
+@Composable
+private fun Datos(s: Sonando, canciones: List<Cancion>) {
+  val acciones = LocalAcciones.current
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f)) {
+      Text(s.titulo, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 29.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      when (s) {
+        is Sonando.Tuya ->
+          Text(
+            s.cancion.artista,
+            fontSize = 17.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.clickable { acciones.ir(Ruta.Artista(s.cancion.artista.trim())) },
+          )
+        // El artista de internet no tiene página en tu música: no se toca.
+        is Sonando.EnLinea -> ArtistaDe(s, TextStyle(fontSize = 17.sp), MaterialTheme.colorScheme.onSurfaceVariant, Modifier.padding(top = 2.dp), grande = true)
+      }
+    }
+    when (s) {
+      is Sonando.EnLinea -> BotonGuardarEnLinea(s.cancion, canciones, 28.dp)
+      is Sonando.Tuya -> BotonMeGusta(s.cancion)
+    }
   }
 }
 
 @Composable
-private fun Datos(c: Cancion) {
+private fun BotonMeGusta(c: Cancion) {
   val acciones = LocalAcciones.current
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    Column(Modifier.weight(1f)) {
-      Text(c.titulo, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 29.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-      Text(
-        c.artista,
-        fontSize = 17.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.clickable { acciones.ir(Ruta.Artista(c.artista.trim())) },
-      )
-    }
-    IconButton(onClick = { acciones.alternarFavorita(c) }) {
-      Icon(
-        if (c.favorita) Iconos.corazonLleno else Iconos.corazon,
-        if (c.favorita) "Quitar de Me gusta" else "Me gusta",
-        Modifier.size(28.dp),
-        tint = if (c.favorita) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-    }
+  IconButton(onClick = { acciones.alternarFavorita(c) }) {
+    Icon(
+      if (c.favorita) Iconos.corazonLleno else Iconos.corazon,
+      if (c.favorita) "Quitar de Me gusta" else "Me gusta",
+      Modifier.size(28.dp),
+      tint = if (c.favorita) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
   }
 }
 
@@ -415,22 +444,22 @@ private fun HojaApagado(apagado: Apagado, cerrar: () -> Unit) {
 // ---------- La cola ----------
 
 /** Lo que sigue, en el orden en que va a sonar (también en aleatorio). */
-private class Cola(val actual: String?, val siguientes: List<Pair<Int, String>>, val cuantas: Int)
+private class Cola(val actual: MediaItem?, val siguientes: List<Pair<Int, MediaItem>>, val cuantas: Int)
 
 /** Hasta [maximo] de las que siguen, como la web (muestra 200). */
 private fun leerCola(p: Player, maximo: Int = 200): Cola {
   val t = p.currentTimeline
   if (t.isEmpty) return Cola(null, emptyList(), 0)
   val aleatorio = p.shuffleModeEnabled
-  val siguientes = ArrayList<Pair<Int, String>>()
+  val siguientes = ArrayList<Pair<Int, MediaItem>>()
   var cuantas = 0
   var i = t.getNextWindowIndex(p.currentMediaItemIndex, Player.REPEAT_MODE_OFF, aleatorio)
   while (i != C.INDEX_UNSET && cuantas < t.windowCount) {
-    if (siguientes.size < maximo) siguientes += i to p.getMediaItemAt(i).mediaId
+    if (siguientes.size < maximo) siguientes += i to p.getMediaItemAt(i)
     cuantas++
     i = t.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, aleatorio)
   }
-  return Cola(p.currentMediaItem?.mediaId, siguientes, cuantas)
+  return Cola(p.currentMediaItem, siguientes, cuantas)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -455,7 +484,8 @@ private fun HojaCola(controlador: MediaController?, cancion: (String) -> Cancion
     onDispose { controlador?.removeListener(oyente) }
   }
   val cola = remember(controlador, version) { controlador?.let(::leerCola) }
-  val actual = cola?.actual?.let(cancion)
+  // Las tuyas se buscan en la biblioteca; las en línea traen sus datos en la cola.
+  val actual = cola?.actual?.let { sonandoDe(it, cancion) }
   ModalBottomSheet(onDismissRequest = cerrar, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
     Text("Cola de reproducción", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
     if (cola == null || actual == null) {
@@ -484,8 +514,8 @@ private fun HojaCola(controlador: MediaController?, cancion: (String) -> Cancion
           }
         }
       }
-      items(cola.siguientes) { (indice, id) ->
-        val c = cancion(id) ?: return@items
+      items(cola.siguientes) { (indice, item) ->
+        val c = sonandoDe(item, cancion) ?: return@items
         FilaCola(
           c,
           suena = false,
@@ -517,14 +547,14 @@ private fun Etiqueta(texto: String) {
 }
 
 @Composable
-private fun FilaCola(c: Cancion, suena: Boolean, alTocar: (() -> Unit)? = null, alQuitar: (() -> Unit)? = null) {
+private fun FilaCola(c: Sonando, suena: Boolean, alTocar: (() -> Unit)? = null, alQuitar: (() -> Unit)? = null) {
   Row(
     Modifier.fillMaxWidth()
       .let { if (alTocar != null) it.clickable(onClick = alTocar) else it }
       .padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Portada(c, Modifier.size(48.dp))
+    PortadaDe(c, Modifier.size(48.dp))
     Spacer(Modifier.width(12.dp))
     Column(Modifier.weight(1f).padding(vertical = if (alQuitar == null) 6.dp else 0.dp)) {
       Text(
@@ -534,13 +564,7 @@ private fun FilaCola(c: Cancion, suena: Boolean, alTocar: (() -> Unit)? = null, 
         fontWeight = FontWeight.SemiBold,
         color = if (suena) colorAcentoTexto else MaterialTheme.colorScheme.onSurface,
       )
-      Text(
-        c.artista,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
+      ArtistaDe(c, MaterialTheme.typography.bodySmall, MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (alQuitar != null) {
       IconButton(onClick = alQuitar) {

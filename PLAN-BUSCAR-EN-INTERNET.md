@@ -30,8 +30,8 @@ arman encima de esto.
    Abajo, **«Ver más»** trae otras 20.
 4. **Tocar la canción** la hace sonar en línea (hecho en la Etapa B, paso 2: suena la lista de
    «En internet» desde ella, y las que ya tienes suenan del celular). El mini reproductor dice
-   **«En línea»** y trae un botón **⬇** para quedarte con ella. El reproductor grande también lo
-   trae (falta).
+   **«En línea»** y trae un botón **⬇** para quedarte con ella. El reproductor grande y su cola
+   también (hecho en el paso siguiente).
 5. **Tocar ⬇** la guarda. Sale la tarjeta de siempre: «Bajando «Muchacha Triste»… 48 %».
    Si tocas ⬇ en varias, se ponen en fila: «1 de 3».
 6. Al terminar, la canción queda en tu música (en `Música/Tonada`). Su ⬇ cambia a **✓** y sale

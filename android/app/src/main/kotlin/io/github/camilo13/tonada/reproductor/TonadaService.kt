@@ -62,7 +62,8 @@ class TonadaService : MediaLibraryService() {
   private lateinit var contador: ContadorDeEscuchas
   private lateinit var temporizador: Temporizador
   private var favoritas: Set<String> = emptySet()
-  private var botonesPuestos: Pair<Boolean, Modo>? = null
+  /** El ♥ (null si suena una en línea, que no lo tiene) y el modo que muestran ahora los botones. */
+  private var botonesPuestos: Pair<Boolean?, Modo>? = null
   private var guardadoPeriodico: Job? = null
 
   override fun onCreate() {
@@ -155,12 +156,14 @@ class TonadaService : MediaLibraryService() {
 
   private fun idActual(): String? = jugador.currentMediaItem?.mediaId
 
-  private fun botones(): List<CommandButton> =
-    listOf(botonMeGusta(idActual() in favoritas), botonModo(reglas.modo))
+  /** Una en línea no está en tu música: no puede tener ♥ hasta que la guardes. */
+  private fun meGustaActual(): Boolean? = idActual().let { if (esEnLinea(it)) null else it in favoritas }
+
+  private fun botones(): List<CommandButton> = listOfNotNull(meGustaActual()?.let(::botonMeGusta), botonModo(reglas.modo))
 
   /** Solo se cambian si cambió algo: cambiarlos de más hace parpadear la notificación. */
   private fun refrescarBotones() {
-    val ahora = (idActual() in favoritas) to reglas.modo
+    val ahora = meGustaActual() to reglas.modo
     if (ahora == botonesPuestos) return
     botonesPuestos = ahora
     sesion?.setMediaButtonPreferences(botones())
