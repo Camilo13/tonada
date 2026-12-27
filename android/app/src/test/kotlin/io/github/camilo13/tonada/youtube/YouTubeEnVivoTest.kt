@@ -31,4 +31,23 @@ class YouTubeEnVivoTest {
     println("Imagen: ${imagen?.size} bytes")
     assertTrue(imagen != null && imagen.size > 1000)
   }
+
+  @Test
+  fun `busca canciones en YouTube Music y trae mas`() {
+    assumeTrue(System.getenv("TONADA_EN_VIVO") == "1")
+    val buscador = BuscadorEnLinea()
+    val pagina = buscador.buscar("fantasmas del caribe")
+    pagina.canciones.take(5).forEach { println("${it.titulo} · ${it.artista} · ${it.duracionMs} ms · ${it.imagen}") }
+    assertTrue(pagina.canciones.size >= 5)
+    assertTrue(pagina.canciones.all { it.id.length == 11 && it.duracionMs > 0 })
+    assertTrue(pagina.canciones.any { it.artista?.contains("Fantasmas", ignoreCase = true) == true })
+    // La segunda vez sale de lo guardado, sin preguntar.
+    assertTrue(buscador.yaBuscado("Fantasmas del Caribe ") === pagina)
+    if (pagina.hayMas) {
+      val mas = buscador.masDe("fantasmas del caribe", pagina)
+      println("Con «Ver más»: ${mas.canciones.size}")
+      assertTrue(mas.canciones.size > pagina.canciones.size)
+      assertTrue(mas.canciones.map { it.id }.toSet().size == mas.canciones.size)
+    }
+  }
 }
