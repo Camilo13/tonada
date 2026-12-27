@@ -89,4 +89,32 @@ class ActualizacionTest {
   fun siLaInstaladaNoTieneNumeroNoAvisa() {
     assertNull(versionNueva("", listOf(publicacion("v2.1"))))
   }
+
+  @Test
+  fun `sobran las apk viejas y lo que quedo a medias, no la nueva`() {
+    assertTrue(sobra("Tonada-2.2.apk", "2.3"))
+    assertTrue(sobra("Tonada-2.3.apk", "2.3"))
+    assertTrue(sobra("Tonada-2.4.apk.parte", "2.3"))
+    assertTrue(sobra("otra.apk", "2.3"))
+    assertFalse(sobra("Tonada-2.4.apk", "2.3"))
+    assertFalse(sobra("Tonada-2.10.apk", "2.9-prueba"))
+    assertEquals("Tonada-2.4.apk", nombreDeApk("2.4"))
+  }
+
+  @Test
+  fun `solo se baja sola la apk de una publicacion, no la pagina`() {
+    assertTrue(esEnlaceDeApk("$base/download/v2.3/Tonada.apk"))
+    assertFalse(esEnlaceDeApk("$base/tag/v2.3"))
+    assertFalse(esEnlaceDeApk("https://otro.com/Camilo13/tonada/releases/download/v2.3/Tonada.apk"))
+  }
+
+  @Test
+  fun `se ofrece solo si es la misma app, mas nueva y con la misma firma`() {
+    val instalada = DatosDeApk("io.github.camilo13.tonada", 10_009, setOf("f680332c"))
+    assertTrue(esActualizacion(instalada.copy(codigo = 10_012), instalada))
+    assertFalse(esActualizacion(instalada.copy(codigo = 10_009), instalada))
+    assertFalse(esActualizacion(instalada.copy(codigo = 10_012, paquete = "com.otra"), instalada))
+    assertFalse(esActualizacion(instalada.copy(codigo = 10_012, firmas = setOf("otra")), instalada))
+    assertFalse(esActualizacion(instalada.copy(codigo = 10_012, firmas = emptySet()), instalada.copy(firmas = emptySet())))
+  }
 }

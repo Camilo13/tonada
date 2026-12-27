@@ -80,8 +80,10 @@ import androidx.media3.session.MediaController
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
-import io.github.camilo13.tonada.BuildConfig
 import io.github.camilo13.tonada.R
+import io.github.camilo13.tonada.actualizar.Novedad
+import io.github.camilo13.tonada.actualizar.RevisorDiario
+import io.github.camilo13.tonada.avisos.Avisos
 import io.github.camilo13.tonada.contenedor
 import io.github.camilo13.tonada.datos.Apariencia
 import io.github.camilo13.tonada.datos.Cancion
@@ -95,6 +97,7 @@ import io.github.camilo13.tonada.reglas.Apagado
 import io.github.camilo13.tonada.reglas.Modo
 import io.github.camilo13.tonada.reglas.detalleYaLaTienes
 import io.github.camilo13.tonada.reglas.enlaceSeguro
+import io.github.camilo13.tonada.reglas.textoVersionLista
 import io.github.camilo13.tonada.reglas.textoVersionNueva
 import io.github.camilo13.tonada.reglas.textoYaLaTienes
 import io.github.camilo13.tonada.reproductor.Comandos
@@ -163,6 +166,18 @@ class MainActivity : ComponentActivity() {
     }
   }
 
+  // Mientras se ve Tonada, lo de YouTube lo dice la app y no una notificación.
+  override fun onStart() {
+    super.onStart()
+    contenedor.avisos.enPantalla = true
+    contenedor.avisos.quitarDeYouTube()
+  }
+
+  override fun onStop() {
+    contenedor.avisos.enPantalla = false
+    super.onStop()
+  }
+
   /** El fondo de la ventana sin el logo de la entrada. */
   private fun fondoLiso() = window.setBackgroundDrawable(getColor(R.color.fondo).toDrawable())
 
@@ -177,6 +192,12 @@ class MainActivity : ComponentActivity() {
   private fun recibir(intent: Intent) {
     // Desde «Recientes» Android repite lo que abrió la app la primera vez: eso ya se guardó.
     if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+    // «Escuchar» en la notificación de «Agregada a tu música»: solo la canción que se avisó.
+    if (intent.action == Avisos.ESCUCHAR) {
+      val id = intent.getStringExtra(Avisos.CANCION)
+      if (id != null && contenedor.avisos.tomarParaEscuchar(id)) contenedor.importador.escuchar(id)
+      return
+    }
     val pedido = pedidoDe(this, intent) ?: return
     val permiso = Manifest.permission.WRITE_EXTERNAL_STORAGE
     if (Build.VERSION.SDK_INT < 29 && ContextCompat.checkSelfPermission(this, permiso) != PackageManager.PERMISSION_GRANTED) {
@@ -199,6 +220,12 @@ class MainActivity : ComponentActivity() {
       onDispose {}
     }
   }
+}
+
+/** Los avisos de Tonada en los ajustes del celular, para prenderlos si dijeron que no. */
+fun abrirAvisosDeLaApp(c: Context) {
+  val avisos = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+  runCatching { c.startActivity(avisos) }.onFailure { abrirAjustesDeLaApp(c) }
 }
 
 fun abrirAjustesDeLaApp(c: Context) {
@@ -310,6 +337,7 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
     }
   RecibirCompartido(acciones, navegador, { controladorActual }, avisar)
   AvisarVersionNueva(avisos, avisar)
+  PedirAvisos()
 
   CompositionLocalProvider(LocalAcciones provides acciones, LocalEstado provides estado) {
    Box(Modifier.fillMaxSize()) {
@@ -460,8 +488,20 @@ private fun AvisarVersionNueva(avisos: SnackbarHostState, avisar: (String, Long,
   val contexto = LocalContext.current
   LaunchedEffect(Unit) {
     delay(3_000)
-    val nueva = contexto.contenedor.versiones.buscarNueva(BuildConfig.VERSION_NAME) ?: return@LaunchedEffect
+    // La de cada día, con la app cerrada (una vez; si ya estaba, sigue su reloj).
+    RevisorDiario.programar(contexto)
+    val actualizador = contexto.contenedor.actualizador
+    val n = actualizador.alAbrir() ?: return@LaunchedEffect
     snapshotFlow { avisos.currentSnackbarData }.first { it == null }
+    if (n is Novedad.Lista) {
+      avisar(textoVersionLista(n.version), 20_000, "Instalar") {
+        if (!actualizador.sigue(n) || runCatching { contexto.startActivity(actualizador.instalar(n.archivo)) }.isFailure) {
+          avisar("No se pudo abrir el instalador. Tonada ${n.version} está en GitHub, en Releases de Tonada.", 8_000, null) {}
+        }
+      }
+      return@LaunchedEffect
+    }
+    val nueva = n as Novedad.Nueva
     avisar(textoVersionNueva(nueva.version), 20_000, "Descargar") {
       // El enlace ya se revisó al leerlo; se revisa otra vez justo antes de abrirlo.
       if (enlaceSeguro(nueva.enlace)) {
@@ -470,6 +510,25 @@ private fun AvisarVersionNueva(avisos: SnackbarHostState, avisar: (String, Long,
           .onFailure { avisar("No hay un navegador para bajarla. Está en GitHub, en Releases de Tonada.", 8_000, null) {} }
       }
     }
+  }
+}
+
+/**
+ * El permiso de avisos (Android 13 o más nuevo), una sola vez, un momento después de abrir:
+ * es para ver cómo va lo que baja de YouTube y cuándo hay una versión nueva. Si dicen que no,
+ * se puede dar después en Ajustes → Avisos.
+ */
+@Composable
+private fun PedirAvisos() {
+  if (Build.VERSION.SDK_INT < 33) return
+  val contexto = LocalContext.current
+  val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+  LaunchedEffect(Unit) {
+    val c = contexto.contenedor
+    if (c.avisos.permitidos() || c.preferencias.pidioAvisos()) return@LaunchedEffect
+    delay(1_500)
+    c.preferencias.marcarPidioAvisos()
+    pedir.launch(Manifest.permission.POST_NOTIFICATIONS)
   }
 }
 
@@ -495,6 +554,13 @@ private fun RecibirCompartido(
           navegador.alInicio()
           // Se queda hasta que llega el resultado, que lo reemplaza.
           avisar(e.texto, 120_000, null) {}
+        }
+        is Evento.Escuchar -> {
+          acciones.menu = null
+          acciones.capa = null
+          snapshotFlow { controlador() }.first { it != null }
+          acciones.reproducir(listOf(e.cancion), 0, ORIGEN_COMPARTIDA)
+          acciones.reproductorAbierto = true
         }
         // El avance va en la tarjeta de arriba del reproductor (TarjetaDeBajada).
         Evento.Bajando -> {

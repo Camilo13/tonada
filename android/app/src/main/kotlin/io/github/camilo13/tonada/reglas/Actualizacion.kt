@@ -93,3 +93,38 @@ fun versionNueva(instalada: String, publicaciones: List<Publicacion>): VersionNu
 
 /** El texto del aviso. */
 fun textoVersionNueva(version: String) = "Hay una versión nueva de Tonada ($version)."
+
+/** El título de la notificación cuando la versión nueva ya se bajó sola con Wi-Fi. */
+fun textoVersionLista(version: String) = "Tonada $version está lista"
+
+/** Lo de abajo: instalarla cierra Tonada un momento, y con ella la música. */
+const val DETALLE_VERSION_LISTA = "Toca para instalarla. La música se para un momento mientras se actualiza."
+
+/** Cómo queda guardada en el celular la APK de cada versión: Tonada-2.3.apk. */
+fun nombreDeApk(version: String) = "Tonada-$version.apk"
+
+private val APK_BAJADA = Regex("Tonada-(\\d+(?:\\.\\d+)*)\\.apk")
+
+/**
+ * Si un archivo de la carpeta de versiones ya sobra: lo que quedó a medias y las APK de la
+ * versión instalada o de una más vieja. La de una más nueva se queda, para instalarla.
+ */
+fun sobra(nombre: String, instalada: String): Boolean {
+  val version = APK_BAJADA.matchEntire(nombre)?.groupValues?.get(1)?.let(::numerosDe) ?: return true
+  val actual = numerosDe(instalada) ?: return false
+  return !esMasNueva(version, actual)
+}
+
+/** Si el enlace es el de la APK de una publicación (y no su página): esa se puede bajar sola. */
+fun esEnlaceDeApk(enlace: String) = enlaceSeguro(enlace) && enlace.substringAfterLast('/') == NOMBRE_APK
+
+/** Lo que importa de una APK para saber si actualiza esta Tonada. [firmas]: SHA-256 de cada una. */
+data class DatosDeApk(val paquete: String, val codigo: Long, val firmas: Set<String>)
+
+/**
+ * Si se puede ofrecer para instalar: la misma app (el mismo paquete), más nueva (versionCode
+ * mayor) y firmada con la misma llave. Android también lo revisa al instalar; esto es para no
+ * ofrecer algo que va a fallar, ni instalar como otra app algo que llegó raro.
+ */
+fun esActualizacion(apk: DatosDeApk, instalada: DatosDeApk): Boolean =
+  apk.paquete == instalada.paquete && apk.codigo > instalada.codigo && apk.firmas.isNotEmpty() && apk.firmas == instalada.firmas

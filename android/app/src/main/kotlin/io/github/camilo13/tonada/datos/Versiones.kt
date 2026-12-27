@@ -19,15 +19,11 @@ import org.json.JSONArray
  * lista pública de versiones, como cuando se abre la página de Releases.
  */
 class Versiones {
-  @Volatile private var buscada = false
-
   /**
-   * Una vez cada vez que se abre la app (las demás, null). Sin internet, o si GitHub no
-   * responde a tiempo, también null: no se avisa nada.
+   * La versión más nueva que [instalada], o null. Sin internet, o si GitHub no responde a
+   * tiempo, también null: no se avisa nada. La llama actualizar/Actualizador.kt.
    */
-  suspend fun buscarNueva(instalada: String): VersionNueva? {
-    if (buscada) return null
-    buscada = true
+  suspend fun consultar(instalada: String): VersionNueva? {
     return withContext(Dispatchers.IO) {
       runCatching { versionNueva(instalada, leer()) }
         .onFailure { Log.i(ETIQUETA, "No se pudo ver si hay versión nueva (${it.javaClass.simpleName})") }

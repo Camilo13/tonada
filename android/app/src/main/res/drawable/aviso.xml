@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El ícono chiquito de las notificaciones de Tonada: el logo de drawable/logo_icono.xml, más
+     grande (sin el margen del ícono del celular) y en blanco, que Android pinta del color que toque. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="24dp"
+  android:height="24dp"
+  android:viewportWidth="720"
+  android:viewportHeight="720">
+  <group android:translateX="-151.5" android:translateY="-151">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M714.2,257.3A333,333 0 1 1 553,191.1L553,217.3A307,307 0 1 0 746.7,324.2Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M749.4,375.7A279,279 0 1 1 553,245.6L553,271.9A253,253 0 1 0 740.8,414.6Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M724.6,449.4A225,225 0 1 1 553,300.4L553,326.9A199,199 0 1 0 704.8,474.4Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M489.5,405L511.5,352L533.5,405ZM628,499.5L681,521.5L628,543.5ZM609.4,588.3L631.4,641.4L578.3,619.4ZM533.5,638L511.5,691L489.5,638ZM444.7,619.4L391.6,641.4L413.6,588.3ZM395,543.5L342,521.5L395,499.5ZM413.6,454.7L391.6,401.6L444.7,423.6Z" />
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M414,521.5a97.5,97.5 0 1 0 195,0a97.5,97.5 0 1 0 -195,0ZM486,480Q480,477 480,484L480,560Q480,567 486,564L553,526Q559,521.5 553,517Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M578,172Q578,168 582,168L605,168Q609,168 610,172C614,190 630,214 655,238C690,268 727,300 726,360C725,405 708,435 688,456C697,420 703,385 693,352C682,316 650,292 609,281L609,521.5L578,521.5Z" />
+  </group>
+</vector>

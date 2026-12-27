@@ -223,6 +223,12 @@ object Iconos {
       trazo("M12 3 4.5 6v5.5c0 4.6 3.2 8.5 7.5 9.5 4.3-1 7.5-4.9 7.5-9.5V6z")
       trazo("m8.7 12 2.3 2.3 4.4-4.4")
     }
+
+  val campana =
+    icono("campana") {
+      trazo("M6 8.5a6 6 0 0 1 12 0c0 6.5 2.5 8.5 2.5 8.5h-17S6 15 6 8.5z")
+      trazo("M10.2 20.5a2 2 0 0 0 3.6 0")
+    }
 }
 
 private val TINTA = SolidColor(Color.Black)
