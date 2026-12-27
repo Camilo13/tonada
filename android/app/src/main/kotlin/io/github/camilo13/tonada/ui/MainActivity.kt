@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.text.format.DateFormat
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -101,7 +102,8 @@ import io.github.camilo13.tonada.reglas.Modo
 import io.github.camilo13.tonada.reglas.TEXTO_SE_FUE_EL_INTERNET
 import io.github.camilo13.tonada.reglas.TEXTO_SOLO_CON_WIFI
 import io.github.camilo13.tonada.reglas.UsoDeLaRed
-import io.github.camilo13.tonada.reglas.YOUTUBE_PIDE_COMPROBAR
+import io.github.camilo13.tonada.reglas.TEXTO_CONEXION_LENTA
+import io.github.camilo13.tonada.reglas.avisoDePausa
 import io.github.camilo13.tonada.reglas.detalleYaLaTienes
 import io.github.camilo13.tonada.reglas.enlaceSeguro
 import io.github.camilo13.tonada.reglas.esEnLinea
@@ -114,6 +116,7 @@ import io.github.camilo13.tonada.reproductor.Comandos
 import io.github.camilo13.tonada.youtube.Parada
 import io.github.camilo13.tonada.youtube.conDatosMoviles
 import io.github.camilo13.tonada.youtube.paradaDe
+import java.util.Date
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -693,7 +696,12 @@ private fun AvisarSiSeParo(controlador: MediaController?, acciones: Acciones) {
             Parada.FALLA -> {}
             // Con el reproductor de cuando se toque (si la pantalla se volvió a armar, es otro).
             Parada.SIN_INTERNET -> acciones.decir(TEXTO_SE_FUE_EL_INTERNET, 8_000, "Reintentar") { acciones.playPausa(sonando = false, hayCola = true) }
-            Parada.YOUTUBE_PIDE_COMPROBAR -> acciones.decir(YOUTUBE_PIDE_COMPROBAR, 10_000)
+            Parada.LENTA -> acciones.decir(TEXTO_CONEXION_LENTA, 8_000, "Reintentar") { acciones.playPausa(sonando = false, hayCola = true) }
+            // Sin «Reintentar»: Tonada vuelve a probar sola al terminar la pausa.
+            Parada.YOUTUBE_PIDE_COMPROBAR -> {
+              val hasta = contexto.contenedor.guardia.pausaHasta()
+              acciones.decir(avisoDePausa(hasta?.let { DateFormat.getTimeFormat(contexto).format(Date(it)) }), 12_000)
+            }
             // Si ya volvió el Wi-Fi (o se prendió el ajuste), el servicio la retoma solo: no se
             // dice que estás con datos.
             Parada.SOLO_CON_WIFI ->

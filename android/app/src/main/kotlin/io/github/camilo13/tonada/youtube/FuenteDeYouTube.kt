@@ -12,44 +12,11 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import io.github.camilo13.tonada.reglas.UsoDeLaRed
-import io.github.camilo13.tonada.reglas.venceDireccion
 import io.github.camilo13.tonada.reglas.videoDeDireccion
 import java.io.ByteArrayInputStream
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
-
-/**
- * Las direcciones del audio de cada video, mientras sirven: YouTube las da por unas 6 horas.
- * Volver a una canción o adelantarla no le pregunta otra vez a YouTube. Al otro día (o si Android
- * cerró Tonada) se piden de nuevo. Bloquea: se llama fuera del hilo principal.
- */
-class DireccionesDeAudio(private val lector: LectorDeYouTube = LectorDeYouTube(), private val reloj: () -> Long = System::currentTimeMillis) {
-  private class Guardada(val pista: Pista, val vence: Long)
-
-  private val guardadas =
-    object : LinkedHashMap<String, Guardada>(16, 0.75f, true) {
-      override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Guardada>?) = size > GUARDADAS
-    }
-
-  /** La pista de audio del video. Lanza NoSePudo como LectorDeYouTube. */
-  fun de(video: String): Pista {
-    synchronized(this) { guardadas[video]?.takeIf { reloj() < it.vence }?.let { return it.pista } }
-    val pista = lector.leer(video).audio
-    synchronized(this) { guardadas[video] = Guardada(pista, venceDireccion(pista.url, reloj())) }
-    return pista
-  }
-
-  /** YouTube ya no acepta la que había: la próxima vez se pide otra. */
-  fun olvidar(video: String) {
-    synchronized(this) { guardadas.remove(video) }
-  }
-
-  private companion object {
-    /** Una cola larga de «En internet» cabe de sobra. */
-    const val GUARDADAS = 100
-  }
-}
 
 /**
  * Lo que el reproductor lee para sonar una canción en línea (tonada-yt://ID): el audio de YouTube,
@@ -59,12 +26,16 @@ class DireccionesDeAudio(private val lector: LectorDeYouTube = LectorDeYouTube()
  * Solo abre tonada-yt://: cualquier otra dirección que llegue aquí (http, por ejemplo) se rechaza.
  * Antes de cada pedido revisa [puedeUsarLaRed]: con datos móviles y el ajuste apagado no pide nada
  * (ni a mitad de canción, si el celular pasó del Wi-Fi a los datos) y lanza [SoloConWifi].
+ *
+ * Si la red falla a la mitad, decide [Paciencia]: mientras Android diga que hay red, sigue
+ * intentando (con lo que alcanzó a cargar la canción no se corta); «sin internet» es solo sin red.
  */
 @OptIn(UnstableApi::class)
 class FuenteDeYouTube(
   private val direcciones: DireccionesDeAudio,
   private val conexion: ConexionHttp,
   private val puedeUsarLaRed: () -> UsoDeLaRed = { UsoDeLaRed.PUEDE },
+  private val hayRed: () -> Boolean = { true },
 ) : BaseDataSource(/* isNetwork= */ true) {
   private var uri: Uri? = null
   private var video: String? = null
@@ -72,20 +43,25 @@ class FuenteDeYouTube(
   private var lectura: LecturaPorPedazos? = null
   private var abierta = false
 
+  /** Cuándo llegó algo por última vez: con 2 minutos sin nada, la conexión está demasiado lenta. */
+  @Volatile private var ultimoAvance = System.currentTimeMillis()
+  private val paciencia = Paciencia(hayRed, ultimoAvance = { ultimoAvance }, seguir = { !Thread.currentThread().isInterrupted })
+
   override fun open(dataSpec: DataSpec): Long {
     uri = dataSpec.uri
     val v = videoDeDireccion(dataSpec.uri.toString()) ?: throw AudioQueNoSale("No es una canción en línea de Tonada")
     video = v
     transferInitializing(dataSpec)
     revisarLaRed()
-    val p = pistaDe(v)
+    ultimoAvance = System.currentTimeMillis()
+    val p = conPaciencia { pistaDe(v) }
     pista = p
     val total = p.bytes
     if (total != null && dataSpec.position > total) throw DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)
     val fin = if (dataSpec.length != C.LENGTH_UNSET.toLong()) dataSpec.position + dataSpec.length else null
     val l = LecturaPorPedazos(::abrirTrozo, dataSpec.position, fin, total, TROZO)
     lectura = l
-    conRed { l.empezar() }
+    conPaciencia { l.empezar() }
     abierta = true
     transferStarted(dataSpec)
     return l.faltan ?: C.LENGTH_UNSET.toLong()
@@ -93,9 +69,13 @@ class FuenteDeYouTube(
 
   override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
     val l = lectura ?: throw AudioQueNoSale("Sin abrir")
-    val n = conRed { l.leer(buffer, offset, length) }
+    val n = conPaciencia { l.leer(buffer, offset, length) }
     if (n < 0) return C.RESULT_END_OF_INPUT
-    if (n > 0) bytesTransferred(n)
+    if (n > 0) {
+      ultimoAvance = System.currentTimeMillis()
+      paciencia.avanzo()
+      bytesTransferred(n)
+    }
     return n
   }
 
@@ -147,25 +127,38 @@ class FuenteDeYouTube(
     override fun close() {}
   }
 
-  /** Lo de la red que se corta es «sin internet» (el reproductor reintenta solo); lo demás pasa tal cual. */
-  private inline fun <T> conRed(hacer: () -> T): T =
-    try {
-      hacer()
-    } catch (e: DataSourceException) {
-      throw e
-    } catch (e: FileNotFoundException) {
-      throw e
-    } catch (e: IOException) {
-      throw sinInternet(e)
+  /**
+   * Lo de la red que se corta se vuelve a intentar mientras haya red. Sin red es «sin internet», y
+   * 2 minutos sin que llegue nada, «conexión lenta» (el reproductor reintenta solo un par de veces
+   * más y luego avisa). Lo demás pasa tal cual.
+   */
+  private inline fun <T> conPaciencia(hacer: () -> T): T {
+    while (true) {
+      try {
+        return hacer()
+      } catch (e: DataSourceException) {
+        throw e
+      } catch (e: FileNotFoundException) {
+        throw e
+      } catch (e: IOException) {
+        try {
+          paciencia.trasFalla(e)
+        } catch (n: NoSePudo) {
+          throw if (n.motivo == Motivo.LENTA) ConexionLenta(e) else sinInternet(e)
+        }
+      }
     }
+  }
 
   private fun pistaDe(v: String): Pista {
     val p =
       try {
-        direcciones.de(v)
+        direcciones.de(v, Prioridad.ESCUCHAR)
       } catch (e: NoSePudo) {
         when (e.motivo) {
-          Motivo.SIN_INTERNET -> throw sinInternet(e)
+          // Como IOException, para que [conPaciencia] decida si hay que esperar la red.
+          Motivo.SIN_INTERNET -> throw IOException("Sin respuesta de YouTube", e)
+          Motivo.LENTA -> throw ConexionLenta(e)
           Motivo.ROBOT -> throw YouTubePideComprobar(e)
           else -> throw AudioQueNoSale(e.motivo.name, e)
         }
@@ -206,6 +199,9 @@ class FuenteDeYouTube(
    */
   class YouTubePideComprobar(causa: Throwable) : DataSourceException(causa, ERROR_YOUTUBE_PIDE_COMPROBAR)
 
+  /** Hay red, pero en 2 minutos no llegó nada. Llega a la pantalla como [ERROR_CONEXION_LENTA]. */
+  class ConexionLenta(causa: Throwable) : DataSourceException(causa, ERROR_CONEXION_LENTA)
+
   /** El video no se puede oír (privado, con edad, YouTube cambió algo): el reproductor no reintenta y pasa a la siguiente. */
   class AudioQueNoSale(motivo: String, causa: Throwable? = null) : FileNotFoundException(motivo) {
     init {
@@ -217,17 +213,19 @@ class FuenteDeYouTube(
     private val direcciones: DireccionesDeAudio,
     private val conexion: ConexionHttp = ConexionHttp(),
     private val puedeUsarLaRed: () -> UsoDeLaRed = { UsoDeLaRed.PUEDE },
+    private val hayRed: () -> Boolean = { true },
   ) : DataSource.Factory {
-    override fun createDataSource(): DataSource = FuenteDeYouTube(direcciones, conexion, puedeUsarLaRed)
+    override fun createDataSource(): DataSource = FuenteDeYouTube(direcciones, conexion, puedeUsarLaRed, hayRed)
   }
 
   /**
-   * Los reintentos de Media3 para lo que no carga, menos «solo con Wi-Fi»: reintentarlo no cambia
-   * nada hasta que vuelva el Wi-Fi, y el reproductor se queda parado con su aviso.
+   * Los reintentos de Media3 para lo que no carga, menos «solo con Wi-Fi», la pausa que pidió
+   * YouTube y la conexión lenta: reintentarlos no cambia nada por un rato (la lenta ya se intentó
+   * 2 minutos), y el reproductor se queda parado con su aviso.
    */
   class Reintentos : DefaultLoadErrorHandlingPolicy() {
     override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo): Long =
-      if (generateSequence<Throwable>(info.exception) { it.cause }.any { it is SoloConWifi || it is YouTubePideComprobar }) C.TIME_UNSET
+      if (generateSequence<Throwable>(info.exception) { it.cause }.any { it is SoloConWifi || it is YouTubePideComprobar || it is ConexionLenta }) C.TIME_UNSET
       else super.getRetryDelayMsFor(info)
   }
 
@@ -237,6 +235,9 @@ class FuenteDeYouTube(
 
     /** El error que ve la pantalla cuando YouTube pide comprobar que no es un robot. */
     const val ERROR_YOUTUBE_PIDE_COMPROBAR = PlaybackException.CUSTOM_ERROR_CODE_BASE + 2
+
+    /** El error que ve la pantalla cuando hay red pero no llega nada. */
+    const val ERROR_CONEXION_LENTA = PlaybackException.CUSTOM_ERROR_CODE_BASE + 3
 
     /** Como la bajada: 1 MB por pedido, más o menos un minuto de canción. */
     private const val TROZO = 1024L * 1024
@@ -257,8 +258,14 @@ enum class Parada {
   /** Con datos móviles y «Escuchar en línea con datos móviles» apagado: se queda y avisa. */
   SOLO_CON_WIFI,
 
-  /** YouTube pide comprobar que no es un robot: las siguientes tampoco saldrían. Se queda y avisa. */
+  /**
+   * YouTube pidió una pausa (quería comprobar que no es un robot): las siguientes tampoco
+   * saldrían. Se queda, avisa hasta qué hora y al terminar la pausa vuelve a probar sola.
+   */
   YOUTUBE_PIDE_COMPROBAR,
+
+  /** Hay red, pero no llega nada: se queda donde iba y avisa, con «Reintentar». */
+  LENTA,
 }
 
 /** La [Parada] para el error [codigo] de Media3. Las del celular no usan internet: siempre es FALLA. */
@@ -267,6 +274,7 @@ fun paradaDe(codigo: Int, enLinea: Boolean): Parada =
     !enLinea -> Parada.FALLA
     codigo == FuenteDeYouTube.ERROR_SOLO_CON_WIFI -> Parada.SOLO_CON_WIFI
     codigo == FuenteDeYouTube.ERROR_YOUTUBE_PIDE_COMPROBAR -> Parada.YOUTUBE_PIDE_COMPROBAR
+    codigo == FuenteDeYouTube.ERROR_CONEXION_LENTA -> Parada.LENTA
     codigo == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED || codigo == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
       Parada.SIN_INTERNET
     else -> Parada.FALLA

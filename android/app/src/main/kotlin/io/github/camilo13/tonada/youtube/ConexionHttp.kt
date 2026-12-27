@@ -1,5 +1,6 @@
 package io.github.camilo13.tonada.youtube
 
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.InterruptedIOException
@@ -15,6 +16,10 @@ import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
  * Cómo habla con internet la librería de NewPipe, y cómo se baja el audio: con lo que ya trae
  * Java, sin librerías de más. Solo se conecta a lo que la librería pide (YouTube) y a las
  * direcciones del audio y de la imagen que YouTube devuelve.
+ *
+ * Lo que se lee entero no se desconecta: Android guarda la conexión unos minutos y el próximo
+ * pedido al mismo servidor se ahorra el saludo seguro, que en un Wi-Fi que pierde paquetes cuesta
+ * segundos. Solo se desconecta lo que se deja a la mitad.
  */
 class ConexionHttp : Downloader() {
   /** A veces la conexión se corta de una (en las pruebas pasó): se intenta hasta tres veces. */
@@ -46,6 +51,7 @@ class ConexionHttp : Downloader() {
 
   private fun una(request: Request): Response {
     val conexion = abrir(request.url(), request.httpMethod(), request.headers())
+    var entera = false
     try {
       val datos = request.dataToSend()
       if (datos != null) {
@@ -57,10 +63,11 @@ class ConexionHttp : Downloader() {
       // YouTube manda a esta página cuando sospecha de un robot: la librería lo entiende así.
       if (codigo == 429) throw ReCaptchaException("YouTube pidió comprobar que no es un robot", request.url())
       val cuerpo = (if (codigo >= 400) conexion.errorStream else conexion.inputStream)?.use { it.readBytes().decodeToString() }.orEmpty()
+      entera = true
       val cabeceras = conexion.headerFields.filterKeys { it != null }
       return Response(codigo, conexion.responseMessage, cabeceras, cuerpo, conexion.url.toString())
     } finally {
-      conexion.disconnect()
+      if (!entera) conexion.disconnect()
     }
   }
 
@@ -77,12 +84,18 @@ class ConexionHttp : Downloader() {
       conexion.disconnect()
       throw CodigoHttp(codigo)
     }
-    return Pedazo(conexion)
+    return try {
+      Pedazo(conexion)
+    } catch (e: IOException) {
+      conexion.disconnect()
+      throw e
+    }
   }
 
   /** Un archivo pequeño entero, como la imagen del video. */
   fun todo(url: String, maximo: Int): ByteArray {
     val conexion = abrir(url, "GET", emptyMap())
+    var entera = false
     try {
       if (conexion.responseCode != 200) throw IOException("Respondió ${conexion.responseCode}")
       return conexion.inputStream.use { entrada ->
@@ -94,28 +107,43 @@ class ConexionHttp : Downloader() {
           if (salida.size() + n > maximo) throw IOException("Es demasiado grande")
           salida.write(buffer, 0, n)
         }
+        entera = true
         salida.toByteArray()
       }
     } finally {
-      conexion.disconnect()
+      if (!entera) conexion.disconnect()
     }
   }
 
   /** YouTube no dio el pedazo: 403 suele ser que la dirección del audio ya venció. */
   class CodigoHttp(val codigo: Int) : IOException("YouTube respondió $codigo al pedir el audio")
 
-  /** Lo que llega de un trozo; hay que cerrarlo. */
+  /**
+   * Lo que llega de un trozo; hay que cerrarlo. Si se leyó entero, la conexión queda para el
+   * siguiente; si se dejó a la mitad (adelantaron, tocaron «Siguiente»), se corta.
+   */
   class Pedazo(private val conexion: HttpURLConnection) : Trozo {
-    override val datos: InputStream = conexion.inputStream
+    private val esperados = conexion.contentLengthLong
+    private val entrada = conexion.inputStream
+    private var leidos = 0L
+    private var alFinal = false
+
+    override val datos: InputStream =
+      object : FilterInputStream(entrada) {
+        override fun read(): Int = super.read().also { if (it < 0) alFinal = true else leidos++ }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it < 0) alFinal = true else leidos += it }
+      }
 
     /** «bytes 0-1048575/3456789»: el total, si YouTube lo dijo. */
     override val total: Long? = conexion.getHeaderField("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
 
     override fun close() {
+      val entero = alFinal || (esperados >= 0 && leidos >= esperados)
       try {
-        datos.close()
+        entrada.close()
       } finally {
-        conexion.disconnect()
+        if (!entero) conexion.disconnect()
       }
     }
   }

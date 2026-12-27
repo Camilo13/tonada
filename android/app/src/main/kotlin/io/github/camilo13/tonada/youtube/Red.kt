@@ -16,3 +16,13 @@ fun conDatosMoviles(contexto: Context): Boolean? {
   val capacidades = conexiones.getNetworkCapabilities(conexiones.activeNetwork) ?: return null
   return cobraPorLoQueGasta(capacidades)
 }
+
+/**
+ * Si Android dice que hay alguna red con internet (Wi-Fi o datos). No es que la red ande bien: es
+ * lo que separa «se fue el internet» de «la conexión está lenta».
+ */
+fun hayRed(contexto: Context): Boolean {
+  val conexiones = contexto.getSystemService(ConnectivityManager::class.java) ?: return true
+  val capacidades = conexiones.getNetworkCapabilities(conexiones.activeNetwork) ?: return false
+  return capacidades.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+}

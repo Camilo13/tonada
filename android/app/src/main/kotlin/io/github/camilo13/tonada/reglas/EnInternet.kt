@@ -85,6 +85,7 @@ fun textoDespues(siguientes: List<String>): String? {
 fun textoNoSeBusco(motivo: Motivo): String =
   when (motivo) {
     Motivo.SIN_INTERNET -> "No se pudo buscar en internet. Revisa la conexión."
+    Motivo.LENTA -> "La conexión está muy lenta y no se pudo buscar. Prueba otra vez."
     Motivo.ROBOT -> YOUTUBE_PIDE_COMPROBAR
     Motivo.CAMBIO,
     Motivo.NO_SE_PUEDE -> "YouTube cambió algo y esta Tonada no pudo buscar. Puede haber una versión nueva."

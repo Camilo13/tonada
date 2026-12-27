@@ -127,6 +127,33 @@ fun porcentaje(bajados: Long, total: Long?): Int? =
 const val NO_ES_DE_YOUTUBE = "Ese enlace no es de un video de YouTube."
 const val VIDEO_QUE_NO_SE_PUEDE = "Ese video no se puede bajar: es en vivo, privado, para niños o tiene restricciones."
 const val YOUTUBE_PIDE_COMPROBAR = "YouTube pidió comprobar que no eres un robot. Prueba otra vez más tarde."
+
+/*
+ * La pausa que pide YouTube. Tonada no reintenta antes de la hora (reintentar es lo que alarga el
+ * bloqueo), así que no hay botón: dice a qué hora vuelve a probar sola.
+ */
+
+/** Al pararse lo que sonaba en línea. [hora] como la dice el celular («5:32 p. m.»). */
+fun avisoDePausa(hora: String?): String =
+  if (hora == null) YOUTUBE_PIDE_COMPROBAR
+  else "YouTube pidió una pausa por muchas canciones seguidas. Tonada vuelve a probar sola a las $hora. Lo de tu celular suena normal."
+
+/** En la tarjeta de bajada, mientras espera la pausa. */
+fun textoEnPausa(titulo: String?, hora: String): String =
+  if (titulo == null) "YouTube pidió una pausa. Tonada sigue sola a las $hora." else "YouTube pidió una pausa. «$titulo» sigue sola a las $hora."
+
+/** Si YouTube vuelve a pedir otra pausa después de dos: ahí sí se rinde. */
+const val YOUTUBE_SIGUE_EN_PAUSA = "YouTube sigue pidiendo una pausa. Prueba otra vez más tarde."
+
+/** Debajo de «Bajando…» cuando hay red pero no llega nada: sigue sola. */
+const val CONEXION_LENTA_SIGO = "La conexión está lenta, sigo intentando…"
+
+/** Debajo de «Bajando…» mientras la guardia espera su turno. */
+const val ESPERANDO_TURNO = "Espero un momento para no pedirle de más a YouTube…"
+
+/** Hay red, pero en 2 minutos no llegó nada. */
+fun muyLenta(titulo: String?): String =
+  if (titulo == null) "La conexión está muy lenta: no se pudo buscar el video." else "La conexión está muy lenta y no se pudo bajar «$titulo»."
 const val SE_CANCELO = "Listo, no se guardó."
 const val YOUTUBE_CAMBIO = "YouTube cambió algo y esta Tonada no pudo bajarlo. Puede haber una versión nueva."
 

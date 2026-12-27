@@ -92,6 +92,7 @@ dependencies {
   implementation(libs.kotlinx.serialization.core)
   implementation(libs.coil.compose)
   implementation(libs.newpipe.extractor)
+  implementation(libs.newpipe.nanojson)
   coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
 
   testImplementation(libs.junit)
