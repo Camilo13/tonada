@@ -79,9 +79,15 @@ data class Estado(
   val origen: String? = null,
   /** Si lo que suena es una canción en línea (de «En internet»), sus datos. */
   val enLinea: EnInternet? = null,
+  /** Le dieron ▶ pero todavía no suena: está trayendo el audio (las en línea tardan unos segundos). */
+  val cargando: Boolean = false,
 ) {
   val aleatorio: Boolean
     get() = modo == Modo.ALEATORIO
+
+  /** Suena o está por sonar: el botón muestra ⏸ (o el círculo de [cargando]) y tocarlo pausa. */
+  val quiereSonar: Boolean
+    get() = sonando || cargando
 
   /** Lo que suena, de tu música o en línea; null si no suena nada (o la borraron). */
   fun sonando(vista: Vista?): Sonando? = enLinea?.let(Sonando::EnLinea) ?: idActual?.let { vista?.cancion(it) }?.let(Sonando::Tuya)
@@ -120,6 +126,9 @@ sealed interface Sonando {
 /** Una de la cola: en línea con los datos que trae, o la tuya buscada en la biblioteca. */
 fun sonandoDe(item: MediaItem, cancion: (String) -> Cancion?): Sonando? = item.enInternet()?.let(Sonando::EnLinea) ?: cancion(item.mediaId)?.let(Sonando::Tuya)
 
+/** Si va a sonar pero el reproductor todavía está trayendo el audio. Sin cola o con error, no. */
+fun cargandoDe(quiereSonar: Boolean, estadoDelJugador: Int): Boolean = quiereSonar && estadoDelJugador == Player.STATE_BUFFERING
+
 val LocalEstado = compositionLocalOf { Estado() }
 
 @Composable
@@ -143,6 +152,7 @@ fun rememberEstado(controlador: Player?): Estado {
           hayCola = controlador.mediaItemCount > 0,
           origen = controlador.playlistMetadata.title?.toString(),
           enLinea = controlador.currentMediaItem?.enInternet(),
+          cargando = cargandoDe(controlador.playWhenReady, controlador.playbackState),
         )
     }
     val oyente =
