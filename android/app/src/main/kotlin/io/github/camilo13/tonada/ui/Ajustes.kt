@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.camilo13.tonada.contenedor
 import io.github.camilo13.tonada.datos.Apariencia
 import io.github.camilo13.tonada.datos.Vista
@@ -112,6 +113,7 @@ fun PantallaAjustes(vista: Vista, apariencia: Apariencia, sinRestriccion: Boolea
       }
     }
     item(key = "bateria") { Seccion("Con la pantalla apagada") { Bateria(sinRestriccion) } }
+    item(key = "avisos") { Seccion("Avisos") { Notificaciones() } }
     item(key = "musica") { Seccion("Tu música") { TuMusica(vista) } }
     item(key = "acerca") { Seccion("Acerca de Tonada") { Acerca() } }
   }
@@ -363,6 +365,34 @@ private fun Bateria(sinRestriccion: Boolean) {
         Icon(Iconos.escudo, null, Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
         Text("Abrir los ajustes de Tonada")
+      }
+    }
+  }
+}
+
+/** Si Tonada puede avisar (lo que baja de YouTube, las versiones nuevas); si no, cómo prenderlo. */
+@Composable
+private fun Notificaciones() {
+  val contexto = LocalContext.current
+  val avisos = contexto.contenedor.avisos
+  var permitidos by remember { mutableStateOf(avisos.permitidos()) }
+  // Al volver de los ajustes del celular se revisa otra vez.
+  LifecycleResumeEffect(Unit) {
+    permitidos = avisos.permitidos()
+    onPauseOrDispose {}
+  }
+  if (permitidos) {
+    Nota(Iconos.campana, "Tonada te avisa cómo va lo que baja de YouTube y cuándo hay una versión nueva lista para instalar.", exito = true)
+  } else {
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      Text(
+        "Los avisos están apagados: no vas a ver cómo va lo que baja de YouTube ni cuándo hay una versión nueva.",
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      Button(onClick = { abrirAvisosDeLaApp(contexto) }) {
+        Icon(Iconos.campana, null, Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text("Prender los avisos")
       }
     }
   }

@@ -24,6 +24,7 @@ import android.system.OsConstants
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
+import io.github.camilo13.tonada.avisos.Avisos
 import io.github.camilo13.tonada.datos.Biblioteca
 import io.github.camilo13.tonada.datos.CARPETA_TONADA
 import io.github.camilo13.tonada.datos.Cancion
@@ -69,11 +70,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Lo que la pantalla tiene que mostrar mientras llega lo compartido y cuando termina. */
 /** Un video de YouTube que ya estaba: [enlace] para bajarlo igual, [titulo] el del video. */
@@ -90,6 +93,9 @@ sealed interface Evento {
    * internet, [reintentar] trae el enlace para el botón «Reintentar».
    */
   data class Listo(val texto: String, val ms: Long, val cancion: Cancion?, val abrir: Boolean, val reintentar: String? = null) : Evento
+
+  /** Tocaron «Escuchar» en la notificación: suena enseguida, con el reproductor grande. */
+  data class Escuchar(val cancion: Cancion) : Evento
 }
 
 /**
@@ -97,7 +103,12 @@ sealed interface Evento {
  * audios tal cual y de los videos solo el sonido. Si ya estaba en la biblioteca no lo copia otra
  * vez. Corre en el alcance de la app, así que termina aunque se gire o se cierre la pantalla.
  */
-class Importador(private val contexto: Context, private val biblioteca: Biblioteca, private val alcance: CoroutineScope) {
+class Importador(
+  private val contexto: Context,
+  private val biblioteca: Biblioteca,
+  private val alcance: CoroutineScope,
+  private val avisos: Avisos,
+) {
   private val canal = Channel<Evento>(Channel.UNLIMITED)
 
   /** Los avisos, en orden. Si la pantalla no está, esperan a que vuelva. */
@@ -115,11 +126,34 @@ class Importador(private val contexto: Context, private val biblioteca: Bibliote
   /** Un video que ya estaba en la música: la tarjeta pregunta si bajarlo igual. */
   val pregunta: StateFlow<Pregunta?> = preguntaAhora
 
-  /** «Bajarla igual» o «No» en la tarjeta (o en la notificación). */
+  /** «Bajarla igual» o «No» en la tarjeta. */
   fun responder(bajar: Boolean) {
     val p = preguntaAhora.value ?: return
     preguntaAhora.value = null
+    avisos.quitarPregunta()
     if (bajar) recibir(Pedido(emptyList(), abrir = false, texto = p.enlace, forzar = true))
+  }
+
+  /**
+   * Lo mismo desde la notificación. Si Android cerró Tonada entretanto, la pregunta ya no está,
+   * pero el enlace llega con el toque y se baja igual.
+   */
+  fun responderAviso(enlace: String, bajar: Boolean) {
+    val p = preguntaAhora.value
+    if (p != null && p.enlace == enlace) {
+      responder(bajar)
+    } else if (bajar) {
+      recibir(Pedido(emptyList(), abrir = false, texto = enlace, forzar = true))
+    }
+  }
+
+  /** «Escuchar» en la notificación de «Agregada a tu música». */
+  fun escuchar(cancionId: String) {
+    alcance.launch {
+      // Recién abierta la app, la biblioteca tarda un instante en cargar.
+      val c = withTimeoutOrNull(10_000) { biblioteca.vista.first { it?.cancion(cancionId) != null } }?.cancion(cancionId) ?: return@launch
+      canal.trySend(Evento.Escuchar(c))
+    }
   }
 
   private val youtube = DesdeYouTube(contexto, ::escribir, ::hayEspacio) { bajadaAhora.value = it }
@@ -210,6 +244,7 @@ class Importador(private val contexto: Context, private val biblioteca: Bibliote
   private suspend fun procesarEnlace(texto: String, forzar: Boolean) {
     // Llegó otro: la pregunta de antes ya no aplica.
     preguntaAhora.value = null
+    avisos.quitarPregunta()
     val id = idDeVideo(texto)
     if (id == null) {
       canal.trySend(Evento.Listo(NO_ES_DE_YOUTUBE, 8_000, null, false))
@@ -259,12 +294,21 @@ class Importador(private val contexto: Context, private val biblioteca: Bibliote
             }
         }
       evento?.let { canal.trySend(it) }
+      // Si ya no se ve Tonada, también con notificación (si se ve, Avisos no la pone).
+      when {
+        r is Resultado.Tenia -> preguntaAhora.value?.let(avisos::yaLaTienes)
+        r is Resultado.Guardada && evento is Evento.Listo -> avisos.agregada(evento.texto, evento.cancion?.id)
+        evento is Evento.Listo -> avisos.noSePudo(evento.texto)
+      }
     } catch (e: CancellationException) {
+      // «Cancelar» lo tocó la persona: no hace falta notificación.
       canal.trySend(Evento.Listo(SE_CANCELO, 4_000, null, false))
       throw e
     } catch (e: Exception) {
       Log.w(TAG, "No se pudo guardar el video: ${e.javaClass.simpleName}")
-      canal.trySend(Evento.Listo(if (faltaEspacio(e)) NO_HAY_ESPACIO else YOUTUBE_CAMBIO, 10_000, null, false))
+      val motivo = if (faltaEspacio(e)) NO_HAY_ESPACIO else YOUTUBE_CAMBIO
+      canal.trySend(Evento.Listo(motivo, 10_000, null, false))
+      avisos.noSePudo(motivo)
     } finally {
       trabajoDeYouTube = null
       bajadaAhora.value = null

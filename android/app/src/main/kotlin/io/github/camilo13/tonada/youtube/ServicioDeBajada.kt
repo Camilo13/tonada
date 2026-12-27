@@ -112,8 +112,8 @@ class ServicioDeBajada : Service() {
       NotificationManagerCompat.from(contexto)
         .createNotificationChannel(
           NotificationChannelCompat.Builder(CANAL, NotificationManagerCompat.IMPORTANCE_LOW)
-            .setName("Canciones de YouTube")
-            .setDescription("El avance de lo que se está bajando")
+            .setName("Bajando de YouTube")
+            .setDescription("El avance y «Cancelar» mientras baja una canción")
             .setShowBadge(false)
             .build()
         )

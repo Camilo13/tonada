@@ -18,10 +18,18 @@
   <uses-permission
     android:name="android.permission.WRITE_EXTERNAL_STORAGE"
     android:maxSdkVersion="28" />
-  <!-- Internet, para preguntarle a GitHub si hay una versión nueva (datos/Versiones.kt) y para
+  <!-- Internet, para preguntarle a GitHub si hay una versión nueva y bajarla (actualizar/), y para
        bajar de YouTube la canción de un video que comparten con Tonada (importar/DesdeYouTube.kt).
        Las canciones, las listas y los ajustes nunca salen del celular. -->
   <uses-permission android:name="android.permission.INTERNET" />
+  <!-- Saber si hay Wi-Fi: la versión nueva solo se baja sola sin gastar datos. -->
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <!-- Avisos (Android 13 o más nuevo lo pregunta): cómo va lo que baja de YouTube y las versiones nuevas. -->
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- Abrir el instalador de Android con la versión nueva. Instalarla lo confirma siempre la persona. -->
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+  <!-- Que la revisión diaria de versiones siga programada después de reiniciar el celular. -->
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <!-- Que la canción de YouTube siga bajando aunque salgan de Tonada (youtube/ServicioDeBajada.kt). -->
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
@@ -107,6 +115,28 @@
       android:name=".youtube.ServicioDeBajada"
       android:exported="false"
       android:foregroundServiceType="dataSync" />
+
+    <!-- «No» y «Bajarla igual» en la notificación de «Ya tienes…». Solo las de Tonada llegan. -->
+    <receiver
+      android:name=".avisos.RespuestaDeAviso"
+      android:exported="false" />
+
+    <!-- Una vez al día, ver si hay versión nueva (y bajarla con Wi-Fi). Solo Android lo llama. -->
+    <service
+      android:name=".actualizar.RevisorDiario"
+      android:exported="false"
+      android:permission="android.permission.BIND_JOB_SERVICE" />
+
+    <!-- Le pasa al instalador de Android la APK de la versión nueva, y nada más (xml/archivos.xml). -->
+    <provider
+      android:name="androidx.core.content.FileProvider"
+      android:authorities="${applicationId}.archivos"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/archivos" />
+    </provider>
 
     <!-- Reanudar: el botón de play de los audífonos o del panel de música vuelve a arrancar
          Tonada donde iba, aunque HiOS la haya cerrado o el celular se haya reiniciado. -->

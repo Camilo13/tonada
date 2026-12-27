@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lo único que Tonada le pasa a otra app: la APK de una versión nueva, al instalador de Android
+     (actualizar/Actualizador.kt). -->
+<paths>
+  <cache-path name="versiones" path="versiones/" />
+</paths>

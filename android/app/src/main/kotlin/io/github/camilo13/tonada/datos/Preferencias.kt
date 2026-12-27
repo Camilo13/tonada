@@ -2,6 +2,7 @@ package io.github.camilo13.tonada.datos
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -58,6 +59,27 @@ class Preferencias(private val contexto: Context) {
     contexto.almacen.edit { it.remove(FAVORITAS) }
   }
 
+  /** Si ya se pidió el permiso de avisos al abrir (se pide una sola vez; después, en Ajustes). */
+  suspend fun pidioAvisos(): Boolean = contexto.almacen.data.first()[PIDIO_AVISOS] == true
+
+  suspend fun marcarPidioAvisos() {
+    contexto.almacen.edit { it[PIDIO_AVISOS] = true }
+  }
+
+  /** La última notificación de versión que se mostró («2.3:lista»): no se repite. */
+  suspend fun versionAvisada(): String? = contexto.almacen.data.first()[VERSION_AVISADA]
+
+  suspend fun marcarVersionAvisada(marca: String) {
+    contexto.almacen.edit { it[VERSION_AVISADA] = marca }
+  }
+
+  /** Una versión cuya APK no era una actualización de esta app: no se vuelve a bajar. */
+  suspend fun versionRechazada(): String? = contexto.almacen.data.first()[VERSION_RECHAZADA]
+
+  suspend fun rechazarVersion(version: String) {
+    contexto.almacen.edit { it[VERSION_RECHAZADA] = version }
+  }
+
   suspend fun guardarDondeIba(d: DondeIba) {
     contexto.almacen.edit { p ->
       p[COLA] = d.cola.joinToString(",")
@@ -88,5 +110,8 @@ class Preferencias(private val contexto: Context) {
     val TEMA = stringPreferencesKey("tema")
     val ACENTO = stringPreferencesKey("acento")
     val LETRA = stringPreferencesKey("letra")
+    val PIDIO_AVISOS = booleanPreferencesKey("pidio_avisos")
+    val VERSION_AVISADA = stringPreferencesKey("version_avisada")
+    val VERSION_RECHAZADA = stringPreferencesKey("version_rechazada")
   }
 }
