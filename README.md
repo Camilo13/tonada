@@ -43,6 +43,9 @@ web instalable (PWA). Ninguna manda tus canciones a ningún servidor.
   FLAC, OGG y Opus.
 - **Modo sol**: colores claros de alto contraste para ver la pantalla al aire libre.
 - **Color a tu gusto** (*Ajustes → Color*): azul, naranja, verde, morado, rosa o turquesa.
+- **En la APK, además:** *Detalles* de cada canción (cuándo la agregaste, de dónde vino y si
+  tienes otra copia), *Eliminar* con 7 días para recuperarla, y avisos en el celular de lo que
+  baja de YouTube y de las versiones nuevas.
 
 ## Instalarla en el celular (Android)
 
@@ -61,8 +64,9 @@ Desde la versión 2.0 la APK es una app nativa (Kotlin): no necesita Chrome y si
 con la pantalla apagada. Si tenías la de antes (la 1.x, que abría la página dentro de
 Chrome), la nueva se instala encima como una actualización; las listas y favoritas de la
 página no pasan, siguen en Chrome. Cuando sale una versión nueva, la app avisa al abrirla
-con internet. *Música libre* y las descargas, por ahora, solo están en la página; *Compartir →
-Tonada* desde la app de YouTube, solo en la APK.
+con internet; desde la 2.3 la baja sola con Wi-Fi y basta tocar *Instalar* en el aviso
+(Android pregunta antes de instalarla). *Música libre* y las descargas, por ahora, solo están
+en la página; *Compartir → Tonada* desde la app de YouTube, solo en la APK.
 
 **Opción B — desde Chrome:** abre la dirección en Chrome y toca **Instalar** en la pantalla
 de Inicio de Tonada (o en el menú ⋮, «Instalar aplicación»).
@@ -84,7 +88,7 @@ ni aparece en el menú *Compartir* de otras apps.
 
 - **En la página: si borras los datos de Chrome, se borra la música guardada en ella.**
   Conserva los archivos originales en otra parte. (La APK no guarda copias: suena desde
-  los archivos del celular.)
+  los archivos del celular. Solo las que eliminas se guardan 7 días, para poder recuperarlas.)
 - **YouTube:** la APK guarda la canción de un video que compartas desde la app de YouTube, pero
   las reglas de YouTube no permiten bajar sus videos: úsalo solo con lo que tengas derecho a
   guardar. Cuando YouTube cambia algo por dentro deja de funcionar hasta que salga una versión

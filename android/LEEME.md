@@ -46,9 +46,9 @@ vez o con el play de los audífonos aunque la app esté cerrada.
 - Ajustes (la rueda de Inicio): Oscuro, Modo sol o Automático (como el celular) y los seis colores
   de la web (Azul, Naranja, Verde, Morado, Rosa, Turquesa), con los mismos tonos para cada modo.
   También dice si Tonada puede sonar con la pantalla apagada, cuánta música hay y qué es Tonada.
-- A propósito **no** están «Eliminar del celular», «Empezar de cero» ni «Instalar la app»: la app
-  nueva no es dueña de los archivos (son los de WhatsApp, Descargas…), así que borrar música aquí
-  borraría los archivos de verdad; y ya es una app instalada.
+- A propósito **no** están «Empezar de cero» ni «Instalar la app»: ya es una app instalada.
+  «Eliminar» sí está desde la 2.3, con su propia papelera de 7 días (ver *Detalles, Eliminar y
+  avisos*), porque borra el archivo de verdad.
 
 ## Etapa 4: Compartir y Abrir con
 
@@ -86,12 +86,16 @@ vez o con el play de los audífonos aunque la app esté cerrada.
   quitan antes las franjas negras, si las hay.
 - El nombre: «Artista - Título.opus» en `Música/Tonada`. Se le quita al título «(Video
   Oficial)», «[Letra]» y lo parecido, y al canal «- Topic», «VEVO», «Oficial»
-  (`nombreDeVideo`). Si ya estaba (mismo nombre y duración), no se baja otra vez.
+  (`nombreDeVideo`). Si ya la tienes, pregunta antes (ver abajo). El `.opus` lleva `PURL` con
+  el enlace del video, para *Ver el video* en Detalles.
 - Mientras baja: una tarjeta encima del reproductor con el avance y *Cancelar*, y el servicio
   `youtube/ServicioDeBajada.kt` (tipo `dataSync`) con su notificación, para que siga aunque
   salgan de Tonada.
-- Avisos: «Agregada a tu música», «ya estaba en tu música» (los dos con *Escuchar*), sin
-  internet (con *Reintentar*), video privado o con edad, YouTube pidiendo comprobar que no es un
+- Si ya la tienes (`parecida` en `datos/Consultas.kt`: la duración con 2,5 s de margen y el
+  título entero o uno de sus lados del « - », sin paréntesis ni tildes): la tarjeta «Ya tienes
+  «X»» con dónde está, el formato y desde cuándo, y *No* o *Bajarla igual*. Si Tonada no está en
+  pantalla, lo mismo llega como notificación con esos dos botones (`avisos/RespuestaDeAviso.kt`).
+- Avisos: «Agregada a tu música» (con *Escuchar*), sin internet (con *Reintentar*), video privado o con edad, YouTube pidiendo comprobar que no es un
   robot, y «YouTube cambió algo»: ese último es el que sale cuando hay que **subir
   NewPipeExtractor** en `libs.versions.toml` y sacar una versión nueva.
 - Pruebas: `reglas/YouTubeTest.kt` y `importar/EscritorOpusTest.kt` corren siempre.
@@ -104,6 +108,27 @@ vez o con el play de los audífonos aunque la app esté cerrada.
 - Para R8, `proguard-rules.pro` guarda Rhino (el que corre el JavaScript de YouTube) y lo que
   NewPipeExtractor busca por nombre.
 - NewPipeExtractor es GPL-3.0: por eso Tonada también lo es (`LICENSE` en la raíz).
+
+## Detalles, Eliminar y avisos
+
+- *Detalles* en el ⋮ (`ui/HojaDeDetalles.kt`): agregada (día y hora), escuchada, duración,
+  formato y kbps, tamaño, álbum, carpeta y archivo; *Ver el video* si el `.opus` tiene `PURL`
+  (`importar/LectorOpus.kt` lee las etiquetas del Ogg); y «También la tienes»: las otras copias
+  (`copiasDe`, con la misma regla que «Ya tienes»), de la más vieja a la más nueva.
+- *Eliminar* en el ⋮ (`ui/Eliminar.kt`, `datos/Papelera.kt`): pregunta antes, copia el archivo a
+  `files/papelera/<id>/` con sus datos y después borra el original. Si es de Tonada lo borra
+  directo; si es de otra app, Android 11 o más nuevo muestra su ventana de permiso
+  (`createDeleteRequest`), el 10 la de `RecoverableSecurityException` y del 8 al 9 hace falta el
+  permiso de guardar archivos. La canción queda en la base como no encontrada, con su ♥, sus
+  escuchas y sus listas. El aviso trae *Deshacer* 10 s.
+- La papelera es de Tonada y no la de Android, porque la de Android dura 30 días fijos y aquí son
+  7 (`DIAS_EN_PAPELERA`). Biblioteca → Listas → Eliminadas las muestra con cuánto les queda;
+  *Recuperar* la escribe en `Música/Tonada` y la vuelve a unir con su fila de la base. Lo vencido
+  se borra al abrir la app y en la revisión diaria. Si no hay espacio para la copia, pregunta si
+  eliminarla del todo.
+- Avisos (`avisos/Avisos.kt`): el permiso se pide una sola vez al abrir (Android 13 o más nuevo)
+  y Ajustes → Avisos lleva a los de Android. Canales: «Bajando de YouTube» (el avance),
+  «YouTube» (lo que pasó, solo si Tonada no está en pantalla) y «Versiones nuevas».
 
 ## El logo, la entrada y el aviso de versión nueva
 
@@ -119,12 +144,16 @@ vez o con el play de los audífonos aunque la app esté cerrada.
   pantalla no se repite. Espera a que la pantalla vaya fluida antes de animar, para no saltar.
 - En «Tonada (prueba)» la entrada dura unos 4 s porque esa versión no está optimizada; la firmada
   (R8) tarda ≈1,1 s desde que se toca el ícono, sin cuadros perdidos (medido en el TECNO).
-- Versión nueva: una vez cada vez que se abre la app, a los 3 s, `datos/Versiones.kt` pide
-  `api.github.com/repos/Camilo13/tonada/releases` (sin nada del celular) y `reglas/Actualizacion.kt`
-  elige la `vX.Y` más nueva que la instalada (de la 2.0 en adelante: las v1.x son la TWA). El
-  aviso trae *Descargar*, que abre en el navegador `Tonada.apk` de esa versión; solo se abren
-  enlaces https de las Releases de
-  este repositorio. Sin internet no pasa nada. Fuera de eso, internet (permiso INTERNET) solo se
+- Versión nueva: al abrir la app (a los 3 s) y una vez al día (`actualizar/RevisorDiario.kt`, un
+  JobScheduler con red), `datos/Versiones.kt` pide `api.github.com/repos/Camilo13/tonada/releases`
+  (sin nada del celular) y `reglas/Actualizacion.kt` elige la `vX.Y` más nueva que la instalada
+  (de la 2.0 en adelante: las v1.x son la TWA). Con Wi-Fi, `actualizar/Actualizador.kt` baja su
+  `Tonada.apk` a `cache/versiones` y revisa que sea el mismo paquete, con un `versionCode` mayor y
+  la misma firma; entonces avisa «Tonada X está lista» con *Instalar*, que abre el instalador de
+  Android (FileProvider). Si se corta, sigue donde iba (Range): HiOS congela las apps en segundo
+  plano a los pocos segundos, así que a veces termina al abrir Tonada. Sin Wi-Fi el aviso trae
+  *Descargar*, que abre en el navegador; solo se aceptan enlaces https de las Releases de este
+  repositorio. Una APK que no sirve no se vuelve a bajar. Sin internet no pasa nada. Fuera de eso, internet (permiso INTERNET) solo se
   usa para bajar de YouTube lo que le compartes (abajo); nada del celular sale.
 
 | Carpeta | Qué tiene |
@@ -134,6 +163,8 @@ vez o con el play de los audífonos aunque la app esté cerrada.
 | `…/reproductor` | El servicio que suena aunque se cierre la pantalla (Media3), sus botones y el conteo. |
 | `…/importar` | Lo que llega por Compartir y Abrir con: revisarlo, guardarlo en Música/Tonada y avisar. |
 | `…/youtube` | Preguntarle a YouTube por un video (NewPipeExtractor), bajar su audio y la notificación mientras baja. |
+| `…/avisos` | Las notificaciones: sus canales, el permiso y los botones (*Escuchar*, *Bajarla igual*, *Instalar*). |
+| `…/actualizar` | Revisar una vez al día, bajar la versión nueva con Wi-Fi y abrir el instalador. |
 | `…/ui` | Las pantallas (Compose + Navigation 3), las carátulas, los íconos de la web y los colores. |
 | `app/schemas` | El esquema de cada versión de la base, para revisar y probar sus migraciones. |
 | `herramientas` | El script que mide si aguanta. |
