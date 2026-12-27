@@ -1,8 +1,6 @@
 package io.github.camilo13.tonada.importar
 
 import android.Manifest
-import android.content.ContentUris
-import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.MediaCodec
@@ -11,22 +9,16 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.media.MediaMuxer
-import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.os.ParcelFileDescriptor
-import android.os.StatFs
-import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.system.ErrnoException
 import android.system.OsConstants
 import android.util.Log
-import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import io.github.camilo13.tonada.avisos.Avisos
 import io.github.camilo13.tonada.datos.Biblioteca
-import io.github.camilo13.tonada.datos.CARPETA_TONADA
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.nombreYArtista
 import io.github.camilo13.tonada.datos.puedeLeerMusica
@@ -50,7 +42,6 @@ import io.github.camilo13.tonada.reglas.Formato
 import io.github.camilo13.tonada.reglas.Llegada
 import io.github.camilo13.tonada.reglas.SIN_PERMISO_PARA_GUARDAR
 import io.github.camilo13.tonada.reglas.avisoDeLlegada
-import io.github.camilo13.tonada.reglas.nombreLibre
 import io.github.camilo13.tonada.reglas.nombreParaGuardar
 import io.github.camilo13.tonada.reglas.reconocer
 import io.github.camilo13.tonada.reglas.textoGuardando
@@ -59,7 +50,6 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.ByteBuffer
-import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -73,7 +63,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
@@ -521,82 +510,18 @@ class Importador(
     }
 
   private suspend fun escribir(nombre: String, formato: Formato, llenar: (ParcelFileDescriptor) -> Unit): Long =
-    if (Build.VERSION.SDK_INT >= 29) escribirEnMediaStore(nombre, formato, llenar) else escribirEnCarpeta(nombre, formato, llenar)
-
-  /** Android 10 en adelante: Tonada puede poner sus archivos en Música sin pedir permiso. */
-  @RequiresApi(29)
-  private fun escribirEnMediaStore(nombre: String, formato: Formato, llenar: (ParcelFileDescriptor) -> Unit): Long {
-    val resolver = contexto.contentResolver
-    val valores =
-      ContentValues().apply {
-        put(MediaStore.Audio.Media.DISPLAY_NAME, nombre)
-        put(MediaStore.Audio.Media.MIME_TYPE, formato.mime)
-        put(MediaStore.Audio.Media.RELATIVE_PATH, "$CARPETA_TONADA/")
-        // Mientras se copia nadie lo ve: ni Tonada ni otras apps lo encuentran a medias.
-        put(MediaStore.Audio.Media.IS_PENDING, 1)
-      }
-    val coleccion = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-    val destino = resolver.insert(coleccion, valores) ?: throw IOException("Android no dio dónde guardar")
-    try {
-      val pfd = resolver.openFileDescriptor(destino, "rw") ?: throw IOException("No se pudo abrir el archivo nuevo")
-      pfd.use(llenar)
-      resolver.update(destino, ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }, null, null)
-      return ContentUris.parseId(destino)
-    } catch (e: Throwable) {
-      try {
-        resolver.delete(destino, null, null)
-      } catch (borrar: RuntimeException) {
-        e.addSuppressed(borrar)
-      }
-      throw e
-    }
-  }
-
-  /** Android 8 y 9: se escribe en la carpeta Música y se le avisa a Android para que lo vea. */
-  @Suppress("DEPRECATION")
-  private suspend fun escribirEnCarpeta(nombre: String, formato: Formato, llenar: (ParcelFileDescriptor) -> Unit): Long {
-    val musica = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
-    val carpeta = File(musica, CARPETA_TONADA.substringAfter('/'))
-    if (!carpeta.isDirectory && !carpeta.mkdirs()) throw IOException("No se pudo crear la carpeta")
-    val archivo = File(carpeta, nombreLibre(nombre) { File(carpeta, it).exists() })
-    try {
-      ParcelFileDescriptor.open(
-          archivo,
-          ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE,
-        )
-        .use(llenar)
-    } catch (e: Throwable) {
-      archivo.delete()
-      throw e
-    }
-    val uri =
-      suspendCancellableCoroutine<Uri?> { c ->
-        MediaScannerConnection.scanFile(contexto, arrayOf(archivo.path), arrayOf(formato.mime)) { _, u -> c.resume(u) }
-      }
-    return uri?.let(ContentUris::parseId) ?: throw IOException("Android no encontró el archivo guardado")
-  }
+    guardarEnMusica(contexto, nombre, formato.mime, llenar)
 
   private fun puedeEscribir(): Boolean =
     ContextCompat.checkSelfPermission(contexto, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
 
-  private fun hayEspacio(bytes: Long): Boolean {
-    val libre =
-      try {
-        StatFs(Environment.getDataDirectory().path).availableBytes
-      } catch (e: IllegalArgumentException) {
-        return true
-      }
-    return libre > bytes + RESERVA
-  }
+  private fun hayEspacio(bytes: Long): Boolean = hayEspacioPara(bytes)
 
   private companion object {
     const val TAG = "TonadaImportar"
 
     /** Un mix de tres horas en buena calidad pesa unos 400 MB; 2 GB es más que de sobra. */
     const val MAXIMO_BYTES = 2L * 1024 * 1024 * 1024
-
-    /** Lo que se deja libre para que el celular no se quede sin espacio por una canción. */
-    const val RESERVA = 50L * 1024 * 1024
   }
 }
 

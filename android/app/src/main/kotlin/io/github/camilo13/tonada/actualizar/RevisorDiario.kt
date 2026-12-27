@@ -14,7 +14,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Una vez al día, con internet, Android despierta a Tonada un momento para ver si hay versión
- * nueva (Actualizador.deFondo). Lo programa la app al abrirse y sigue después de reiniciar.
+ * nueva (Actualizador.deFondo) y borrar del todo lo que ya cumplió la semana en la papelera.
+ * Lo programa la app al abrirse y sigue después de reiniciar.
  * Si hay una y no hay Wi-Fi, se programa otra vuelta para cuando lo haya.
  */
 class RevisorDiario : JobService() {
@@ -24,6 +25,8 @@ class RevisorDiario : JobService() {
     trabajo =
       contenedor.alcance.launch {
         try {
+          // De paso, lo de la papelera que ya cumplió la semana, aunque no abran Tonada.
+          contenedor.papelera.purgar()
           contenedor.actualizador.deFondo()
         } catch (e: Exception) {
           Log.w(TAG, "No se pudo revisar la versión: ${e.javaClass.simpleName}")

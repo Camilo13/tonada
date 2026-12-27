@@ -300,6 +300,8 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
   val alcance = rememberCoroutineScope()
   // Al abrir se pone al día con lo que hay en el celular, y mientras se ve, también cuando
   // llega algo nuevo por WhatsApp o Bluetooth.
+  // Lo de la papelera que ya cumplió la semana se borra del todo al abrir.
+  LaunchedEffect(Unit) { contexto.contenedor.papelera.purgar() }
   LifecycleStartEffect(Unit) {
     val trabajo =
       alcance.launch {
@@ -333,7 +335,7 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
     }
   val acciones =
     remember(navegador) {
-      Acciones({ controladorActual }, biblioteca, alcance, navegador) { texto, ms -> avisar(texto, ms, null) {} }
+      Acciones({ controladorActual }, biblioteca, alcance, navegador, avisar)
     }
   RecibirCompartido(acciones, navegador, { controladorActual }, avisar)
   AvisarVersionNueva(avisos, avisar)

@@ -167,6 +167,7 @@ fun MenuCancion(c: Cancion, enLista: String?, cerrar: () -> Unit) {
     c.album?.let { a -> OpcionMenu(Iconos.disco, "Ver álbum", hacer { acciones.ir(Ruta.Album(a.trim())) }) }
     OpcionMenu(Iconos.editar, "Cambiar nombre o artista", hacer { acciones.capa = Capa.EditarCancion(c) })
     OpcionMenu(Iconos.info, "Detalles", hacer { acciones.capa = Capa.Detalles(c) })
+    OpcionMenu(Iconos.basura, "Eliminar", hacer { acciones.capa = Capa.Eliminar(c) }, peligro = true)
     Spacer(Modifier.height(16.dp))
   }
 }
@@ -197,6 +198,12 @@ fun OpcionMenu(icono: ImageVector, texto: String, alTocar: () -> Unit, activo: B
 @Composable
 fun ArteNueva(modifier: Modifier = Modifier, redondeo: Int = 6) {
   CuadroTonal(Iconos.agregar, modifier, redondeo)
+}
+
+/** El cuadro de «Eliminadas», en Biblioteca → Listas. */
+@Composable
+fun ArteEliminadas(modifier: Modifier = Modifier, redondeo: Int = 6) {
+  CuadroTonal(Iconos.basura, modifier, redondeo)
 }
 
 /**

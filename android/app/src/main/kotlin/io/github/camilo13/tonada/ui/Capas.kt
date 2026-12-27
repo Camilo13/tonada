@@ -99,6 +99,8 @@ fun Capas(vista: Vista) {
       }
     is Capa.ElegirLista -> HojaElegirLista(vista.listas, c.ids, cerrar)
     is Capa.Detalles -> HojaDeDetalles(vista.cancion(c.cancion.id) ?: c.cancion, vista, cerrar)
+    is Capa.Eliminar -> EliminarCancion(c.cancion, cerrar)
+    Capa.Eliminadas -> HojaEliminadas(cerrar)
     is Capa.AgregarCanciones -> {
       val l = vista.listas.firstOrNull { it.lista.id == c.listaId }
       if (l == null) LaunchedEffect(Unit) { cerrar() } else HojaAgregarCanciones(vista, l, cerrar)
@@ -164,7 +166,16 @@ fun Formulario(
 
 /** ¿Seguro? Para lo que no se puede deshacer, con el botón en rojo si es [peligro]. */
 @Composable
-fun Confirmar(titulo: String, texto: String, boton: String, peligro: Boolean = false, cerrar: () -> Unit, alAceptar: () -> Unit) {
+fun Confirmar(
+  titulo: String,
+  texto: String,
+  boton: String,
+  peligro: Boolean = false,
+  cerrar: () -> Unit,
+  /** false si lo que sigue todavía necesita la capa (eliminar: Android puede preguntar después). */
+  cerrarAlAceptar: Boolean = true,
+  alAceptar: () -> Unit,
+) {
   AlertDialog(
     onDismissRequest = cerrar,
     title = { Text(titulo) },
@@ -172,7 +183,7 @@ fun Confirmar(titulo: String, texto: String, boton: String, peligro: Boolean = f
     confirmButton = {
       TextButton(
         onClick = {
-          cerrar()
+          if (cerrarAlAceptar) cerrar()
           alAceptar()
         },
         colors = if (peligro) ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error) else ButtonDefaults.textButtonColors(),
@@ -290,7 +301,7 @@ private fun HojaAgregarCanciones(vista: Vista, l: ListaArmada, cerrar: () -> Uni
 }
 
 @Composable
-private fun TituloHoja(texto: String) {
+internal fun TituloHoja(texto: String) {
   Text(
     texto,
     fontSize = 20.sp,
