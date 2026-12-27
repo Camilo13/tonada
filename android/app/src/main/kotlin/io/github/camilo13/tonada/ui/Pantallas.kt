@@ -375,7 +375,7 @@ fun PantallaBiblioteca(vista: Vista, margen: PaddingValues) {
             }
             if (eliminadas.isNotEmpty()) {
               item(key = "eliminadas") {
-                FilaEnlace("Eliminadas", "${plural(eliminadas.size, "canción", "canciones")} · se pueden recuperar", { acciones.capa = Capa.Eliminadas }) { ArteEliminadas(it) }
+                FilaEnlace("Eliminadas", "${plural(eliminadas.size, "canción", "canciones")} · ${if (eliminadas.size == 1) "se puede" else "se pueden"} recuperar", { acciones.capa = Capa.Eliminadas }) { ArteEliminadas(it) }
               }
             }
             items(vista.listas, key = { it.lista.id }) { l ->
