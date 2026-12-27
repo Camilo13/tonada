@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -72,9 +73,12 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -351,11 +355,11 @@ private fun Controles(estado: Estado) {
     BotonModo(Iconos.aleatorio, "Orden aleatorio", activo = modo == Modo.ALEATORIO) { acciones.ponerModo(modo.alTocarAleatorio()) }
     BotonGrande(Iconos.anterior, "Anterior", estado.hayCola) { acciones.anterior() }
     FilledIconButton(
-      onClick = { acciones.playPausa(estado.sonando, estado.hayCola) },
+      onClick = { acciones.playPausa(estado.quiereSonar, estado.hayCola) },
       modifier = Modifier.size(76.dp).shadow(10.dp, CircleShape),
       colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary),
     ) {
-      Icon(if (estado.sonando) Iconos.pausa else Iconos.play, if (estado.sonando) "Pausar" else "Reproducir", Modifier.size(34.dp))
+      IconoPlayPausa(estado, 34.dp, pausa = "Pausar")
     }
     BotonGrande(Iconos.siguiente, "Siguiente", estado.hayCola) { acciones.siguiente() }
     BotonModo(
@@ -573,3 +577,31 @@ private fun FilaCola(c: Sonando, suena: Boolean, alTocar: (() -> Unit)? = null, 
     }
   }
 }
+
+/**
+ * Lo de adentro del botón ▶/⏸. Mientras trae el audio (una en línea tarda unos segundos en
+ * empezar, o más con mal internet) da vueltas en vez del ⏸, y tocarlo igual pausa. Espera medio
+ * segundo antes de salir, para no parpadear con las del celular, que empiezan enseguida.
+ */
+@Composable
+fun IconoPlayPausa(estado: Estado, tamano: Dp, pausa: String) {
+  var verCarga by remember { mutableStateOf(false) }
+  LaunchedEffect(estado.cargando) {
+    verCarga = false
+    if (estado.cargando) {
+      delay(500)
+      verCarga = true
+    }
+  }
+  when {
+    estado.cargando && verCarga ->
+      CircularProgressIndicator(
+        Modifier.size(tamano * 0.78f).semantics { contentDescription = "Cargando: toca para pausar" },
+        color = LocalContentColor.current,
+        strokeWidth = if (tamano > 28.dp) 3.dp else 2.5.dp,
+      )
+    estado.quiereSonar -> Icon(Iconos.pausa, pausa, Modifier.size(tamano))
+    else -> Icon(Iconos.play, "Reproducir", Modifier.size(tamano))
+  }
+}
+

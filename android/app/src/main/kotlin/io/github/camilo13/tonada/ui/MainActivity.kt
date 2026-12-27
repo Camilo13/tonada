@@ -730,9 +730,9 @@ private fun MiniReproductor(controlador: MediaController?, estado: Estado, sonan
         Boton(Iconos.anterior, "Anterior", habilitado = listo && estado.hayCola) { acciones.anterior() }
         FilledIconButton(
           enabled = listo,
-          onClick = { acciones.playPausa(estado.sonando, estado.hayCola) },
+          onClick = { acciones.playPausa(estado.quiereSonar, estado.hayCola) },
         ) {
-          Icon(if (estado.sonando) Iconos.pausa else Iconos.play, if (estado.sonando) "Pausa" else "Reproducir")
+          IconoPlayPausa(estado, 24.dp, pausa = "Pausa")
         }
         Boton(Iconos.siguiente, "Siguiente", habilitado = listo && estado.hayCola) { acciones.siguiente() }
         Boton(

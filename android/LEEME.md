@@ -143,6 +143,10 @@ El plan completo está en `PLAN-BUSCAR-EN-INTERNET.md`; esto es la Etapa A (busc
   `EnLinea`, en `ui/Conexion.kt`); la carátula grande se pide de 544 px y el color del
   reproductor sale de ella. El reproductor grande no trae el menú ⋮ para las en línea, y la
   notificación no les pone ♥.
+- **Cargando** (`IconoPlayPausa` en `ui/Reproductor.kt`, `cargandoDe` en `ui/Conexion.kt`):
+  con ▶ pedido y el reproductor en `STATE_BUFFERING` (`Estado.cargando`), el botón del mini y
+  del grande da vueltas en vez del ⏸ (sale a los 500 ms, para no parpadear con las del celular)
+  y tocarlo pausa.
 - **Si se va el internet** (`paradaDe` en `youtube/FuenteDeYouTube.kt`): la canción en línea
   suena lo que alcanzó a cargar (Media3 reintenta mientras tanto) y, si no vuelve, se queda donde
   iba: un error de red (`ERROR_CODE_IO_NETWORK_CONNECTION_FAILED` o `_TIMEOUT`) en una en línea
