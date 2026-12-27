@@ -9,6 +9,8 @@ import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSourceException
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.cache.Cache
+import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import io.github.camilo13.tonada.reglas.UsoDeLaRed
@@ -36,6 +38,8 @@ class FuenteDeYouTube(
   private val conexion: ConexionHttp,
   private val puedeUsarLaRed: () -> UsoDeLaRed = { UsoDeLaRed.PUEDE },
   private val hayRed: () -> Boolean = { true },
+  /** Lo que ya sonó (CacheEnLinea), si esto va detrás de él: para no mezclar dos archivos. */
+  private val cache: Cache? = null,
 ) : BaseDataSource(/* isNetwork= */ true) {
   private var uri: Uri? = null
   private var video: String? = null
@@ -56,6 +60,7 @@ class FuenteDeYouTube(
     ultimoAvance = System.currentTimeMillis()
     val p = conPaciencia { pistaDe(v) }
     pista = p
+    revisarLoQueSono(dataSpec, p)
     val total = p.bytes
     if (total != null && dataSpec.position > total) throw DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)
     val fin = if (dataSpec.length != C.LENGTH_UNSET.toLong()) dataSpec.position + dataSpec.length else null
@@ -174,6 +179,20 @@ class FuenteDeYouTube(
     return p
   }
 
+  /**
+   * Si lo que ya sonó es de otro archivo del mismo video (YouTube lo cambió), juntarlo con este
+   * revuelve el audio: se borra y la canción no sale esta vez. La próxima suena entera, nueva.
+   */
+  private fun revisarLoQueSono(dataSpec: DataSpec, p: Pista) {
+    val c = cache ?: return
+    val bytes = p.bytes ?: return
+    val clave = dataSpec.key ?: dataSpec.uri.toString()
+    val largo = ContentMetadata.getContentLength(c.getContentMetadata(clave))
+    if (largo == C.LENGTH_UNSET.toLong() || largo == bytes) return
+    c.removeResource(clave)
+    throw AudioQueNoSale("YouTube cambió el archivo de la canción")
+  }
+
   /** El video y el archivo que se empezó a leer: si es Opus y cuánto pesa. */
   private var archivo: Triple<String, Boolean, Long?>? = null
 
@@ -214,8 +233,9 @@ class FuenteDeYouTube(
     private val conexion: ConexionHttp = ConexionHttp(),
     private val puedeUsarLaRed: () -> UsoDeLaRed = { UsoDeLaRed.PUEDE },
     private val hayRed: () -> Boolean = { true },
+    private val cache: Cache? = null,
   ) : DataSource.Factory {
-    override fun createDataSource(): DataSource = FuenteDeYouTube(direcciones, conexion, puedeUsarLaRed, hayRed)
+    override fun createDataSource(): DataSource = FuenteDeYouTube(direcciones, conexion, puedeUsarLaRed, hayRed, cache)
   }
 
   /**
