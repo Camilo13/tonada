@@ -28,9 +28,10 @@ arman encima de esto.
 2. Arriba sale **«En tu celular»**: tus canciones que coinciden, como hoy.
 3. Debajo sale **«En internet»**: unas 20 canciones con carátula, nombre, artista y duración.
    Abajo, **«Ver más»** trae otras 20.
-4. **Tocar la canción** la hace sonar en línea (Etapa B; en la Etapa A tocarla la guarda, igual
-   que ⬇, y si ya la tienes suena la tuya). El mini reproductor dice **«En línea»** y trae
-   un botón **⬇** para quedarte con ella. El reproductor grande también lo trae.
+4. **Tocar la canción** la hace sonar en línea (hecho en la Etapa B, paso 2: suena la lista de
+   «En internet» desde ella, y las que ya tienes suenan del celular). El mini reproductor dice
+   **«En línea»** y trae un botón **⬇** para quedarte con ella. El reproductor grande también lo
+   trae (falta).
 5. **Tocar ⬇** la guarda. Sale la tarjeta de siempre: «Bajando «Muchacha Triste»… 48 %».
    Si tocas ⬇ en varias, se ponen en fila: «1 de 3».
 6. Al terminar, la canción queda en tu música (en `Música/Tonada`). Su ⬇ cambia a **✓** y sale
@@ -55,7 +56,7 @@ arman encima de esto.
    *canciones* (no videos, para que salga el audio oficial). Espera a que dejes de escribir
    (≈0,6 s) y a que haya al menos 2 letras, y si sigues escribiendo cancela la búsqueda
    anterior. Guarda las últimas búsquedas un rato, para que volver atrás no gaste internet.
-2. **Escuchar en línea**: la canción entra a la cola del reproductor con una dirección propia
+2. **Escuchar en línea** (hecho): la canción entra a la cola del reproductor con una dirección propia
    (`tonada-yt://ID`). Al empezar a sonar, Tonada le pide a YouTube la dirección del audio, que
    dura unas 6 horas, y la lee por pedazos como la bajada, porque YouTube frena a quien pide
    el archivo entero. Si la cola se recupera al otro día, la pide de nuevo.

@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.session.MediaController
 import androidx.navigation3.runtime.NavKey
@@ -141,11 +142,14 @@ class Acciones(
   /** De dónde viene lo que suena («Me gusta», un álbum…). Lo muestra el botón de mezclar. */
   fun origen(): String? = controlador()?.playlistMetadata?.title?.toString()
 
-  fun reproducir(canciones: List<Cancion>, desde: Int, origen: String) {
+  fun reproducir(canciones: List<Cancion>, desde: Int, origen: String) = reproducirItems(canciones.map { it.comoItem() }, desde, origen)
+
+  /** Como [reproducir], con canciones que pueden ser en línea (las de «En internet»). */
+  fun reproducirItems(items: List<MediaItem>, desde: Int, origen: String) {
     val c = controlador() ?: return
-    if (canciones.isEmpty()) return
+    if (items.isEmpty()) return
     c.setPlaylistMetadata(MediaMetadata.Builder().setTitle(origen).build())
-    c.setMediaItems(canciones.map { it.comoItem() }, desde.coerceIn(0, canciones.lastIndex), 0)
+    c.setMediaItems(items, desde.coerceIn(0, items.lastIndex), 0)
     c.prepare()
     c.play()
   }

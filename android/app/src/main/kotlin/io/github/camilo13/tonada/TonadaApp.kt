@@ -16,6 +16,7 @@ import io.github.camilo13.tonada.importar.Importador
 import io.github.camilo13.tonada.ui.CaratulaFetcher
 import io.github.camilo13.tonada.ui.ImagenDeInternetFetcher
 import io.github.camilo13.tonada.youtube.BuscadorEnLinea
+import io.github.camilo13.tonada.youtube.DireccionesDeAudio
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -40,6 +41,9 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
 
   /** «En internet» en Buscar: las canciones de YouTube Music, con las últimas búsquedas guardadas un rato. */
   val buscador by lazy { BuscadorEnLinea() }
+
+  /** Escuchar en línea: las direcciones del audio de YouTube que ya se pidieron, mientras sirven. */
+  val direcciones by lazy { DireccionesDeAudio() }
   val actualizador by lazy { Actualizador(this, Versiones(), preferencias, avisos) }
 
   // Las carátulas de tu música salen de los archivos del celular. De internet solo se bajan las

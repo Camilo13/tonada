@@ -15,6 +15,11 @@ import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.uriDe
 import io.github.camilo13.tonada.reglas.Apagado
 import io.github.camilo13.tonada.reglas.Modo
+import io.github.camilo13.tonada.reglas.direccionEnLinea
+import io.github.camilo13.tonada.reglas.enLineaRevisada
+import io.github.camilo13.tonada.reglas.idEnLinea
+import io.github.camilo13.tonada.reglas.videoEnLinea
+import io.github.camilo13.tonada.youtube.EnInternet
 
 /** Las órdenes propias de Tonada que entiende el servicio, además de las de Media3. */
 object Comandos {
@@ -141,3 +146,31 @@ fun Cancion.comoItem(): MediaItem =
         .build()
     )
     .build()
+
+/**
+ * Una canción de «En internet» como la entiende Media3: el id «yt:…» y la dirección tonada-yt://,
+ * que solo abre FuenteDeYouTube. Al sonar se pide el audio a YouTube; no se guarda nada.
+ */
+fun EnInternet.comoItem(): MediaItem =
+  MediaItem.Builder()
+    .setMediaId(idEnLinea(id))
+    .setUri(direccionEnLinea(id))
+    .setMediaMetadata(
+      MediaMetadata.Builder()
+        .setTitle(titulo)
+        .setArtist(artista)
+        .setArtworkUri(imagen?.toUri())
+        .setDurationMs(duracionMs.takeIf { it > 0 })
+        .setIsPlayable(true)
+        .setIsBrowsable(false)
+        .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+        .build()
+    )
+    .build()
+
+/** Si es una canción en línea, sus datos ya revisados (lo que manda la pantalla no se cree tal cual). */
+fun MediaItem.enInternet(): EnInternet? {
+  val video = videoEnLinea(mediaId) ?: return null
+  val m = mediaMetadata
+  return enLineaRevisada(video, m.title, m.artist, m.durationMs, m.artworkUri?.toString())
+}

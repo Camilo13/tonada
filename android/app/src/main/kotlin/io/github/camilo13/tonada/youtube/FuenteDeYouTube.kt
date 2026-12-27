@@ -1,0 +1,156 @@
+package io.github.camilo13.tonada.youtube
+
+import android.net.Uri
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.BaseDataSource
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSourceException
+import androidx.media3.datasource.DataSpec
+import io.github.camilo13.tonada.reglas.venceDireccion
+import io.github.camilo13.tonada.reglas.videoDeDireccion
+import java.io.FileNotFoundException
+import java.io.IOException
+
+/**
+ * Las direcciones del audio de cada video, mientras sirven: YouTube las da por unas 6 horas.
+ * Volver a una canción o adelantarla no le pregunta otra vez a YouTube. Al otro día (o si Android
+ * cerró Tonada) se piden de nuevo. Bloquea: se llama fuera del hilo principal.
+ */
+class DireccionesDeAudio(private val lector: LectorDeYouTube = LectorDeYouTube(), private val reloj: () -> Long = System::currentTimeMillis) {
+  private class Guardada(val pista: Pista, val vence: Long)
+
+  private val guardadas =
+    object : LinkedHashMap<String, Guardada>(16, 0.75f, true) {
+      override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Guardada>?) = size > GUARDADAS
+    }
+
+  /** La pista de audio del video. Lanza NoSePudo como LectorDeYouTube. */
+  fun de(video: String): Pista {
+    synchronized(this) { guardadas[video]?.takeIf { reloj() < it.vence }?.let { return it.pista } }
+    val pista = lector.leer(video).audio
+    synchronized(this) { guardadas[video] = Guardada(pista, venceDireccion(pista.url, reloj())) }
+    return pista
+  }
+
+  /** YouTube ya no acepta la que había: la próxima vez se pide otra. */
+  fun olvidar(video: String) {
+    synchronized(this) { guardadas.remove(video) }
+  }
+
+  private companion object {
+    /** Una cola larga de «En internet» cabe de sobra. */
+    const val GUARDADAS = 100
+  }
+}
+
+/**
+ * Lo que el reproductor lee para sonar una canción en línea (tonada-yt://ID): el audio de YouTube,
+ * pedido por pedazos de 1 MB como la bajada, porque YouTube frena a quien pide el archivo entero.
+ * Si la dirección venció a la mitad (YouTube responde 403), pide otra y sigue donde iba.
+ *
+ * Solo abre tonada-yt://: cualquier otra dirección que llegue aquí (http, por ejemplo) se rechaza.
+ */
+@OptIn(UnstableApi::class)
+class FuenteDeYouTube(private val direcciones: DireccionesDeAudio, private val conexion: ConexionHttp) : BaseDataSource(/* isNetwork= */ true) {
+  private var uri: Uri? = null
+  private var video: String? = null
+  private var pista: Pista? = null
+  private var lectura: LecturaPorPedazos? = null
+  private var abierta = false
+
+  override fun open(dataSpec: DataSpec): Long {
+    uri = dataSpec.uri
+    val v = videoDeDireccion(dataSpec.uri.toString()) ?: throw AudioQueNoSale("No es una canción en línea de Tonada")
+    video = v
+    transferInitializing(dataSpec)
+    val p = pistaDe(v)
+    pista = p
+    val total = p.bytes
+    if (total != null && dataSpec.position > total) throw DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)
+    val fin = if (dataSpec.length != C.LENGTH_UNSET.toLong()) dataSpec.position + dataSpec.length else null
+    val l = LecturaPorPedazos(::abrirTrozo, dataSpec.position, fin, total, TROZO)
+    lectura = l
+    conRed { l.empezar() }
+    abierta = true
+    transferStarted(dataSpec)
+    return l.faltan ?: C.LENGTH_UNSET.toLong()
+  }
+
+  override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+    val l = lectura ?: throw AudioQueNoSale("Sin abrir")
+    val n = conRed { l.leer(buffer, offset, length) }
+    if (n < 0) return C.RESULT_END_OF_INPUT
+    if (n > 0) bytesTransferred(n)
+    return n
+  }
+
+  override fun getUri(): Uri? = uri
+
+  override fun close() {
+    lectura?.cerrar()
+    lectura = null
+    uri = null
+    if (abierta) {
+      abierta = false
+      transferEnded()
+    }
+  }
+
+  /** Pide a YouTube un pedazo. Si la dirección venció (403), una vez pide otra y vuelve a probar. */
+  private fun abrirTrozo(desde: Long, hasta: Long): Trozo {
+    val v = video ?: throw AudioQueNoSale("Sin canción")
+    var renovada = false
+    while (true) {
+      val p = pista ?: pistaDe(v).also { pista = it }
+      try {
+        return conexion.trozo(p.url, desde, hasta)
+      } catch (e: ConexionHttp.CodigoHttp) {
+        if (e.codigo == 416) throw DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)
+        if (renovada || (e.codigo != 403 && e.codigo != 410)) throw sinInternet(e)
+        renovada = true
+        direcciones.olvidar(v)
+        pista = null
+      }
+    }
+  }
+
+  /** Lo de la red que se corta es «sin internet» (el reproductor reintenta solo); lo demás pasa tal cual. */
+  private inline fun <T> conRed(hacer: () -> T): T =
+    try {
+      hacer()
+    } catch (e: DataSourceException) {
+      throw e
+    } catch (e: FileNotFoundException) {
+      throw e
+    } catch (e: IOException) {
+      throw sinInternet(e)
+    }
+
+  private fun pistaDe(v: String): Pista =
+    try {
+      direcciones.de(v)
+    } catch (e: NoSePudo) {
+      if (e.motivo == Motivo.SIN_INTERNET) throw sinInternet(e) else throw AudioQueNoSale(e.motivo.name, e)
+    }
+
+  private fun sinInternet(causa: Throwable) = DataSourceException(causa, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
+
+  /** El video no se puede oír (privado, con edad, YouTube cambió algo): el reproductor no reintenta y pasa a la siguiente. */
+  class AudioQueNoSale(motivo: String, causa: Throwable? = null) : FileNotFoundException(motivo) {
+    init {
+      if (causa != null) initCause(causa)
+    }
+  }
+
+  class Factory(private val direcciones: DireccionesDeAudio, private val conexion: ConexionHttp = ConexionHttp()) : DataSource.Factory {
+    override fun createDataSource(): DataSource = FuenteDeYouTube(direcciones, conexion)
+  }
+
+  private companion object {
+    /** Como la bajada: 1 MB por pedido, más o menos un minuto de canción. */
+    const val TROZO = 1024L * 1024
+  }
+}

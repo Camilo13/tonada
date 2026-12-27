@@ -73,7 +73,7 @@ class ConexionHttp : Downloader() {
     val codigo = conexion.responseCode
     if (codigo != 200 && codigo != 206) {
       conexion.disconnect()
-      throw IOException("YouTube respondió $codigo al pedir el audio")
+      throw CodigoHttp(codigo)
     }
     return Pedazo(conexion)
   }
@@ -99,12 +99,15 @@ class ConexionHttp : Downloader() {
     }
   }
 
+  /** YouTube no dio el pedazo: 403 suele ser que la dirección del audio ya venció. */
+  class CodigoHttp(val codigo: Int) : IOException("YouTube respondió $codigo al pedir el audio")
+
   /** Lo que llega de un trozo; hay que cerrarlo. */
-  class Pedazo(private val conexion: HttpURLConnection) : AutoCloseable {
-    val datos: InputStream = conexion.inputStream
+  class Pedazo(private val conexion: HttpURLConnection) : Trozo {
+    override val datos: InputStream = conexion.inputStream
 
     /** «bytes 0-1048575/3456789»: el total, si YouTube lo dijo. */
-    val total: Long? = conexion.getHeaderField("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
+    override val total: Long? = conexion.getHeaderField("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
 
     override fun close() {
       try {

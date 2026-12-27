@@ -56,6 +56,7 @@ import io.github.camilo13.tonada.reglas.SIN_INTERNET_TEXTO
 import io.github.camilo13.tonada.reglas.SIN_INTERNET_TITULO
 import io.github.camilo13.tonada.reglas.debeBuscarEnInternet
 import io.github.camilo13.tonada.reglas.formatoTiempo
+import io.github.camilo13.tonada.reglas.idEnLinea
 import io.github.camilo13.tonada.reglas.textoNadaEnInternet
 import io.github.camilo13.tonada.reglas.textoNoSeBusco
 import io.github.camilo13.tonada.youtube.BuscadorEnLinea
@@ -176,6 +177,8 @@ class FilaDeInternet(val cancion: EnInternet, val estado: EstadoEnInternet, val 
 fun LazyListScope.seccionEnInternet(
   estado: EnLinea,
   filas: List<FilaDeInternet>,
+  /** El id de la que suena ahora (en línea, «yt:…», o del celular). */
+  suena: String?,
   fraccion: Float?,
   alBoton: (FilaDeInternet) -> Unit,
   alTocar: (FilaDeInternet) -> Unit,
@@ -200,7 +203,10 @@ fun LazyListScope.seccionEnInternet(
           Text(textoNadaEnInternet(estado.consulta), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
       }
-      items(filas, key = { "i:" + it.cancion.id }) { f -> FilaEnInternet(f, if (f.estado == EstadoEnInternet.BAJANDO) fraccion else null, { alTocar(f) }, { alBoton(f) }) }
+      items(filas, key = { "i:" + it.cancion.id }) { f ->
+        val estaSonando = suena != null && (suena == idEnLinea(f.cancion.id) || suena == f.tuya?.id)
+        FilaEnInternet(f, estaSonando, if (f.estado == EstadoEnInternet.BAJANDO) fraccion else null, { alTocar(f) }, { alBoton(f) })
+      }
       when {
         estado.trayendoMas -> item(key = "i-mas") { Cargando("Trayendo más…") }
         estado.falloMas ->
@@ -236,10 +242,11 @@ private fun Cargando(texto: String) {
 
 /**
  * Una canción de internet: su carátula, el nombre y el artista, y a la derecha lo que pasa con
- * ella (⬇, «En fila», cuánto va, «Guardada» o «Ya la tienes»).
+ * ella (⬇, «En fila», cuánto va, «Guardada» o «Ya la tienes»). Tocarla la hace sonar en línea
+ * (la tuya, si ya la tienes); si es la que suena, el nombre va del color de la app.
  */
 @Composable
-private fun FilaEnInternet(f: FilaDeInternet, fraccion: Float?, alTocar: () -> Unit, alBoton: () -> Unit) {
+private fun FilaEnInternet(f: FilaDeInternet, suena: Boolean, fraccion: Float?, alTocar: () -> Unit, alBoton: () -> Unit) {
   val c = f.cancion
   val variante = MaterialTheme.colorScheme.onSurfaceVariant
   Row(
@@ -252,7 +259,13 @@ private fun FilaEnInternet(f: FilaDeInternet, fraccion: Float?, alTocar: () -> U
     CaratulaDeInternet(c, Modifier.size(50.dp))
     Spacer(Modifier.width(12.dp))
     Column(Modifier.weight(1f)) {
-      Text(c.titulo, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+      Text(
+        c.titulo,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        fontWeight = FontWeight.SemiBold,
+        color = if (suena) colorAcentoTexto else MaterialTheme.colorScheme.onSurface,
+      )
       Text(
         listOfNotNull(c.artista, c.duracionMs.takeIf { it > 0 }?.let(::formatoTiempo)).joinToString(" · "),
         maxLines = 1,
