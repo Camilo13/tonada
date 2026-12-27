@@ -139,4 +139,13 @@ class GuardiaTest {
     ahora += Guardia.ESPACIO_MS
     g.turno(Prioridad.ESCUCHAR)
   }
+
+  @Test
+  fun `lo que no llego a YouTube no gasta el turno`() {
+    val primera = guardia.turno(Prioridad.ESCUCHAR)
+    guardia.devolver(primera)
+    // Sin la primera, la segunda no espera el segundo y medio.
+    guardia.turno(Prioridad.ESCUCHAR)
+    assertEquals(0L, dormido)
+  }
 }
