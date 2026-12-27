@@ -66,7 +66,8 @@ Chrome), la nueva se instala encima como una actualización; las listas y favori
 página no pasan, siguen en Chrome. Cuando sale una versión nueva, la app avisa al abrirla
 con internet; desde la 2.3 la baja sola con Wi-Fi y basta tocar *Instalar* en el aviso
 (Android pregunta antes de instalarla). *Música libre* y las descargas, por ahora, solo están
-en la página; *Compartir → Tonada* desde la app de YouTube, solo en la APK.
+en la página; *Compartir → Tonada* desde la app de YouTube, solo en la APK. Desde la 2.4,
+con internet, *Buscar* de la APK también trae canciones de YouTube Music para guardarlas con ⬇.
 
 **Opción B — desde Chrome:** abre la dirección en Chrome y toca **Instalar** en la pantalla
 de Inicio de Tonada (o en el menú ⋮, «Instalar aplicación»).

@@ -1,10 +1,9 @@
-**Tonada 2.3: los detalles de cada canción, eliminarla con una semana para arrepentirte y avisos en el celular.**
+**Tonada 2.4: busca en internet y guarda con un toque.**
 
 **Instalar:** descarga `Tonada.apk` aquí abajo, ábrela y toca «Instalar». Si el celular pregunta, permite instalar apps desde Chrome o desde Archivos. Si ya tenías Tonada, se instala encima como una actualización: el mismo ícono, tus canciones, listas y ♥ se quedan.
 
-- **Detalles** en el ⋮ de cada canción: cuándo la agregaste (día y hora), cuántas veces la has escuchado, el formato y la calidad, el tamaño, la carpeta y el archivo. Si la bajó Tonada de YouTube, trae *Ver el video*. Si tienes otra copia, sale en «También la tienes» con su fecha, para saber cuál es la más nueva.
-- **Eliminar** en el ⋮: pregunta antes. Durante 7 días la puedes recuperar en Biblioteca → Listas → Eliminadas, y vuelve con su ♥ y en sus listas; el aviso también trae *Deshacer*. Si el archivo es de otra app (WhatsApp, Snaptube…), Android pide permiso para borrarlo.
-- **Antes de bajar de YouTube**, si ya la tienes: «Ya tienes «X»», dónde está y desde cuándo, con *No* y *Bajarla igual*.
-- **Avisos en el celular** de lo que baja de YouTube aunque salgas de Tonada: el avance, «Agregada a tu música» con *Escuchar*, y «Ya tienes…» con sus dos botones. La primera vez Tonada pide permiso para avisar; se cambia en Ajustes → Avisos.
-- **Las versiones nuevas se bajan solas** (de la 2.3 en adelante): Tonada revisa al abrirla y una vez al día, y con Wi-Fi baja la nueva y avisa «Tonada X está lista · Instalar». Android siempre pregunta antes de instalar, y la primera vez pide permitir que Tonada instale apps. Con datos móviles solo avisa. Si se corta, sigue donde iba.
+- **En internet**, en Buscar: con internet, debajo de lo que ya tienes salen canciones de YouTube Music con su carátula, el artista y cuánto duran. Toca ⬇ para guardarla en tu música, igual que si la compartieras desde YouTube, pero sin salir de Tonada. *Ver más* trae más.
+- **Ya la tienes**: si la canción ya está en tu celular, lo dice en vez del ⬇, y al tocarla suena la tuya.
+- **Una fila de bajadas**: puedes tocar ⬇ en varias; bajan una por una y la tarjeta dice cuál sigue. Toca «En fila» para quitar una, o el círculo de la que baja para cancelarla. Si el celular cierra Tonada a la mitad, al abrirla sigue con las que faltaban.
+- **Sin internet** Buscar busca solo en tu música y lo dice.
 - Necesita Android 8 o más nuevo.

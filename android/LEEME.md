@@ -109,6 +109,30 @@ vez o con el play de los audífonos aunque la app esté cerrada.
   NewPipeExtractor busca por nombre.
 - NewPipeExtractor es GPL-3.0: por eso Tonada también lo es (`LICENSE` en la raíz).
 
+## Buscar en internet
+
+Con internet, Buscar trae debajo de lo tuyo **En internet**: canciones de YouTube Music (las
+*canciones*, no los videos: el audio oficial con su nombre y su artista) con ⬇ para guardarlas.
+El plan completo está en `PLAN-BUSCAR-EN-INTERNET.md`; esto es la Etapa A (buscar y guardar).
+
+- `youtube/BuscadorEnLinea.kt` busca con NewPipeExtractor en `MUSIC_SONGS`, con «Ver más» por
+  páginas. Guarda las últimas 12 búsquedas 30 minutos, para que volver atrás no gaste internet.
+  Pregunta desde 2 letras y 0,6 s después de la última (`reglas/EnInternet.kt`).
+- Sin conexión que sirva (`NET_CAPABILITY_VALIDATED`, `rememberHayInternet` en
+  `ui/BuscarEnInternet.kt`) no se pregunta nada: sale la caja «Sin internet».
+- Cada canción dice qué pasa con ella (`estadoEnInternet`): ⬇, «En fila», el anillo con el
+  avance (tocarlo cancela), «Guardada» o «Ya la tienes» (la misma `parecida` de Compartir, con el
+  nombre que le pondría Tonada). Tocar una que ya tienes la hace sonar; tocar otra la guarda.
+- La **fila de bajadas** (`Importador.fila`) va una a la vez y se guarda con los ajustes
+  (`fila_de_bajadas`): si HiOS cierra Tonada a la mitad, al abrirla sigue con lo que faltaba. Lo
+  pedido desde Buscar no lleva a Inicio; la tarjeta dice «Después: «X» y 2 más», y el servicio
+  de la notificación sigue entre una canción y la siguiente.
+- Las carátulas de internet las baja `ui/ImagenesDeInternet.kt` con la misma conexión de
+  YouTube, solo de `ytimg.com`, `googleusercontent.com` y `ggpht.com` por https, de 1 MB como
+  mucho y sin guardarlas en el celular (solo en la memoria mientras la app está abierta).
+- Pruebas: `reglas/EnInternetTest.kt` siempre; la búsqueda de verdad está en
+  `YouTubeEnVivoTest` (con `TONADA_EN_VIVO=1`).
+
 ## Detalles, Eliminar y avisos
 
 - *Detalles* en el ⋮ (`ui/HojaDeDetalles.kt`): agregada (día y hora), escuchada, duración,
@@ -154,7 +178,8 @@ vez o con el play de los audífonos aunque la app esté cerrada.
   plano a los pocos segundos, así que a veces termina al abrir Tonada. Sin Wi-Fi el aviso trae
   *Descargar*, que abre en el navegador; solo se aceptan enlaces https de las Releases de este
   repositorio. Una APK que no sirve no se vuelve a bajar. Sin internet no pasa nada. Fuera de eso, internet (permiso INTERNET) solo se
-  usa para bajar de YouTube lo que le compartes (abajo); nada del celular sale.
+  usa para buscar y bajar de YouTube lo que le compartes o buscas en Buscar (arriba); nada del
+  celular sale.
 
 | Carpeta | Qué tiene |
 | --- | --- |
