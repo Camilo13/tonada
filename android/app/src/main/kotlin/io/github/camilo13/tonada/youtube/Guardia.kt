@@ -60,9 +60,10 @@ class Guardia(private val reloj: () -> Long = System::currentTimeMillis, private
   /**
    * Espera el turno para leer una canción y lo cuenta. Bloquea: se llama fuera del hilo principal.
    * Con pausa lanza NoSePudo(ROBOT) con [EnPausa] adentro; con [Prioridad.PREVIA] y sin lugar,
-   * [SinTurno]. [alEsperar] se llama una vez, si toca esperar, con cuánto falta.
+   * [SinTurno]. [alEsperar] se llama una vez, si toca esperar, con cuánto falta. Da la marca del
+   * turno, para [devolver] si el pedido no llegó a YouTube.
    */
-  fun turno(prioridad: Prioridad, alEsperar: (Long) -> Unit = {}) {
+  fun turno(prioridad: Prioridad, alEsperar: (Long) -> Unit = {}): Long {
     var avisado = false
     while (true) {
       val espera =
@@ -73,7 +74,7 @@ class Guardia(private val reloj: () -> Long = System::currentTimeMillis, private
           val e = esperaPara(prioridad, ahora)
           if (e <= 0L) {
             lecturas.addLast(ahora)
-            return
+            return ahora
           }
           if (prioridad == Prioridad.PREVIA) throw SinTurno()
           e
@@ -90,6 +91,11 @@ class Guardia(private val reloj: () -> Long = System::currentTimeMillis, private
         throw InterruptedIOException("Cancelado")
       }
     }
+  }
+
+  /** El pedido no llegó a YouTube (no había red): ese turno no cuenta. */
+  fun devolver(marca: Long) {
+    synchronized(this) { lecturas.remove(marca) }
   }
 
   /** YouTube pidió comprobar que no es un robot: empieza una pausa, o sigue la que había. Da hasta cuándo. */

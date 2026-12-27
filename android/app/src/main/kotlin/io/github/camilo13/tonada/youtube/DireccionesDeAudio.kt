@@ -36,13 +36,17 @@ class DireccionesDeAudio(
   fun video(id: String, prioridad: Prioridad = Prioridad.ESCUCHAR, alEsperar: (Long) -> Unit = {}): Video {
     synchronized(llaves[Math.floorMod(id.hashCode(), llaves.size)]) {
       guardado(id)?.let { return it }
-      guardia.turno(prioridad, alEsperar)
+      val marca = guardia.turno(prioridad, alEsperar)
       val v =
         try {
           leer(id)
         } catch (e: NoSePudo) {
-          // La pausa de la guardia ya es la respuesta a un robot: no se cuenta otra vez.
-          if (e.motivo == Motivo.ROBOT && e.cause !is EnPausa) guardia.pidioComprobar()
+          when (e.motivo) {
+            Motivo.ROBOT -> guardia.pidioComprobar()
+            // Sin red el pedido casi siempre se queda en el celular: no gasta el turno.
+            Motivo.SIN_INTERNET -> guardia.devolver(marca)
+            else -> Unit
+          }
           throw e
         }
       guardar(v)

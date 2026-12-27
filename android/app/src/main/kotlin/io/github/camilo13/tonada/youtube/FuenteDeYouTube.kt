@@ -58,7 +58,8 @@ class FuenteDeYouTube(
     transferInitializing(dataSpec)
     revisarLaRed()
     ultimoAvance = System.currentTimeMillis()
-    val p = conPaciencia { pistaDe(v) }
+    // Cada intento de leer es un pedido de los que YouTube vigila: hasta 3, no 2 minutos.
+    val p = conPaciencia(INTENTOS_DE_LEER) { pistaDe(v) }
     pista = p
     revisarLoQueSono(dataSpec, p)
     val total = p.bytes
@@ -137,7 +138,8 @@ class FuenteDeYouTube(
    * 2 minutos sin que llegue nada, «conexión lenta» (el reproductor reintenta solo un par de veces
    * más y luego avisa). Lo demás pasa tal cual.
    */
-  private inline fun <T> conPaciencia(hacer: () -> T): T {
+  private inline fun <T> conPaciencia(intentos: Int = Int.MAX_VALUE, hacer: () -> T): T {
+    var fallas = 0
     while (true) {
       try {
         return hacer()
@@ -147,6 +149,7 @@ class FuenteDeYouTube(
         throw e
       } catch (e: IOException) {
         try {
+          if (++fallas >= intentos) throw NoSePudo(if (hayRed()) Motivo.LENTA else Motivo.SIN_INTERNET, e)
           paciencia.trasFalla(e)
         } catch (n: NoSePudo) {
           throw if (n.motivo == Motivo.LENTA) ConexionLenta(e) else sinInternet(e)
@@ -261,6 +264,8 @@ class FuenteDeYouTube(
 
     /** Como la bajada: 1 MB por pedido, más o menos un minuto de canción. */
     private const val TROZO = 1024L * 1024
+
+    private const val INTENTOS_DE_LEER = 3
   }
 }
 
