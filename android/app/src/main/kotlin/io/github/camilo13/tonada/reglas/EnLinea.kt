@@ -107,6 +107,7 @@ fun enLineaDeTexto(texto: String?): List<EnInternet> =
 const val GASTO_EN_LINEA = "Escuchar en línea gasta alrededor de 1\u00A0MB por minuto: una canción son unos 4\u00A0MB."
 const val TEXTO_SOLO_CON_WIFI = "Estás con datos móviles, y escuchar en línea está solo para Wi-Fi."
 const val TEXTO_SE_FUE_EL_INTERNET = "Se fue el internet y la canción en línea se detuvo."
+const val TEXTO_CONEXION_LENTA = "La conexión está muy lenta y la canción en línea se detuvo."
 
 /** Lo que pasa al tocar una canción de «En internet» para escucharla. */
 enum class AlEscuchar {

@@ -37,6 +37,7 @@ import io.github.camilo13.tonada.reglas.idEnLinea
 import io.github.camilo13.tonada.reglas.puedeUsarLaRed
 import io.github.camilo13.tonada.reglas.tramoDeLaCola
 import io.github.camilo13.tonada.ui.MainActivity
+import io.github.camilo13.tonada.youtube.hayRed
 import io.github.camilo13.tonada.youtube.FuenteDeYouTube
 import io.github.camilo13.tonada.youtube.conDatosMoviles
 import kotlinx.coroutines.CoroutineScope
@@ -91,11 +92,20 @@ class TonadaService : MediaLibraryService() {
         // Los archivos del celular como siempre; tonada-yt:// (en línea) lo lee FuenteDeYouTube.
         // Cualquier otra dirección de internet va también ahí, y esa no la abre.
         .setMediaSourceFactory(
-          DefaultMediaSourceFactory(DefaultDataSource.Factory(this, FuenteDeYouTube.Factory(contenedor.direcciones, puedeUsarLaRed = ::redPermitida)))
+          DefaultMediaSourceFactory(
+              DefaultDataSource.Factory(this, FuenteDeYouTube.Factory(contenedor.direcciones, puedeUsarLaRed = ::redPermitida, hayRed = { hayRed(applicationContext) }))
+            )
             .setLoadErrorHandlingPolicy(FuenteDeYouTube.Reintentos())
         )
         .build()
-    reglas = ReglasDeReproduccion(jugador, yaHayWifi = { conDatosMoviles(applicationContext) == false || enLineaConDatos == true }) { alCambiar() }
+    reglas =
+      ReglasDeReproduccion(
+        jugador,
+        yaHayWifi = { conDatosMoviles(applicationContext) == false || enLineaConDatos == true },
+        pausaHasta = { contenedor.guardia.pausaHasta() },
+      ) {
+        alCambiar()
+      }
     contador =
       ContadorDeEscuchas(jugador, alcance, duracionDe = { biblioteca.cancion(it)?.duracionMs ?: 0 }) { id ->
         // Las que suenan en línea no cuentan: empiezan a contar cuando la guardas.

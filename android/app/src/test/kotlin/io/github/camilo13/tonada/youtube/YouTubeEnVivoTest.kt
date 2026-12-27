@@ -15,15 +15,19 @@ class YouTubeEnVivoTest {
   @Test
   fun `lee un video y baja su audio`() {
     assumeTrue(System.getenv("TONADA_EN_VIVO") == "1")
-    val lector = LectorDeYouTube()
-    val video = lector.leer("jNQXAC9IVRw")
+    val conexion = ConexionHttp()
+    val lector = LectorDeYouTube(conexion)
+    // La liviana: si no sirve, aquí se nota (leer() usaría la completa sin decir nada).
+    val video = lector.leerLiviano("jNQXAC9IVRw")
     println("Título: ${video.titulo} · canal: ${video.canal} · ${video.duracionMs} ms")
     println("Audio: opus=${video.audio.opus} ${video.audio.kbps} kbps, ${video.audio.bytes} bytes")
     assertTrue(video.titulo.isNotBlank())
     assertTrue(video.duracionMs in 15_000..25_000)
     val destino = File(System.getenv("TONADA_DESTINO") ?: File.createTempFile("zoo", ".webm").path)
     var ultimo = 0L
-    lector.bajar(video.audio, destino, { true }) { hechos, _ -> ultimo = hechos }
+    val inicio = System.currentTimeMillis()
+    BajadaPorPartes(conexion::trozo, { lector.leer(video.id).audio }, { true }).bajar(video.audio, destino, { true }, { hechos, _ -> ultimo = hechos })
+    println("Bajada en ${System.currentTimeMillis() - inicio} ms")
     println("Bajados: $ultimo bytes en ${destino.path}")
     assertTrue(destino.length() > 50_000)
     video.audio.bytes?.let { assertTrue(destino.length() == it) }

@@ -17,6 +17,7 @@ import android.system.ErrnoException
 import android.system.OsConstants
 import android.util.Log
 import androidx.core.content.ContextCompat
+import io.github.camilo13.tonada.contenedor
 import io.github.camilo13.tonada.avisos.Avisos
 import io.github.camilo13.tonada.datos.Biblioteca
 import io.github.camilo13.tonada.datos.Cancion
@@ -33,6 +34,8 @@ import io.github.camilo13.tonada.reglas.SE_CANCELO
 import io.github.camilo13.tonada.reglas.VIDEO_QUE_NO_SE_PUEDE
 import io.github.camilo13.tonada.reglas.YOUTUBE_CAMBIO
 import io.github.camilo13.tonada.reglas.YOUTUBE_PIDE_COMPROBAR
+import io.github.camilo13.tonada.reglas.YOUTUBE_SIGUE_EN_PAUSA
+import io.github.camilo13.tonada.reglas.muyLenta
 import io.github.camilo13.tonada.reglas.enlaceDeVideo
 import io.github.camilo13.tonada.reglas.idDeVideo
 import io.github.camilo13.tonada.reglas.sinInternet
@@ -223,7 +226,7 @@ class Importador(
     }
   }
 
-  private val youtube = DesdeYouTube(contexto, ::escribir, ::hayEspacio) { bajadaAhora.value = it }
+  private val youtube = DesdeYouTube(contexto, contexto.contenedor.direcciones, ::escribir, ::hayEspacio) { bajadaAhora.value = it }
 
   @Volatile private var trabajoDeYouTube: Job? = null
 
@@ -364,14 +367,18 @@ class Importador(
           Resultado.SinEspacio -> Evento.Listo(NO_HAY_ESPACIO, 8_000, null, false)
           is Resultado.Fallo ->
             when (r.motivo) {
-              Motivo.SIN_INTERNET ->
+              Motivo.SIN_INTERNET,
+              Motivo.LENTA -> {
+                val aviso = if (r.motivo == Motivo.LENTA) muyLenta(r.titulo) else sinInternet(r.titulo)
                 if (enFila != null) {
-                  Evento.Listo(sinInternet(r.titulo), 12_000, null, false, reintentarEnFila = enFila)
+                  Evento.Listo(aviso, 12_000, null, false, reintentarEnFila = enFila)
                 } else {
-                  Evento.Listo(sinInternet(r.titulo), 12_000, null, false, reintentar = texto)
+                  Evento.Listo(aviso, 12_000, null, false, reintentar = texto)
                 }
+              }
               Motivo.NO_SE_PUEDE -> Evento.Listo(VIDEO_QUE_NO_SE_PUEDE, 10_000, null, false)
-              Motivo.ROBOT -> Evento.Listo(YOUTUBE_PIDE_COMPROBAR, 10_000, null, false)
+              // Sin «Reintentar»: reintentar es lo que alarga la pausa.
+              Motivo.ROBOT -> Evento.Listo(if (r.sigueEnPausa) YOUTUBE_SIGUE_EN_PAUSA else YOUTUBE_PIDE_COMPROBAR, 10_000, null, false)
               Motivo.CAMBIO -> Evento.Listo(YOUTUBE_CAMBIO, 12_000, null, false)
             }
         }

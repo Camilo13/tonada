@@ -18,6 +18,8 @@ import io.github.camilo13.tonada.reglas.enLineaDeTexto
 import io.github.camilo13.tonada.reglas.filaComoTexto
 import io.github.camilo13.tonada.reglas.filaDeTexto
 import io.github.camilo13.tonada.youtube.EnInternet
+import io.github.camilo13.tonada.youtube.EstadoDeGuardia
+import io.github.camilo13.tonada.youtube.Guardia
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -112,6 +114,13 @@ class Preferencias(private val contexto: Context) {
 
   suspend fun leerFila(): List<EnFila> = filaDeTexto(contexto.almacen.data.first()[FILA])
 
+  /** La pausa que pidió YouTube: sigue aunque Android cierre Tonada. */
+  suspend fun guardarGuardia(e: EstadoDeGuardia) {
+    contexto.almacen.edit { it[GUARDIA] = Guardia.comoTexto(e) }
+  }
+
+  suspend fun leerGuardia(): EstadoDeGuardia = Guardia.deTexto(contexto.almacen.data.first()[GUARDIA])
+
   suspend fun guardarDondeIba(d: DondeIba) {
     contexto.almacen.edit { p ->
       p[COLA] = d.cola.joinToString(",")
@@ -151,5 +160,6 @@ class Preferencias(private val contexto: Context) {
     val EN_LINEA = stringPreferencesKey("cola_en_linea")
     val EN_LINEA_CON_DATOS = booleanPreferencesKey("en_linea_con_datos")
     val AVISO_DE_DATOS = booleanPreferencesKey("aviso_de_datos")
+    val GUARDIA = stringPreferencesKey("guardia_de_youtube")
   }
 }

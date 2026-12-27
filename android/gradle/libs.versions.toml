@@ -17,6 +17,9 @@ serialization = "1.13.0"
 coil = "3.7.0"
 # Saca de YouTube la dirección del audio (la librería de NewPipe). Se sube cuando YouTube cambia algo.
 newpipeExtractor = "v0.27.2"
+# El lector de JSON que usa NewPipe por dentro, en la misma versión (la de su libs.versions.toml):
+# la lectura liviana lee la respuesta de YouTube con él.
+nanojson = "e9d656ddb49a412a5a0a5d5ef20ca7ef09549996"
 desugar = "2.1.5"
 junit = "4.13.2"
 
@@ -42,6 +45,7 @@ navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref =
 kotlinx-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "serialization" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 newpipe-extractor = { module = "com.github.teamnewpipe:NewPipeExtractor", version.ref = "newpipeExtractor" }
+newpipe-nanojson = { module = "com.github.TeamNewPipe:nanojson", version.ref = "nanojson" }
 desugar-jdk-libs-nio = { module = "com.android.tools:desugar_jdk_libs_nio", version.ref = "desugar" }
 junit = { module = "junit:junit", version.ref = "junit" }
 

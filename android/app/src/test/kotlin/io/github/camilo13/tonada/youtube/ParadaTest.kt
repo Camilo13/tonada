@@ -22,6 +22,11 @@ class ParadaTest {
   }
 
   @Test
+  fun `con red pero sin que llegue nada se queda y dice que esta lenta`() {
+    assertEquals(Parada.LENTA, paradaDe(FuenteDeYouTube.ERROR_CONEXION_LENTA, enLinea = true))
+  }
+
+  @Test
   fun `si YouTube responde con un error no es que se fue el internet`() {
     // Un 404, 429 o 5xx: internet hay. Se reintenta y, si sigue, pasa a la siguiente.
     assertEquals(Parada.FALLA, paradaDe(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS, enLinea = true))

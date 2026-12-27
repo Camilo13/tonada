@@ -17,9 +17,13 @@ import io.github.camilo13.tonada.ui.CaratulaFetcher
 import io.github.camilo13.tonada.ui.ImagenDeInternetFetcher
 import io.github.camilo13.tonada.youtube.BuscadorEnLinea
 import io.github.camilo13.tonada.youtube.DireccionesDeAudio
+import io.github.camilo13.tonada.youtube.Guardia
+import io.github.camilo13.tonada.youtube.LectorDeYouTube
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * El contenedor de dependencias, hecho a mano: hay una sola base, una sola biblioteca, unas
@@ -42,8 +46,19 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
   /** «En internet» en Buscar: las canciones de YouTube Music, con las últimas búsquedas guardadas un rato. */
   val buscador by lazy { BuscadorEnLinea() }
 
-  /** Escuchar en línea: las direcciones del audio de YouTube que ya se pidieron, mientras sirven. */
-  val direcciones by lazy { DireccionesDeAudio() }
+  /**
+   * Cuida el ritmo de lo que se le pide a YouTube, y la pausa si pidió comprobar que no es un
+   * robot. La pausa se guarda: sigue aunque Android cierre Tonada.
+   */
+  val guardia by lazy {
+    Guardia().also { g ->
+      g.alCambiar = { e -> alcance.launch { preferencias.guardarGuardia(e) } }
+      alcance.launch { g.cargar(preferencias.leerGuardia()) }
+    }
+  }
+
+  /** Lo que se lee de YouTube para escuchar en línea o bajar: una sola vez por canción, mientras sirve. */
+  val direcciones by lazy { DireccionesDeAudio(LectorDeYouTube()::leer, guardia, File(cacheDir, "lecturas")) }
   val actualizador by lazy { Actualizador(this, Versiones(), preferencias, avisos) }
 
   // Las carátulas de tu música salen de los archivos del celular. De internet solo se bajan las

@@ -41,6 +41,8 @@ class ReglasDeReproduccion(
    * intentó cargar con datos y para cuando le tocó sonar ya había vuelto el Wi-Fi.
    */
   private val yaHayWifi: () -> Boolean = { false },
+  /** Hasta cuándo va la pausa que pidió YouTube (la hora del celular, en ms), o null si no hay. */
+  private val pausaHasta: () -> Long? = { null },
   private val alCambiar: () -> Unit,
 ) : Player.Listener {
   var modo: Modo = Modo.EN_ORDEN
@@ -86,6 +88,7 @@ class ReglasDeReproduccion(
   fun soltar() {
     manejador.removeCallbacks(saltar)
     manejador.removeCallbacks(reanudar)
+    manejador.removeCallbacks(reanudarTrasPausa)
     jugador.removeListener(this)
   }
 
@@ -197,8 +200,15 @@ class ReglasDeReproduccion(
           manejador.removeCallbacks(reanudar)
           manejador.post(reanudar)
         }
+      // YouTube pidió una pausa: al terminar vuelve a probar sola (suena si se había pedido ▶).
+      // Si entretanto se tocó otra cosa, el reproductor ya no está parado y no pasa nada.
+      Parada.YOUTUBE_PIDE_COMPROBAR -> {
+        val hasta = pausaHasta() ?: return
+        manejador.removeCallbacks(reanudarTrasPausa)
+        manejador.postDelayed(reanudarTrasPausa, (hasta - System.currentTimeMillis()).coerceAtLeast(0) + 3_000)
+      }
       Parada.SIN_INTERNET,
-      Parada.YOUTUBE_PIDE_COMPROBAR -> Unit
+      Parada.LENTA -> Unit
       Parada.FALLA ->
         if (fallas.fallo(jugador.mediaItemCount)) {
           manejador.removeCallbacks(saltar)
@@ -209,6 +219,12 @@ class ReglasDeReproduccion(
 
   /** Vuelve a cargar la que se paró donde iba, y suena si se había pedido ▶. */
   private val reanudar = Runnable { jugador.prepare() }
+
+  /** Lo mismo al terminar la pausa de YouTube, si sigue parado por eso. */
+  private val reanudarTrasPausa = Runnable {
+    val error = jugador.playerError ?: return@Runnable
+    if (paradaDe(error.errorCode, esEnLinea(jugador.currentMediaItem?.mediaId)) == Parada.YOUTUBE_PIDE_COMPROBAR) jugador.prepare()
+  }
 
   private fun saltarLaQueFallo() {
     if (jugador.mediaItemCount == 0) return

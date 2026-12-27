@@ -1,0 +1,117 @@
+package io.github.camilo13.tonada.youtube
+
+import com.grack.nanojson.JsonObject
+import com.grack.nanojson.JsonParser
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.schabi.newpipe.extractor.stream.AudioTrackType
+
+/** Respuestas de visionOS hechas a mano, con la forma que tienen las de YouTube (sin pedirle nada). */
+class LecturaLivianaTest {
+  private val id = "_TrlDpMvn0Q"
+
+  private fun respuesta(
+    estado: String = """{"status": "OK"}""",
+    videoId: String = id,
+    extraDetalles: String = "",
+    formatos: String = FORMATOS,
+  ): JsonObject =
+    JsonParser.`object`()
+      .from(
+        """
+        {
+          "playabilityStatus": $estado,
+          "videoDetails": {
+            "videoId": "$videoId",
+            "title": "Celos",
+            "author": "Los Fantasmas del Caribe",
+            "lengthSeconds": "245",
+            $extraDetalles
+            "thumbnail": {"thumbnails": [
+              {"url": "https://i.ytimg.com/vi/$id/default.jpg", "width": 120, "height": 90},
+              {"url": "https://i.ytimg.com/vi/$id/hqdefault.jpg", "width": 480, "height": 360},
+              {"url": "http://inseguro/x.jpg", "width": 1280, "height": 720}
+            ]}
+          },
+          "streamingData": {"adaptiveFormats": $formatos}
+        }
+        """
+      )
+
+  @Test
+  fun `trae el nombre, el canal, la duracion, las imagenes y el mejor opus`() {
+    val v = videoDeVisionOs(id, respuesta(), "CPN123")
+    assertEquals("Celos", v.titulo)
+    assertEquals("Los Fantasmas del Caribe", v.canal)
+    assertEquals(245_000L, v.duracionMs)
+    assertEquals(listOf("https://i.ytimg.com/vi/$id/hqdefault.jpg", "https://i.ytimg.com/vi/$id/default.jpg"), v.imagenes)
+    assertTrue(v.audio.opus)
+    assertEquals("https://rr1.googlevideo.com/videoplayback?itag=251&expire=1&cpn=CPN123", v.audio.url)
+    assertEquals(4_000_000L, v.audio.bytes)
+    assertEquals(135, v.audio.kbps)
+  }
+
+  @Test
+  fun `sin opus va el AAC`() {
+    val v = videoDeVisionOs(id, respuesta(formatos = "[${AAC}, ${VIDEO}]"), "C")
+    assertTrue(!v.audio.opus)
+    assertTrue(v.audio.url.contains("itag=140"))
+  }
+
+  @Test
+  fun `el robot es el robot`() {
+    val e =
+      assertThrows(NoSePudo::class.java) {
+        videoDeVisionOs(id, respuesta(estado = """{"status": "LOGIN_REQUIRED", "reason": "Sign in to confirm you're not a bot"}"""), "C")
+      }
+    assertEquals(Motivo.ROBOT, e.motivo)
+  }
+
+  @Test
+  fun `un video privado o con edad no se puede`() {
+    val e = assertThrows(NoSePudo::class.java) { videoDeVisionOs(id, respuesta(estado = """{"status": "LOGIN_REQUIRED", "reason": "This video is private"}"""), "C") }
+    assertEquals(Motivo.NO_SE_PUEDE, e.motivo)
+    val f = assertThrows(NoSePudo::class.java) { videoDeVisionOs(id, respuesta(estado = """{"status": "UNPLAYABLE", "reason": "Video unavailable"}"""), "C") }
+    assertEquals(Motivo.NO_SE_PUEDE, f.motivo)
+  }
+
+  @Test
+  fun `un en vivo no se puede`() {
+    val e = assertThrows(NoSePudo::class.java) { videoDeVisionOs(id, respuesta(extraDetalles = """"isLive": true,"""), "C") }
+    assertEquals(Motivo.NO_SE_PUEDE, e.motivo)
+  }
+
+  @Test
+  fun `si responde con otro video o sin direcciones va la lectura completa`() {
+    assertEquals(Motivo.CAMBIO, assertThrows(NoSePudo::class.java) { videoDeVisionOs(id, respuesta(videoId = "otroVideo00"), "C") }.motivo)
+    val cifrada = """[{"itag": 251, "mimeType": "audio/webm; codecs=\"opus\"", "signatureCipher": "s=abc&url=x"}]"""
+    assertEquals(Motivo.CAMBIO, assertThrows(NoSePudo::class.java) { videoDeVisionOs(id, respuesta(formatos = cifrada), "C") }.motivo)
+    val conN = """[{"itag": 251, "url": "https://rr1.googlevideo.com/videoplayback?itag=251&n=abc", "mimeType": "audio/webm; codecs=\"opus\""}]"""
+    assertEquals(Motivo.CAMBIO, assertThrows(NoSePudo::class.java) { videoDeVisionOs(id, respuesta(formatos = conN), "C") }.motivo)
+    assertEquals(Motivo.CAMBIO, assertThrows(NoSePudo::class.java) { videoDeVisionOs(id, respuesta(formatos = "[$VIDEO]"), "C") }.motivo)
+  }
+
+  @Test
+  fun `el original antes que un doblaje y sin el de volumen comprimido`() {
+    val doblado = FormatoDeAudio("https://d", "audio/webm; codecs=\"opus\"", 160, null, AudioTrackType.DUBBED, drc = false)
+    val original = FormatoDeAudio("https://o", "audio/webm; codecs=\"opus\"", 130, null, AudioTrackType.ORIGINAL, drc = false)
+    val drc = FormatoDeAudio("https://c", "audio/webm; codecs=\"opus\"", 140, null, AudioTrackType.ORIGINAL, drc = true)
+    assertEquals(original, elegirFormato(listOf(doblado, drc, original)))
+    // Si solo hay con volumen comprimido, sirve igual.
+    assertEquals(drc, elegirFormato(listOf(doblado, drc)))
+  }
+
+  private companion object {
+    const val OPUS =
+      """{"itag": 251, "url": "https://rr1.googlevideo.com/videoplayback?itag=251&expire=1", "mimeType": "audio/webm; codecs=\"opus\"", "bitrate": 150000, "averageBitrate": 135000, "contentLength": "4000000"}"""
+    const val OPUS_BAJO =
+      """{"itag": 250, "url": "https://rr1.googlevideo.com/videoplayback?itag=250", "mimeType": "audio/webm; codecs=\"opus\"", "bitrate": 70000, "averageBitrate": 64000, "contentLength": "2000000"}"""
+    const val AAC =
+      """{"itag": 140, "url": "https://rr1.googlevideo.com/videoplayback?itag=140", "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"", "bitrate": 130000, "averageBitrate": 128000, "contentLength": "3900000"}"""
+    const val VIDEO =
+      """{"itag": 248, "url": "https://rr1.googlevideo.com/videoplayback?itag=248", "mimeType": "video/webm; codecs=\"vp9\"", "bitrate": 2000000}"""
+    const val FORMATOS = "[$VIDEO, $OPUS_BAJO, $AAC, $OPUS]"
+  }
+}

@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.os.ParcelFileDescriptor
+import android.text.format.DateFormat
 import android.util.Log
 import androidx.core.graphics.get
 import androidx.core.graphics.scale
@@ -17,23 +18,39 @@ import io.github.camilo13.tonada.reglas.nombreDeVideo
 import io.github.camilo13.tonada.reglas.nombreParaGuardar
 import io.github.camilo13.tonada.reglas.porcentaje
 import io.github.camilo13.tonada.reglas.textoBajando
+import io.github.camilo13.tonada.reglas.CONEXION_LENTA_SIGO
+import io.github.camilo13.tonada.reglas.ESPERANDO_TURNO
+import io.github.camilo13.tonada.reglas.textoEnPausa
+import io.github.camilo13.tonada.youtube.BajadaPorPartes
+import io.github.camilo13.tonada.youtube.ConexionHttp
+import io.github.camilo13.tonada.youtube.DireccionesDeAudio
 import io.github.camilo13.tonada.youtube.LectorDeYouTube
 import io.github.camilo13.tonada.youtube.Motivo
 import io.github.camilo13.tonada.youtube.NoSePudo
+import io.github.camilo13.tonada.youtube.Paciencia
+import io.github.camilo13.tonada.youtube.Pista
+import io.github.camilo13.tonada.youtube.Prioridad
 import io.github.camilo13.tonada.youtube.Video
+import io.github.camilo13.tonada.youtube.hayRed
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.nio.ByteBuffer
+import java.util.Date
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withTimeoutOrNull
 
-/** Cómo va lo que se está bajando de YouTube, para la tarjeta de arriba del reproductor. */
-data class Bajada(val texto: String, val fraccion: Float?)
+/**
+ * Cómo va lo que se está bajando de YouTube, para la tarjeta de arriba del reproductor. [nota] va
+ * debajo si pasa algo («La conexión está lenta, sigo intentando…»).
+ */
+data class Bajada(val texto: String, val fraccion: Float?, val nota: String? = null)
 
 /** Lo que pasó con un video: guardado, ya estaba, o por qué no se pudo. */
 internal sealed interface Resultado {
@@ -42,7 +59,8 @@ internal sealed interface Resultado {
   /** Ya hay una con el mismo audio: se pregunta antes de bajarla. [titulo] es el del video. */
   data class Tenia(val cancion: Cancion, val titulo: String) : Resultado
 
-  data class Fallo(val motivo: Motivo, val titulo: String?) : Resultado
+  /** [sigueEnPausa]: YouTube pidió otra pausa después de esperar dos; ahí se deja. */
+  data class Fallo(val motivo: Motivo, val titulo: String?, val sigueEnPausa: Boolean = false) : Resultado
 
   data object SinEspacio : Resultado
 }
@@ -54,17 +72,49 @@ internal sealed interface Resultado {
  */
 internal class DesdeYouTube(
   private val contexto: Context,
+  /** Las mismas lecturas que usa escuchar en línea: bajar la que suena no le pregunta a YouTube. */
+  private val direcciones: DireccionesDeAudio,
   private val escribir: suspend (String, Formato, (ParcelFileDescriptor) -> Unit) -> Long,
   private val hayEspacio: (Long) -> Boolean,
   private val avance: (Bajada?) -> Unit,
 ) {
-  private val lector by lazy { LectorDeYouTube() }
+  private val conexion = ConexionHttp()
+  private val lector by lazy { LectorDeYouTube(conexion) }
+  private val partes by lazy {
+    BajadaPorPartes(
+      abrir = conexion::trozo,
+      renovar = { vieja -> renovar(vieja) },
+      hayRed = { hayRed(contexto) },
+    )
+  }
 
+  /** El video que baja ahora: la dirección nueva tras un 403 es de este. */
+  @Volatile private var bajando: String? = null
+
+  /**
+   * Si YouTube pide una pausa, se espera a que termine y se sigue sola (hasta dos pausas: la de 10
+   * y la de 30 minutos). La tarjeta dice a qué hora.
+   */
   suspend fun guardar(id: String, conocidas: List<Cancion>, forzar: Boolean): Resultado {
+    var pausas = 0
+    while (true) {
+      val r = intentar(id, conocidas, forzar)
+      val hasta = direcciones.guardia.pausaHasta()
+      if (r !is Resultado.Fallo || r.motivo != Motivo.ROBOT || hasta == null) return r
+      if (++pausas > PAUSAS) return Resultado.Fallo(Motivo.ROBOT, r.titulo, sigueEnPausa = true)
+      avance(Bajada(textoEnPausa(r.titulo, hora(hasta)), null))
+      // Un poco después de la hora, para no llegar justo antes.
+      delay(hasta - System.currentTimeMillis() + 3_000)
+    }
+  }
+
+  private fun hora(ms: Long): String = DateFormat.getTimeFormat(contexto).format(Date(ms))
+
+  private suspend fun intentar(id: String, conocidas: List<Cancion>, forzar: Boolean): Resultado {
     avance(Bajada(textoBajando(null, null), null))
     val video =
       try {
-        runInterruptible { lector.leer(id) }
+        leer(id)
       } catch (e: NoSePudo) {
         Log.w(TAG, "No se pudo leer el video: ${e.motivo} ${e.cause?.javaClass?.simpleName}")
         return Resultado.Fallo(e.motivo, null)
@@ -83,6 +133,7 @@ internal class DesdeYouTube(
     avance(Bajada(textoBajando(titulo, 0), 0f))
     val temporal = File(contexto.cacheDir, "youtube-$id.webm")
     try {
+      bajando = id
       bajar(video, temporal, titulo)
       currentCoroutineContext().ensureActive()
       avance(Bajada("Guardando «$titulo»…", null))
@@ -104,29 +155,73 @@ internal class DesdeYouTube(
       Log.w(TAG, "No se pudo bajar el audio: ${e.motivo} ${e.cause?.javaClass?.simpleName}")
       return Resultado.Fallo(e.motivo, titulo)
     } catch (e: InterruptedIOException) {
-      // Si fue porque cancelaron, esto lanza la cancelación; si no, fue el internet.
+      // Si fue porque cancelaron, esto lanza la cancelación; si no, fue la red.
       currentCoroutineContext().ensureActive()
-      return Resultado.Fallo(Motivo.SIN_INTERNET, titulo)
+      return Resultado.Fallo(if (hayRed(contexto)) Motivo.LENTA else Motivo.SIN_INTERNET, titulo)
     } finally {
+      bajando = null
       temporal.delete()
     }
+  }
+
+  /**
+   * La lectura, de lo guardado o de YouTube. Si falla la red: sin red, se espera hasta 20 s a que
+   * vuelva; con red, se intenta hasta 3 veces («La conexión está lenta, sigo intentando…»).
+   */
+  private suspend fun leer(id: String): Video {
+    var intentos = 0
+    while (true) {
+      try {
+        return runInterruptible {
+          direcciones.video(id, Prioridad.BAJAR) { avance(Bajada(textoBajando(null, null), null, ESPERANDO_TURNO)) }
+        }
+      } catch (e: NoSePudo) {
+        if (e.motivo != Motivo.SIN_INTERNET) throw e
+        if (!hayRed(contexto)) {
+          if (withTimeoutOrNull(Paciencia.ESPERA_RED_MS) { while (!hayRed(contexto)) delay(500) } == null) throw e
+        } else {
+          if (++intentos >= INTENTOS_DE_LEER) throw NoSePudo(Motivo.LENTA, e)
+          avance(Bajada(textoBajando(null, null), null, CONEXION_LENTA_SIGO))
+          delay(2_000L * intentos)
+        }
+      }
+    }
+  }
+
+  /** YouTube rechazó la dirección a la mitad de la bajada: se lee otra vez el video. */
+  private fun renovar(vieja: Pista): Pista {
+    val id = bajando ?: throw NoSePudo(Motivo.CAMBIO)
+    direcciones.olvidar(id)
+    return direcciones.video(id, Prioridad.BAJAR).audio
   }
 
   private suspend fun bajar(video: Video, temporal: File, titulo: String) {
     var ultimo = -1
     var cuando = 0L
     val trabajo = currentCoroutineContext()
+    var lenta = false
+    var ultimaFraccion: Float? = 0f
     runInterruptible {
-      lector.bajar(video.audio, temporal, seguir = { trabajo.isActive }) { hechos, total ->
-        val p = porcentaje(hechos, total)
-        val ahora = System.currentTimeMillis()
-        // Cada punto, y no más de cuatro veces por segundo: la tarjeta y la notificación no se atoran.
-        if (p != ultimo && ahora - cuando >= 250) {
-          ultimo = p ?: -1
-          cuando = ahora
-          avance(Bajada(textoBajando(titulo, p), p?.let { it / 100f }))
-        }
-      }
+      partes.bajar(
+        video.audio,
+        temporal,
+        seguir = { trabajo.isActive },
+        alAvanzar = { hechos, total ->
+          val p = porcentaje(hechos, total)
+          val ahora = System.currentTimeMillis()
+          // Cada punto, y no más de cuatro veces por segundo: la tarjeta y la notificación no se atoran.
+          if (p != ultimo && ahora - cuando >= 250) {
+            ultimo = p ?: -1
+            cuando = ahora
+            ultimaFraccion = p?.let { it / 100f }
+            avance(Bajada(textoBajando(titulo, p), ultimaFraccion, if (lenta) CONEXION_LENTA_SIGO else null))
+          }
+        },
+        alTardar = { si ->
+          lenta = si
+          avance(Bajada(textoBajando(titulo, ultimo.takeIf { it >= 0 }), ultimaFraccion, if (si) CONEXION_LENTA_SIGO else null))
+        },
+      )
     }
   }
 
@@ -199,5 +294,7 @@ internal class DesdeYouTube(
   private companion object {
     const val TAG = "TonadaYouTube"
     const val CARATULA = 720
+    const val PAUSAS = 2
+    const val INTENTOS_DE_LEER = 3
   }
 }
