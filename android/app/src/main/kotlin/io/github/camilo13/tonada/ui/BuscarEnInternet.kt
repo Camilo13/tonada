@@ -147,21 +147,12 @@ class BusquedaEnLinea(private val buscador: BuscadorEnLinea, private val alcance
     intento++
   }
 
-  /** «Canciones» o «Videos y mixes». Cambiarlo vuelve a buscar lo mismo escrito. */
-  var tipo by mutableStateOf(TipoDeBusqueda.CANCIONES)
-    private set
-
-  fun elegir(t: TipoDeBusqueda) {
-    tipo = t
-  }
-
   /** Corre dentro de un LaunchedEffect: si cambian lo escrito, se cancela y empieza otra. */
-  suspend fun buscar(consulta: String, hayInternet: Boolean) {
+  suspend fun buscar(consulta: String, hayInternet: Boolean, t: TipoDeBusqueda) {
     if (!hayInternet || !debeBuscarEnInternet(consulta)) {
       estado = EnLinea.Nada
       return
     }
-    val t = tipo
     buscador.yaBuscado(consulta, t)?.let {
       estado = EnLinea.Listo(consulta, it, tipo = t)
       return
