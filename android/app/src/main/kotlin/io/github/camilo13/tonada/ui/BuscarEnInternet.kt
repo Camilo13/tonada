@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -70,6 +71,7 @@ import io.github.camilo13.tonada.youtube.EnInternet
 import io.github.camilo13.tonada.youtube.Motivo
 import io.github.camilo13.tonada.youtube.NoSePudo
 import io.github.camilo13.tonada.youtube.PaginaEnInternet
+import io.github.camilo13.tonada.youtube.TipoDeBusqueda
 import io.github.camilo13.tonada.youtube.cobraPorLoQueGasta
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -118,7 +120,13 @@ sealed interface EnLinea {
 
   data object Buscando : EnLinea
 
-  data class Listo(val consulta: String, val pagina: PaginaEnInternet, val trayendoMas: Boolean = false, val falloMas: Boolean = false) : EnLinea
+  data class Listo(
+    val consulta: String,
+    val pagina: PaginaEnInternet,
+    val trayendoMas: Boolean = false,
+    val falloMas: Boolean = false,
+    val tipo: TipoDeBusqueda = TipoDeBusqueda.CANCIONES,
+  ) : EnLinea
 
   data class Fallo(val motivo: Motivo) : EnLinea
 }
@@ -137,14 +145,23 @@ class BusquedaEnLinea(private val buscador: BuscadorEnLinea, private val alcance
     intento++
   }
 
+  /** «Canciones» o «Videos y mixes». Cambiarlo vuelve a buscar lo mismo escrito. */
+  var tipo by mutableStateOf(TipoDeBusqueda.CANCIONES)
+    private set
+
+  fun elegir(t: TipoDeBusqueda) {
+    tipo = t
+  }
+
   /** Corre dentro de un LaunchedEffect: si cambian lo escrito, se cancela y empieza otra. */
   suspend fun buscar(consulta: String, hayInternet: Boolean) {
     if (!hayInternet || !debeBuscarEnInternet(consulta)) {
       estado = EnLinea.Nada
       return
     }
-    buscador.yaBuscado(consulta)?.let {
-      estado = EnLinea.Listo(consulta, it)
+    val t = tipo
+    buscador.yaBuscado(consulta, t)?.let {
+      estado = EnLinea.Listo(consulta, it, tipo = t)
       return
     }
     estado = EnLinea.Buscando
@@ -152,7 +169,7 @@ class BusquedaEnLinea(private val buscador: BuscadorEnLinea, private val alcance
     delay(ESPERA_PARA_BUSCAR_MS - ESPERA_LOCAL_MS)
     estado =
       try {
-        EnLinea.Listo(consulta, runInterruptible(Dispatchers.IO) { buscador.buscar(consulta) })
+        EnLinea.Listo(consulta, runInterruptible(Dispatchers.IO) { buscador.buscar(consulta, t) }, tipo = t)
       } catch (e: NoSePudo) {
         EnLinea.Fallo(e.motivo)
       }
@@ -165,12 +182,12 @@ class BusquedaEnLinea(private val buscador: BuscadorEnLinea, private val alcance
     alcance.launch {
       val despues =
         try {
-          e.copy(pagina = runInterruptible(Dispatchers.IO) { buscador.masDe(e.consulta, e.pagina) }, trayendoMas = false)
+          e.copy(pagina = runInterruptible(Dispatchers.IO) { buscador.masDe(e.consulta, e.pagina, e.tipo) }, trayendoMas = false)
         } catch (x: NoSePudo) {
           e.copy(trayendoMas = false, falloMas = true)
         }
       // Si entretanto escribieron otra cosa, esto ya no va.
-      if ((estado as? EnLinea.Listo)?.consulta == e.consulta) estado = despues
+      if ((estado as? EnLinea.Listo)?.let { it.consulta == e.consulta && it.tipo == e.tipo } == true) estado = despues
     }
   }
 
@@ -195,13 +212,16 @@ fun LazyListScope.seccionEnInternet(
   suena: String?,
   /** Cuánto va la que baja. Se lee solo en esa fila, para que las demás no se redibujen con cada avance. */
   fraccion: () -> Float?,
+  /** «Canciones» o «Videos y mixes», y qué hacer al elegir. */
+  tipo: TipoDeBusqueda,
+  alElegir: (TipoDeBusqueda) -> Unit,
   alBoton: (FilaDeInternet) -> Unit,
   alTocar: (FilaDeInternet) -> Unit,
   reintentar: () -> Unit,
   verMas: () -> Unit,
 ) {
   if (estado == EnLinea.Nada) return
-  item(key = "t-internet") { TituloEnInternet() }
+  item(key = "t-internet") { TituloEnInternet(tipo, alElegir) }
   when (estado) {
     EnLinea.Nada -> Unit
     EnLinea.Buscando -> item(key = "i-buscando") { Cargando("Buscando en internet…") }
@@ -238,11 +258,23 @@ fun LazyListScope.seccionEnInternet(
 }
 
 @Composable
-private fun TituloEnInternet() {
-  Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
-    Text("En internet", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-    Spacer(Modifier.width(10.dp))
-    Text("YouTube Music", Modifier.padding(bottom = 3.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun TituloEnInternet(tipo: TipoDeBusqueda, alElegir: (TipoDeBusqueda) -> Unit) {
+  Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 4.dp)) {
+    Row(verticalAlignment = Alignment.Bottom) {
+      Text("En internet", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+      Spacer(Modifier.width(10.dp))
+      Text(
+        if (tipo == TipoDeBusqueda.CANCIONES) "YouTube Music" else "YouTube",
+        Modifier.padding(bottom = 3.dp),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+    // Los mixes casi nunca están en las canciones de YouTube Music: están en los videos.
+    Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      FilterChip(selected = tipo == TipoDeBusqueda.CANCIONES, onClick = { alElegir(TipoDeBusqueda.CANCIONES) }, label = { Text("Canciones") })
+      FilterChip(selected = tipo == TipoDeBusqueda.VIDEOS, onClick = { alElegir(TipoDeBusqueda.VIDEOS) }, label = { Text("Videos y mixes") })
+    }
   }
 }
 

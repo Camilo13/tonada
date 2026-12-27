@@ -93,4 +93,22 @@ class YouTubeEnVivoTest {
     m.cerrar()
     assertTrue(desdeMitad == 1000)
   }
+
+  @Test
+  fun `los mixes salen en videos y no en canciones`() {
+    assumeTrue(System.getenv("TONADA_EN_VIVO") == "1")
+    val buscador = BuscadorEnLinea()
+    val videos = buscador.buscar("mix de cumbias", TipoDeBusqueda.VIDEOS)
+    assertTrue("trajo ${videos.canciones.size}", videos.canciones.size >= 5)
+    // Sin directos ni «shorts»: todos tienen duración, y hay mixes largos.
+    assertTrue(videos.canciones.all { it.duracionMs > 60_000 })
+    assertTrue(videos.canciones.count { it.duracionMs > 10 * 60_000 } >= 3)
+    // Lo de canciones se guarda aparte: no se mezcla con lo de videos.
+    val canciones = buscador.buscar("mix de cumbias", TipoDeBusqueda.CANCIONES)
+    assertTrue(canciones.canciones.map { it.id } != videos.canciones.map { it.id })
+    // Y el audio de un mix se puede leer, para escucharlo en línea o guardarlo.
+    val mix = LectorDeYouTube().leer(videos.canciones.first { it.duracionMs > 10 * 60_000 }.id)
+    println("Mix: ${mix.titulo} · ${mix.duracionMs / 60_000} min · opus=${mix.audio.opus} ${mix.audio.kbps} kbps, ${mix.audio.bytes} bytes")
+    assertTrue(mix.audio.url.startsWith("https://"))
+  }
 }

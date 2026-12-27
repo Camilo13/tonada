@@ -247,7 +247,7 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
   // La primera vez con datos móviles, la canción que se tocó espera a que se diga cuánto gasta.
   var antesDeEscuchar by remember { mutableStateOf<FilaDeInternet?>(null) }
   val enLinea = remember { BusquedaEnLinea(contenedor.buscador, alcance) }
-  LaunchedEffect(consulta, hayInternet, enLinea.intento) { enLinea.buscar(consulta, hayInternet) }
+  LaunchedEffect(consulta, hayInternet, enLinea.intento, enLinea.tipo) { enLinea.buscar(consulta, hayInternet) }
   val conInternet = hayInternet && debeBuscarEnInternet(consulta)
   val guardadas by importador.guardadas.collectAsStateWithLifecycle()
   val bajandoId by importador.bajandoId.collectAsStateWithLifecycle()
@@ -370,6 +370,8 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
           filas = filas,
           suena = estado.idActual,
           fraccion = { bajada?.fraccion },
+          tipo = enLinea.tipo,
+          alElegir = enLinea::elegir,
           alBoton = { f ->
             when (f.estado) {
               EstadoEnInternet.PARA_GUARDAR -> importador.guardarDeInternet(f.cancion.id, f.cancion.titulo)

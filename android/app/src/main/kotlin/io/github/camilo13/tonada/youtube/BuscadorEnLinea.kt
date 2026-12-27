@@ -13,9 +13,20 @@ import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import org.schabi.newpipe.extractor.search.SearchInfo
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamType
 
 /** Una canción de YouTube Music, como sale en Buscar. [imagen] es su carátula, si trae. */
 data class EnInternet(val id: String, val titulo: String, val artista: String?, val duracionMs: Long, val imagen: String?)
+
+/**
+ * Qué se busca en «En internet». Las canciones de YouTube Music traen el audio oficial con el
+ * nombre y el artista limpios, pero los mixes de DJ casi nunca están ahí: son videos de YouTube.
+ */
+enum class TipoDeBusqueda {
+  CANCIONES,
+  /** Videos de YouTube, sin directos ni «shorts»: ahí están los mixes («mix de cumbias»). */
+  VIDEOS,
+}
 
 /** Lo que salió para una búsqueda, y por dónde seguir con «Ver más» (null: no hay más). */
 class PaginaEnInternet(val canciones: List<EnInternet>, internal val siguiente: Page?) {
@@ -24,9 +35,9 @@ class PaginaEnInternet(val canciones: List<EnInternet>, internal val siguiente: 
 }
 
 /**
- * Busca canciones en YouTube Music con la librería de NewPipe: *canciones* y no videos, para
- * que salga el audio oficial con el nombre y el artista limpios. Bloquea: se llama fuera del
- * hilo principal. Guarda las últimas búsquedas un rato, para que volver atrás no gaste internet.
+ * Busca en YouTube con la librería de NewPipe: de entrada *canciones* de YouTube Music, para que
+ * salga el audio oficial con el nombre y el artista limpios, o videos de YouTube para los mixes
+ * ([TipoDeBusqueda]). Bloquea: se llama fuera del hilo principal. Guarda las últimas búsquedas un rato, para que volver atrás no gaste internet.
  */
 class BuscadorEnLinea(conexion: ConexionHttp = ConexionHttp()) {
   init {
@@ -42,30 +53,40 @@ class BuscadorEnLinea(conexion: ConexionHttp = ConexionHttp()) {
 
   /** Lo que ya se buscó hace poco, o null. Sirve para mostrarlo sin esperar. */
   @Synchronized
-  fun yaBuscado(texto: String): PaginaEnInternet? {
-    val g = recientes[llave(texto)] ?: return null
+  fun yaBuscado(texto: String, tipo: TipoDeBusqueda = TipoDeBusqueda.CANCIONES): PaginaEnInternet? {
+    val g = recientes[llave(texto, tipo)] ?: return null
     if (System.currentTimeMillis() - g.cuando > VIGENCIA_MS) return null
     return g.pagina
   }
 
-  fun buscar(texto: String): PaginaEnInternet {
-    yaBuscado(texto)?.let { return it }
-    val pagina = pedir { SearchInfo.getInfo(ServiceList.YouTube, consulta(texto)).let { PaginaEnInternet(canciones(it.relatedItems), it.nextPage) } }
-    synchronized(this) { recientes[llave(texto)] = Guardada(pagina, System.currentTimeMillis()) }
+  fun buscar(texto: String, tipo: TipoDeBusqueda = TipoDeBusqueda.CANCIONES): PaginaEnInternet {
+    yaBuscado(texto, tipo)?.let { return it }
+    val pagina = pedir { SearchInfo.getInfo(ServiceList.YouTube, consulta(texto, tipo)).let { PaginaEnInternet(canciones(it.relatedItems, tipo), it.nextPage) } }
+    synchronized(this) { recientes[llave(texto, tipo)] = Guardada(pagina, System.currentTimeMillis()) }
     return pagina
   }
 
   /** Las siguientes de [antes], sin repetir ninguna de las que ya se ven. */
-  fun masDe(texto: String, antes: PaginaEnInternet): PaginaEnInternet {
+  fun masDe(texto: String, antes: PaginaEnInternet, tipo: TipoDeBusqueda = TipoDeBusqueda.CANCIONES): PaginaEnInternet {
     val page = antes.siguiente ?: return antes
-    val mas: ListExtractor.InfoItemsPage<InfoItem> = pedir { SearchInfo.getMoreItems(ServiceList.YouTube, consulta(texto), page) }
+    val mas: ListExtractor.InfoItemsPage<InfoItem> = pedir { SearchInfo.getMoreItems(ServiceList.YouTube, consulta(texto, tipo), page) }
     val vistas = antes.canciones.map { it.id }.toSet()
-    val juntas = PaginaEnInternet(antes.canciones + canciones(mas.items).filter { it.id !in vistas }, mas.nextPage)
-    synchronized(this) { recientes[llave(texto)] = Guardada(juntas, System.currentTimeMillis()) }
+    val juntas = PaginaEnInternet(antes.canciones + canciones(mas.items, tipo).filter { it.id !in vistas }, mas.nextPage)
+    synchronized(this) { recientes[llave(texto, tipo)] = Guardada(juntas, System.currentTimeMillis()) }
     return juntas
   }
 
-  private fun consulta(texto: String) = ServiceList.YouTube.searchQHFactory.fromQuery(texto.trim(), listOf(YoutubeSearchQueryHandlerFactory.MUSIC_SONGS), "")
+  private fun consulta(texto: String, tipo: TipoDeBusqueda) =
+    ServiceList.YouTube.searchQHFactory.fromQuery(
+      texto.trim(),
+      listOf(
+        when (tipo) {
+          TipoDeBusqueda.CANCIONES -> YoutubeSearchQueryHandlerFactory.MUSIC_SONGS
+          TipoDeBusqueda.VIDEOS -> YoutubeSearchQueryHandlerFactory.VIDEOS
+        }
+      ),
+      "",
+    )
 
   private fun <T> pedir(hacer: () -> T): T =
     try {
@@ -78,9 +99,11 @@ class BuscadorEnLinea(conexion: ConexionHttp = ConexionHttp()) {
       throw NoSePudo(Motivo.SIN_INTERNET, e)
     }
 
-  private fun canciones(items: List<InfoItem>): List<EnInternet> =
+  private fun canciones(items: List<InfoItem>, tipo: TipoDeBusqueda): List<EnInternet> =
     items
       .filterIsInstance<StreamInfoItem>()
+      // De los videos, ni los directos (no tienen fin) ni los «shorts» (no son música para oír).
+      .filter { tipo == TipoDeBusqueda.CANCIONES || (it.streamType == StreamType.VIDEO_STREAM && !it.isShortFormContent && it.duration > 0) }
       .mapNotNull { item ->
         val id = idDeVideo(item.url) ?: return@mapNotNull null
         val imagen = item.thumbnails.maxByOrNull { it.width.toLong() * it.height }?.url?.takeIf { it.startsWith("https://") }
@@ -95,7 +118,7 @@ class BuscadorEnLinea(conexion: ConexionHttp = ConexionHttp()) {
       .filter { it.titulo.isNotEmpty() }
       .distinctBy { it.id }
 
-  private fun llave(texto: String) = texto.trim().lowercase()
+  private fun llave(texto: String, tipo: TipoDeBusqueda) = tipo.name + ":" + texto.trim().lowercase()
 
   private companion object {
     const val RECIENTES = 12
