@@ -10,8 +10,11 @@ import io.github.camilo13.tonada.youtube.Motivo
 /** Con una sola letra salen cosas al azar y se gasta internet: desde dos. */
 fun debeBuscarEnInternet(consulta: String): Boolean = consulta.trim().length >= 2
 
-/** Lo que espera Tonada después de la última letra antes de preguntarle a YouTube. */
-const val ESPERA_PARA_BUSCAR_MS = 600L
+/**
+ * Lo que espera Tonada después de la última letra antes de preguntarle a YouTube: si se escribe
+ * despacio (o se corrige), no sale un pedido por cada letra.
+ */
+const val ESPERA_PARA_BUSCAR_MS = 800L
 
 private val TOPIC = Regex("\\s+-\\s+topic$", RegexOption.IGNORE_CASE)
 

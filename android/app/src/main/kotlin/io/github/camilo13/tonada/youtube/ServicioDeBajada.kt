@@ -84,6 +84,7 @@ class ServicioDeBajada : Service() {
     val aviso =
       NotificationCompat.Builder(this, CANAL)
         .setSmallIcon(android.R.drawable.stat_sys_download)
+        .setColor(contenedor.acento.claro.toInt())
         .setContentTitle(b.texto)
         .setContentText(b.nota ?: "Sigue aunque salgas de Tonada")
         .setProgress(100, ((b.fraccion ?: 0f) * 100).toInt(), b.fraccion == null)

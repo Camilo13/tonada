@@ -13,6 +13,7 @@ import io.github.camilo13.tonada.datos.Papelera
 import io.github.camilo13.tonada.datos.Preferencias
 import io.github.camilo13.tonada.datos.Versiones
 import io.github.camilo13.tonada.importar.Importador
+import io.github.camilo13.tonada.reglas.Acento
 import io.github.camilo13.tonada.ui.CaratulaFetcher
 import io.github.camilo13.tonada.ui.ImagenDeInternetFetcher
 import io.github.camilo13.tonada.youtube.BuscadorEnLinea
@@ -36,6 +37,18 @@ import kotlinx.coroutines.launch
 class TonadaApp : Application(), SingletonImageLoader.Factory {
   /** Para guardar cosas que deben terminar aunque se cierre la pantalla o el servicio. */
   val alcance = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+  /**
+   * El color que se eligió en Ajustes, al día: las notificaciones lo llevan (donde Android lo
+   * muestra) sin esperar a leer los ajustes.
+   */
+  @Volatile var acento: Acento = Acento.AZUL
+    private set
+
+  override fun onCreate() {
+    super.onCreate()
+    alcance.launch { preferencias.apariencia.collect { acento = it.acento } }
+  }
 
   val base by lazy { BaseTonada.abrir(this) }
   val preferencias by lazy { Preferencias(this) }
