@@ -190,3 +190,29 @@ class FuenteDeYouTube(
     private const val TROZO = 1024L * 1024
   }
 }
+
+/** Por qué se paró una canción: si pasar a la siguiente o quedarse donde iba. */
+enum class Parada {
+  /** No sale (borrada, dañada, o YouTube no la da): se pasa a la siguiente. */
+  FALLA,
+
+  /**
+   * Una en línea, sin internet: las siguientes en línea tampoco sonarían. Antes suena lo que
+   * alcanzó a cargar; después se queda donde iba y la pantalla avisa «Se fue el internet».
+   */
+  SIN_INTERNET,
+
+  /** Con datos móviles y «Escuchar en línea con datos móviles» apagado: se queda y avisa. */
+  SOLO_CON_WIFI,
+}
+
+/** La [Parada] para el error [codigo] de Media3. Las del celular no usan internet: siempre es FALLA. */
+fun paradaDe(codigo: Int, enLinea: Boolean): Parada =
+  when {
+    !enLinea -> Parada.FALLA
+    codigo == FuenteDeYouTube.ERROR_SOLO_CON_WIFI -> Parada.SOLO_CON_WIFI
+    codigo == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED || codigo == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
+      Parada.SIN_INTERNET
+    else -> Parada.FALLA
+  }
+

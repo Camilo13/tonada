@@ -36,7 +36,7 @@ arman encima de esto.
    Si tocas ⬇ en varias, se ponen en fila: «1 de 3».
 6. Al terminar, la canción queda en tu música (en `Música/Tonada`). Su ⬇ cambia a **✓** y sale
    el aviso «Guardada en tu música» con *Escuchar*.
-7. **Si se va el internet** mientras escuchas en línea, suena hasta donde alcanzó a cargar y
+7. **Si se va el internet** (hecho) mientras escuchas en línea, suena hasta donde alcanzó a cargar y
    avisa «Se fue el internet». Lo tuyo sigue sonando normal.
 
 ## Qué ya existe y se reutiliza

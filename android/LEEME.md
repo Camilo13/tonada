@@ -143,6 +143,11 @@ El plan completo está en `PLAN-BUSCAR-EN-INTERNET.md`; esto es la Etapa A (busc
   `EnLinea`, en `ui/Conexion.kt`); la carátula grande se pide de 544 px y el color del
   reproductor sale de ella. El reproductor grande no trae el menú ⋮ para las en línea, y la
   notificación no les pone ♥.
+- **Si se va el internet** (`paradaDe` en `youtube/FuenteDeYouTube.kt`): la canción en línea
+  suena lo que alcanzó a cargar (Media3 reintenta mientras tanto) y, si no vuelve, se queda donde
+  iba: un error de red (`ERROR_CODE_IO_NETWORK_CONNECTION_FAILED` o `_TIMEOUT`) en una en línea
+  es `Parada.SIN_INTERNET`, que no salta a la siguiente ni cuenta como falla. La pantalla avisa
+  «Se fue el internet…» con «Reintentar», que sigue donde iba. Las del celular no cambian.
 - **Con datos móviles** (`reglas/EnLinea.kt`, `youtube/Red.kt`): en *Ajustes → Internet*,
   «Escuchar en línea con datos móviles», prendido de entrada (`en_linea_con_datos`). La primera
   vez con datos, tocar una de «En internet» pregunta antes, con cuánto gasta (`aviso_de_datos`).
