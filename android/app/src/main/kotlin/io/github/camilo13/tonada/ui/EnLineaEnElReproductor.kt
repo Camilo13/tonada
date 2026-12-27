@@ -22,9 +22,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,32 +45,45 @@ import io.github.camilo13.tonada.youtube.EnInternet
  * línea: dicen «En línea» y, donde las tuyas tienen el ♥, traen ⬇ para quedarte con ella.
  */
 
-/** «En línea»: lo que suena no está en tu música, llega de internet mientras suena. */
-@Composable
-fun ChipEnLinea(modifier: Modifier = Modifier, grande: Boolean = false) {
-  val acento = colorAcentoTexto
-  Text(
-    "En línea",
-    modifier
-      .clip(RoundedCornerShape(50))
-      .background(acento.copy(alpha = 0.16f))
-      .padding(horizontal = if (grande) 8.dp else 6.dp, vertical = 1.dp),
-    color = acento,
-    fontSize = if (grande) 13.sp else 11.sp,
-    fontWeight = FontWeight.Bold,
-    maxLines = 1,
-  )
-}
+private const val EN_LINEA = "En línea"
 
-/** El artista, con «En línea» delante si suena de internet. */
+/**
+ * El artista, con «En línea» delante si suena de internet: lo que suena no está en tu música,
+ * llega de internet mientras suena. En el reproductor grande ([grande]) va en un chip; en lo
+ * angosto (el mini reproductor, la cola) va como texto, «En línea · Artista», y lo que se corta
+ * es el artista.
+ */
 @Composable
 fun ArtistaDe(s: Sonando, estilo: TextStyle, color: Color, modifier: Modifier = Modifier, grande: Boolean = false) {
-  Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-    if (s is Sonando.EnLinea) {
-      ChipEnLinea(grande = grande)
-      Spacer(Modifier.width(6.dp))
+  if (s !is Sonando.EnLinea) {
+    s.artista?.let { Text(it, modifier, maxLines = 1, overflow = TextOverflow.Ellipsis, style = estilo, color = color) }
+    return
+  }
+  val acento = colorAcentoTexto
+  if (grande) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+      Text(
+        EN_LINEA,
+        Modifier.clip(RoundedCornerShape(50)).background(acento.copy(alpha = 0.16f)).padding(horizontal = 8.dp, vertical = 1.dp),
+        color = acento,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+      )
+      s.artista?.let {
+        Spacer(Modifier.width(8.dp))
+        Text(it, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = estilo, color = color)
+      }
     }
-    s.artista?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = estilo, color = color) }
+  } else {
+    val texto =
+      remember(s.artista, acento) {
+        buildAnnotatedString {
+          withStyle(SpanStyle(color = acento, fontWeight = FontWeight.Bold)) { append(EN_LINEA) }
+          s.artista?.let { append(" · $it") }
+        }
+      }
+    Text(texto, modifier, maxLines = 1, overflow = TextOverflow.Ellipsis, style = estilo, color = color)
   }
 }
 

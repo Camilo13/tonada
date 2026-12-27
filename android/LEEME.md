@@ -137,8 +137,8 @@ El plan completo está en `PLAN-BUSCAR-EN-INTERNET.md`; esto es la Etapa A (busc
   (`DireccionesDeAudio`, guardada mientras sirve, unas 6 horas) y la lee por pedazos de 1 MB
   (`LecturaPorPedazos`); si vence a la mitad (403), pide otra y sigue. Sin internet, el
   reproductor reintenta solo y luego pasa a la siguiente.
-- En los reproductores (el mini, el grande y su cola) una canción en línea dice **«En línea»**
-  (`ui/EnLineaEnElReproductor.kt`) y, donde las tuyas tienen el ♥, trae **⬇** para guardarla
+- En los reproductores una canción en línea dice **«En línea»** (`ui/EnLineaEnElReproductor.kt`):
+  un chip en el grande y «En línea · Artista» en el mini y en la cola, donde no cabe más. Y, donde las tuyas tienen el ♥, trae **⬇** para guardarla
   como desde Buscar (a la fila de bajadas; luego ✓). Lo que suena es un `Sonando` (`Tuya` o
   `EnLinea`, en `ui/Conexion.kt`); la carátula grande se pide de 544 px y el color del
   reproductor sale de ella. El reproductor grande no trae el menú ⋮ para las en línea, y la
