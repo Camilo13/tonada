@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -169,7 +170,10 @@ fun HojaEliminadas(cerrar: () -> Unit) {
   val acciones = LocalAcciones.current
   val eliminadas by contexto.contenedor.papelera.eliminadas.collectAsStateWithLifecycle()
   val ahora = remember { System.currentTimeMillis() }
-  ModalBottomSheet(onDismissRequest = cerrar, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+  // Sin el paso a media altura: al recuperar una, la hoja se achica y, con ese paso, el primer
+  // «Atrás» solo la bajaba a «media altura» (que en una hoja corta se ve igual) y no la cerraba.
+  val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+  ModalBottomSheet(onDismissRequest = cerrar, sheetState = estado, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 20.dp)) {
       TituloHoja("Eliminadas")
       Text(
