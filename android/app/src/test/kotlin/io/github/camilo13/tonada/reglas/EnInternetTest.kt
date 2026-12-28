@@ -77,7 +77,7 @@ class EnInternetTest {
     assertEquals(listOf(EnFila("jNQXAC9IVRw", "a")), filaDeTexto("corto\tx\njNQXAC9IVRw\ta\njNQXAC9IVRw\tb\ndQw4w9WgXcQ\t  "))
     // Las de Spotify, con sus artistas, su duración y la lista de Tonada donde van.
     val sp = CancionDeSpotify("23XDZWXMOiRrm0qoKXCPbf", "Peli De Terror", listOf("Køddy G", "THE FAVORITES"), 162_857)
-    val conSpotify = listOf(EnFila("sp:23XDZWXMOiRrm0qoKXCPbf", "Peli De Terror", sp, "lista-1"), EnFila("sp:4ahIZE1DJMjXcbw2DbXn3l", "Vuelve", sp.copy(id = "4ahIZE1DJMjXcbw2DbXn3l", titulo = "Vuelve", artistas = listOf("Anuel AA"))), EnFila("jNQXAC9IVRw", "Me at the zoo"))
+    val conSpotify = listOf(EnFila("sp:23XDZWXMOiRrm0qoKXCPbf", "Peli De Terror", sp, "lista-1"), EnFila("sp:39lSeqnyjZJejRuaREfyLL", "Hungry Like the Wolf", sp.copy(id = "39lSeqnyjZJejRuaREfyLL", titulo = "Hungry Like the Wolf", artistas = listOf("Duran Duran")), "lista-1", usar = "cancion-7"), EnFila("sp:4ahIZE1DJMjXcbw2DbXn3l", "Vuelve", sp.copy(id = "4ahIZE1DJMjXcbw2DbXn3l", titulo = "Vuelve", artistas = listOf("Anuel AA"))), EnFila("jNQXAC9IVRw", "Me at the zoo"))
     assertEquals(conSpotify, filaDeTexto(filaComoTexto(conSpotify)))
     assertEquals(emptyList<EnFila>(), filaDeTexto("sp:corto\tX\t\t1\t"))
   }

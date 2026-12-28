@@ -1,5 +1,6 @@
 package io.github.camilo13.tonada.reglas
 
+import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.mismoNombre
 import io.github.camilo13.tonada.youtube.CancionDeSpotify
 import io.github.camilo13.tonada.youtube.EnInternet
@@ -122,6 +123,41 @@ fun laDeYouTube(c: CancionDeSpotify, resultados: List<EnInternet>): EnInternet? 
   fun diferencia(r: EnInternet) = kotlin.math.abs(r.duracionMs - c.duracionMs)
   return resultados.filter { seLlamaIgual(it) && diferencia(it) <= MISMA_DURACION_MS }.minByOrNull(::diferencia)
     ?: resultados.firstOrNull { seLlamaIgual(it) && esDeSusArtistas(it) && diferencia(it) <= CASI_LA_MISMA_MS }
+}
+
+/** Hasta cuánto más (o menos) dura la tuya y sigue siendo otra versión: la de un video, con su intro, o en vivo. */
+private const val OTRA_VERSION_MS = 120_000L
+
+/**
+ * Tu otra versión de [c], si no tienes la misma: se llama igual y es de uno de sus artistas, aunque
+ * dure distinto (las de Snaptube suelen ser del video, con su intro). La que dura más parecido.
+ * «Las que no tengo» la salta, y al escucharla suena la tuya.
+ */
+fun otraVersion(c: CancionDeSpotify, tuyas: List<Cancion>): Cancion? {
+  val titulo = tituloParaBuscar(c.titulo)
+  val artistas = c.artistas.map(::normalizar).filter { it.isNotEmpty() }
+  if (artistas.isEmpty()) return null
+  fun deSusArtistas(t: Cancion) = artistas.any { a -> nombra(t.artista, a) || nombra(t.titulo, a) }
+  return tuyas
+    .filter { it.disponible && it.mediaStoreId != null && kotlin.math.abs(it.duracionMs - c.duracionMs) <= OTRA_VERSION_MS }
+    .filter { deSusArtistas(it) && mismoNombre(titulo, it.titulo) }
+    .minByOrNull { kotlin.math.abs(it.duracionMs - c.duracionMs) }
+}
+
+private val NO_LETRAS = Regex("[^\\p{L}\\p{N}]+")
+
+private fun palabras(t: String) = t.split(NO_LETRAS).filter { it.isNotEmpty() }
+
+/**
+ * Si [texto] nombra al artista [a] (ya normalizado): uno de 5 letras o más puede ir pegado
+ * («AventuraVEVO»); uno corto tiene que ser una palabra entera, para que «Liz» no sea «Lizandro».
+ */
+private fun nombra(texto: String?, a: String): Boolean {
+  val t = normalizar(texto)
+  if (a.length >= 5) return a in t
+  val buscadas = palabras(a)
+  val todas = palabras(t)
+  return buscadas.isNotEmpty() && todas.size >= buscadas.size && todas.windowed(buscadas.size).any { it == buscadas }
 }
 
 /** Sin cuenta, Spotify muestra hasta tantas canciones de una lista o un álbum. */
