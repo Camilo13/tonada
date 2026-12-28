@@ -133,16 +133,24 @@ private const val OTRA_VERSION_MS = 120_000L
  * dure distinto (las de Snaptube suelen ser del video, con su intro). La que dura más parecido.
  * «Las que no tengo» la salta, y al escucharla suena la tuya.
  */
-fun otraVersion(c: CancionDeSpotify, tuyas: List<Cancion>): Cancion? {
-  val titulo = tituloParaBuscar(c.titulo)
-  val artistas = c.artistas.map(::normalizar).filter { it.isNotEmpty() }
-  if (artistas.isEmpty()) return null
-  fun deSusArtistas(t: Cancion) = artistas.any { a -> nombra(t.artista, a) || nombra(t.titulo, a) }
+fun otraVersion(c: CancionDeSpotify, tuyas: List<Cancion>): Cancion? = otraVersion(c.titulo, c.artistas, c.duracionMs, tuyas)
+
+/** Lo mismo con el [nombre], los [artistas] y la duración de una de internet (de YouTube, por ejemplo). */
+fun otraVersion(nombre: String, artistas: List<String>, duracionMs: Long, tuyas: List<Cancion>): Cancion? {
+  val titulo = tituloParaBuscar(nombre)
+  val suyos = artistas.map(::normalizar).filter { it.isNotEmpty() }
+  if (suyos.isEmpty() || duracionMs <= 0) return null
+  fun deSusArtistas(t: Cancion) = suyos.any { a -> nombra(t.artista, a) || nombra(t.titulo, a) }
   return tuyas
-    .filter { it.disponible && it.mediaStoreId != null && kotlin.math.abs(it.duracionMs - c.duracionMs) <= OTRA_VERSION_MS }
+    .filter { it.disponible && it.mediaStoreId != null && kotlin.math.abs(it.duracionMs - duracionMs) <= OTRA_VERSION_MS }
     .filter { deSusArtistas(it) && mismoNombre(titulo, it.titulo) }
-    .minByOrNull { kotlin.math.abs(it.duracionMs - c.duracionMs) }
+    .minByOrNull { kotlin.math.abs(it.duracionMs - duracionMs) }
 }
+
+private val SEPARA_ARTISTAS = Regex("\\s*(?:,|&|\\s+y\\s+|\\s+x\\s+|\\s+(?:ft|feat)\\.?\\s+)\\s*", RegexOption.IGNORE_CASE)
+
+/** Los de «Aventura, Bad Bunny», «Romeo Santos ft. Usher» o «Wisin & Yandel», cada uno. */
+fun artistasDe(texto: String?): List<String> = texto.orEmpty().split(SEPARA_ARTISTAS).map { it.trim() }.filter { it.isNotEmpty() }
 
 private val NO_LETRAS = Regex("[^\\p{L}\\p{N}]+")
 
@@ -152,7 +160,7 @@ private fun palabras(t: String) = t.split(NO_LETRAS).filter { it.isNotEmpty() }
  * Si [texto] nombra al artista [a] (ya normalizado): uno de 5 letras o más puede ir pegado
  * («AventuraVEVO»); uno corto tiene que ser una palabra entera, para que «Liz» no sea «Lizandro».
  */
-private fun nombra(texto: String?, a: String): Boolean {
+internal fun nombra(texto: String?, a: String): Boolean {
   val t = normalizar(texto)
   if (a.length >= 5) return a in t
   val buscadas = palabras(a)

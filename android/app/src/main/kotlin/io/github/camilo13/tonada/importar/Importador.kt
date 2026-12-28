@@ -55,6 +55,7 @@ import io.github.camilo13.tonada.reglas.enlaceDeSpotify
 import io.github.camilo13.tonada.reglas.enlaceDeVideo
 import io.github.camilo13.tonada.reglas.idDeSpotify
 import io.github.camilo13.tonada.reglas.idDeVideo
+import io.github.camilo13.tonada.reglas.listaDeYouTube
 import io.github.camilo13.tonada.reglas.muyLenta
 import io.github.camilo13.tonada.reglas.noLaEncontre
 import io.github.camilo13.tonada.reglas.nombreParaGuardar
@@ -128,6 +129,9 @@ sealed interface Evento {
 
   /** Compartieron un álbum o una lista de Spotify: se abre su página. */
   data class AbrirDeSpotify(val enlace: EnlaceDeSpotify) : Evento
+
+  /** Compartieron una lista o un álbum de YouTube (sin un video elegido): se abre su página. */
+  data class AbrirListaDeYouTube(val lista: String) : Evento
 }
 
 /**
@@ -181,6 +185,15 @@ class Importador(
   fun guardarDeInternet(id: String, titulo: String, forzar: Boolean = false) = aLaFila(EnFila(id, titulo), forzar)
 
   /**
+   * «Las que no tengo» de una lista compartida desde YouTube: todas a la fila, en su orden, y cada
+   * una va quedando en la [lista] de Tonada. Las que tienes (o tienes en otra versión: el tercero
+   * de cada una) no se bajan: entra la tuya cuando le llega el turno.
+   */
+  fun guardarEnLista(canciones: List<Triple<String, String, String?>>, lista: String) {
+    for ((id, titulo, usar) in canciones) aLaFila(EnFila(id, titulo, lista = lista, usar = usar), forzar = false)
+  }
+
+  /**
    * ⬇ o «Guardar las que no tengo» en una página de Spotify: a la fila, y cada una se busca en
    * YouTube Music cuando le toca. Con [lista], cada una va quedando en esa lista de Tonada en el
    * orden de Spotify (las que ya tienes también, cuando llega su turno).
@@ -198,7 +211,7 @@ class Importador(
       if (antes != null) {
         // Ya esperaba (con su ⬇) y ahora es de «Guardar las que no tengo»: que vaya también a la lista.
         if (f.lista != null && antes.lista == null) {
-          filaAhora.value = filaAhora.value.map { if (it.id == f.id) it.copy(lista = f.lista) else it }
+          filaAhora.value = filaAhora.value.map { if (it.id == f.id) it.copy(lista = f.lista, usar = it.usar ?: f.usar) else it }
           recordarFila()
         }
         return
@@ -290,6 +303,11 @@ class Importador(
   fun recibir(pedido: Pedido) {
     val texto = pedido.texto
     if (texto != null && !pedido.desdeBuscar && idDeVideo(texto) == null) {
+      val lista = listaDeYouTube(texto)
+      if (lista != null) {
+        canal.trySend(Evento.AbrirListaDeYouTube(lista))
+        return
+      }
       val enlace = enlaceDeSpotify(texto)
       if (enlace != null && enlace.tipo != TipoDeSpotify.CANCION) {
         canal.trySend(Evento.AbrirDeSpotify(enlace))
@@ -425,7 +443,7 @@ class Importador(
     // Los cortos y los álbumes y listas ya los vio [recibir].
     val enlace = enlaceDeSpotify(texto)
     when {
-      enlace == null -> canal.trySend(Evento.Listo(NO_ES_UN_ENLACE, 8_000, null, false))
+      enlace == null -> canal.trySend(listaDeYouTube(texto)?.let(Evento::AbrirListaDeYouTube) ?: Evento.Listo(NO_ES_UN_ENLACE, 8_000, null, false))
       enlace.tipo == TipoDeSpotify.CANCION -> bajar(texto, idDeSpotify(enlace.id), null, enlace.id, forzar, desdeBuscar)
       else -> canal.trySend(Evento.AbrirDeSpotify(enlace))
     }
@@ -459,7 +477,9 @@ class Importador(
         } else {
           emptyList()
         }
-      val r = if (video != null) youtube.guardar(video, conocidas, forzar) else deSpotify(spotify ?: return, enFila, conocidas, forzar)
+      val r =
+        laTuya(enFila, conocidas, forzar)
+          ?: if (video != null) youtube.guardar(video, conocidas, forzar) else deSpotify(spotify ?: return, enFila, conocidas, forzar)
       // Si tocaron «Cancelar», la falla es por eso y no por el internet: gana el «no se guardó».
       if (r is Resultado.Fallo) currentCoroutineContext().ensureActive()
       // Pudo pasar a una lista mientras bajaba.
@@ -540,9 +560,14 @@ class Importador(
    * Una canción de Spotify: su nombre, artista y duración (de la fila, o de la página de Spotify si
    * llegó compartida), si ya la tienes, la misma en YouTube Music y la bajada de esa.
    */
+  /** La tienes (o en otra versión): a la lista va la tuya, sin bajar nada, si sigue en el celular. */
+  private fun laTuya(enFila: EnFila?, conocidas: List<Cancion>, forzar: Boolean): Resultado? {
+    val usar = enFila?.usar
+    if (forzar || usar == null) return null
+    return conocidas.firstOrNull { it.id == usar && it.disponible }?.let { Resultado.Tenia(it, enFila.titulo) }
+  }
+
   private suspend fun deSpotify(id: String, enFila: EnFila?, conocidas: List<Cancion>, forzar: Boolean): Resultado {
-    // La tienes en otra versión: a la lista va la tuya, sin bajar nada (si sigue en el celular).
-    if (!forzar) enFila?.usar?.let { u -> conocidas.firstOrNull { it.id == u && it.disponible } }?.let { return Resultado.Tenia(it, enFila.titulo) }
     val c =
       enFila?.spotify?.takeIf { it.duracionMs > 0 }
         ?: try {

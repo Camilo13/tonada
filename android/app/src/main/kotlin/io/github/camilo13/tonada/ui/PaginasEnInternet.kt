@@ -53,7 +53,6 @@ import io.github.camilo13.tonada.datos.Biblioteca
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.Vista
 import io.github.camilo13.tonada.datos.parecida
-import io.github.camilo13.tonada.importar.Importador
 import io.github.camilo13.tonada.inicio.Explorar
 import io.github.camilo13.tonada.inicio.GENEROS
 import io.github.camilo13.tonada.inicio.Mezcla
@@ -67,11 +66,13 @@ import io.github.camilo13.tonada.inicio.tituloDeMezcla
 import io.github.camilo13.tonada.reglas.COMO_TRAER_ME_GUSTA
 import io.github.camilo13.tonada.reglas.EnlaceDeSpotify
 import io.github.camilo13.tonada.reglas.EstadoEnInternet
+import io.github.camilo13.tonada.reglas.LISTA_QUE_NO_SE_VE
 import io.github.camilo13.tonada.reglas.MAXIMO_DE_SPOTIFY
 import io.github.camilo13.tonada.reglas.SOLO_LAS_PRIMERAS
 import io.github.camilo13.tonada.reglas.SPOTIFY_CAMBIO
 import io.github.camilo13.tonada.reglas.SPOTIFY_NO_LA_TIENE
 import io.github.camilo13.tonada.reglas.TipoDeSpotify
+import io.github.camilo13.tonada.reglas.artistasDe
 import io.github.camilo13.tonada.reglas.cancionDeSpotify
 import io.github.camilo13.tonada.reglas.idDeSpotify
 import io.github.camilo13.tonada.reglas.idEnLinea
@@ -79,12 +80,15 @@ import io.github.camilo13.tonada.reglas.imagenGrande
 import io.github.camilo13.tonada.reglas.normalizar
 import io.github.camilo13.tonada.reglas.otraVersion
 import io.github.camilo13.tonada.reglas.plural
+import io.github.camilo13.tonada.reglas.soloLasPrimerasDeYouTube
 import io.github.camilo13.tonada.reglas.textoNoSeBusco
 import io.github.camilo13.tonada.reglas.tituloParaBuscar
 import io.github.camilo13.tonada.youtube.CancionDeSpotify
 import io.github.camilo13.tonada.youtube.DeSpotify
 import io.github.camilo13.tonada.youtube.EnInternet
+import io.github.camilo13.tonada.youtube.ListaCompartida
 import io.github.camilo13.tonada.youtube.ListaEnInternet
+import io.github.camilo13.tonada.youtube.MAXIMO_DE_LISTA
 import io.github.camilo13.tonada.youtube.Motivo
 import io.github.camilo13.tonada.youtube.NoSePudo
 import kotlin.coroutines.cancellation.CancellationException
@@ -199,14 +203,18 @@ private fun Volver() {
 
 /** Las filas de canciones de una página, con la que suena marcada y su botón ⬇. */
 @Composable
-private fun rememberFilasDePagina(canciones: List<EnInternet>, vista: Vista): Triple<List<FilaDeInternet>, () -> Float?, (FilaDeInternet) -> Unit> {
+private fun rememberFilasDePagina(canciones: List<EnInternet>, vista: Vista, conOtras: Boolean = false): Triple<List<FilaDeInternet>, () -> Float?, (FilaDeInternet) -> Unit> {
   val importador = LocalContext.current.contenedor.importador
   val bajada by importador.bajada.collectAsStateWithLifecycle()
-  val filas = rememberFilas(canciones, vista.canciones)
+  val filas = rememberFilas(canciones, vista.canciones, otraDe = if (conOtras) ::otraVersionDeInternet else null)
   return Triple(filas, { bajada?.fraccion }, { f -> alBotonDeInternet(importador, f) })
 }
 
-private fun lista(filas: List<FilaDeInternet>) = filas.map { it.cancion to it.tuya }
+/** Lo que suena de una página: de las que tienes (o tienes en otra versión), la tuya. */
+private fun lista(filas: List<FilaDeInternet>) = filas.map { it.cancion to (it.tuya ?: it.otra) }
+
+/** Tu otra versión de una de YouTube: se llama igual y es de su artista, aunque dure distinto. */
+private fun otraVersionDeInternet(tuyas: List<Cancion>, e: EnInternet): Cancion? = otraVersion(e.titulo, artistasDe(e.artista), e.duracionMs, tuyas)
 
 // ---------- Una mezcla ----------
 
@@ -431,36 +439,97 @@ fun PantallaArtistaDeInternet(vista: Vista, nombre: String, margen: PaddingValue
 @Composable
 fun PantallaListaDeInternet(vista: Vista, ruta: Ruta.ListaDeInternet, margen: PaddingValues) {
   val contenedor = LocalContext.current.contenedor
+  val acciones = LocalAcciones.current
   val estado = LocalEstado.current
+  val alcance = rememberCoroutineScope()
   val red = rememberRed()
   val sonar = rememberSonarEnLinea(red)
   val explorar = contenedor.explorar
-  val llave = Explorar.llaveDeLista(ruta.url)
-  @Suppress("UNCHECKED_CAST")
-  val (traida, reintentar) = rememberTraido(llave, red.hayInternet, { explorar.yaTraido(llave) as? List<EnInternet> }) { explorar.lista(ruta.url) }
-  val canciones = (traida as? Traido.Listo)?.valor.orEmpty()
-  val (filas, fraccion, alBoton) = rememberFilasDePagina(canciones, vista)
-  val origen = "${ruta.tipo} «${ruta.nombre}»"
+  // La compartida desde YouTube llega sin nombre: sale de la lista, con quién la armó.
+  val compartida = ruta.nombre.isEmpty()
+  val llave = if (compartida) Explorar.llaveDeCompartida(ruta.url) else Explorar.llaveDeLista(ruta.url)
+  val (traida, reintentar) =
+    rememberTraido(
+      llave,
+      red.hayInternet,
+      {
+        @Suppress("UNCHECKED_CAST")
+        if (compartida) explorar.yaTraido(llave) as? ListaCompartida else (explorar.yaTraido(llave) as? List<EnInternet>)?.let { ListaCompartida(ruta.nombre, ruta.de, it) }
+      },
+    ) {
+      if (compartida) explorar.listaCompartida(ruta.url) else ListaCompartida(ruta.nombre, ruta.de, explorar.lista(ruta.url))
+    }
+  val traidaLista = (traida as? Traido.Listo)?.valor
+  val canciones = traidaLista?.canciones.orEmpty()
+  val nombre = traidaLista?.nombre?.ifEmpty { null } ?: ruta.nombre.ifEmpty { ruta.tipo }
+  val de = traidaLista?.de ?: ruta.de
+  val (filas, fraccion, alBoton) = rememberFilasDePagina(canciones, vista, conOtras = true)
+  val origen = "${ruta.tipo} «$nombre»"
+  var creandoLista by remember { mutableStateOf(false) }
   Box(Modifier.fillMaxSize()) {
-    Degradado(ruta.nombre)
+    Degradado(nombre)
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = margen) {
       item(key = "atras") { Volver() }
       item(key = "cabecera") {
         CabeceraEnInternet(
           ruta.tipo,
-          ruta.nombre,
-          listOfNotNull(ruta.de, canciones.takeIf { it.isNotEmpty() }?.let { plural(it.size, "canción", "canciones") }).joinToString(" · ").ifEmpty { null },
-          { CaratulaDeInternet(canciones.firstOrNull() ?: EnInternet(ruta.url, ruta.nombre, ruta.de, 0, null), it.shadow(16.dp, RoundedCornerShape(8.dp)), RoundedCornerShape(8.dp), grande = true) },
+          nombre,
+          listOfNotNull(de, canciones.takeIf { it.isNotEmpty() }?.let { plural(it.size, "canción", "canciones") }).joinToString(" · ").ifEmpty { null },
+          { CaratulaDeInternet(canciones.firstOrNull() ?: EnInternet(ruta.url, nombre, de, 0, null), it.shadow(16.dp, RoundedCornerShape(8.dp)), RoundedCornerShape(8.dp), grande = true) },
         ) {
           BotonEscuchar("Escuchar", canciones.isNotEmpty()) { sonar.sonar(lista(filas), 0, origen) }
           BotonAlAzar(habilitado = canciones.isNotEmpty()) { sonar.sonar(lista(filas).shuffled(), 0, origen) }
-          BotonGuardarLasQueFaltan(filas)
+          // Las que tienes en otra versión no cuentan: su ⬇ sigue ahí por si quieren la de YouTube.
+          if (!compartida) {
+            BotonGuardarLasQueFaltan(filas.filter { it.otra == null })
+          } else {
+            val faltan = filas.count { it.estado == EstadoEnInternet.PARA_GUARDAR && it.otra == null }
+            if (traidaLista != null && faltan > 0) {
+              BotonLasQueNoTengo(faltan, habilitado = !creandoLista) {
+                creandoLista = true
+                alcance.launch {
+                  try {
+                    guardarComoLista(nombre, faltan, vista, contenedor.biblioteca, acciones) { lista ->
+                      contenedor.importador.guardarEnLista(filas.map { f -> Triple(f.cancion.id, f.cancion.titulo, (f.tuya ?: f.otra)?.id) }, lista)
+                    }
+                  } finally {
+                    creandoLista = false
+                  }
+                }
+              }
+            }
+          }
         }
       }
-      mientras(traida, reintentar)
+      mientras(traida, reintentar, textoDeFalla = if (compartida) ::textoDeListaCompartida else ::textoNoSeBusco)
+      if (compartida && canciones.size >= MAXIMO_DE_LISTA) item(key = "solo300") { Nota(soloLasPrimerasDeYouTube(MAXIMO_DE_LISTA)) }
       filasDeInternet("l", filas, estado.idActual, fraccion, { i -> sonar.sonar(lista(filas), i, origen) }, alBoton)
     }
   }
+}
+
+/** Lo que dice la página de una lista compartida si no se pudo traer. */
+private fun textoDeListaCompartida(motivo: Motivo): String = if (motivo == Motivo.NO_SE_PUEDE) LISTA_QUE_NO_SE_VE else textoNoSeBusco(motivo)
+
+@Composable
+private fun BotonLasQueNoTengo(faltan: Int, habilitado: Boolean, alTocar: () -> Unit) {
+  TextButton(enabled = habilitado, onClick = alTocar) {
+    Icon(Iconos.descargar, null, Modifier.size(18.dp))
+    Spacer(Modifier.width(6.dp))
+    Text(if (faltan == 1) "La que no tengo" else "Las $faltan que no tengo")
+  }
+}
+
+/**
+ * «Las que no tengo» de una lista que trajeron (de Spotify o de YouTube): van a la fila en su orden
+ * y quedan en una lista de Tonada con su nombre (la misma, si ya hay una que se llama así). Las que
+ * ya tienes, o tienes en otra versión, también entran (la tuya, sin bajar nada) cuando les llega el
+ * turno, para que el orden sea el de la lista. [mandar] las pone en la fila con esa lista.
+ */
+private suspend fun guardarComoLista(nombre: String, faltan: Int, vista: Vista, biblioteca: Biblioteca, acciones: Acciones, mandar: (String) -> Unit) {
+  val lista = vista.listas.firstOrNull { it.lista.nombre == nombre }?.lista ?: biblioteca.crearLista(nombre)
+  mandar(lista.id)
+  acciones.decir("${plural(faltan, "canción", "canciones")} a la fila. Van quedando en la lista «${lista.nombre}».", 8_000, "Ver lista") { acciones.navegador.ir(Ruta.Lista(lista.id)) }
 }
 
 private const val POCAS_EN_PAGINA = 6
@@ -519,7 +588,8 @@ fun PantallaDeSpotify(vista: Vista, ruta: Ruta.DeSpotify, margen: PaddingValues)
                 creandoLista = true
                 alcance.launch {
                   try {
-                    guardarListaDeSpotify(d, filas, vista, faltan, contenedor.biblioteca, importador, acciones)
+                    val otras = filas.mapNotNull { f -> f.otra?.let { o -> cancionDeSpotify(f.cancion.id)?.let { it to o.id } } }.toMap()
+                    guardarComoLista(d.nombre, faltan, vista, contenedor.biblioteca, acciones) { lista -> importador.guardarDeSpotify(d.canciones, lista, otras) }
                   } finally {
                     creandoLista = false
                   }
@@ -565,18 +635,6 @@ private fun textoDeSpotify(motivo: Motivo): String =
     else -> textoNoSeBusco(motivo)
   }
 
-/**
- * «Las que no tengo» de una lista de Spotify: van a la fila en el orden de Spotify y quedan en una
- * lista de Tonada con su nombre (la misma, si ya hay una que se llama así). Las que ya tienes, o
- * tienes en otra versión, también entran (la tuya, sin bajar nada) cuando les llega el turno, para
- * que el orden sea el de Spotify.
- */
-private suspend fun guardarListaDeSpotify(d: DeSpotify, filas: List<FilaDeInternet>, vista: Vista, faltan: Int, biblioteca: Biblioteca, importador: Importador, acciones: Acciones) {
-  val lista = vista.listas.firstOrNull { it.lista.nombre == d.nombre }?.lista ?: biblioteca.crearLista(d.nombre)
-  val otras = filas.mapNotNull { f -> f.otra?.let { o -> cancionDeSpotify(f.cancion.id)?.let { it to o.id } } }.toMap()
-  importador.guardarDeSpotify(d.canciones, lista.id, otras)
-  acciones.decir("${plural(faltan, "canción", "canciones")} a la fila. Van quedando en la lista «${lista.nombre}».", 8_000, "Ver lista") { acciones.navegador.ir(Ruta.Lista(lista.id)) }
-}
 
 /** Un texto chico debajo, como las notas de Ajustes. */
 @Composable
