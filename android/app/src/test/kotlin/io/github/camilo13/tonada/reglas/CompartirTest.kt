@@ -1,5 +1,6 @@
 package io.github.camilo13.tonada.reglas
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -113,5 +114,19 @@ class CompartirTest {
     assertEquals("Guardando el audio que compartiste…", textoGuardando(1, 1, abrir = false))
     assertEquals("Guardando audio compartido 2 de 5…", textoGuardando(2, 5, abrir = false))
     assertEquals("Abriendo el audio…", textoGuardando(1, 1, abrir = true))
+  }
+
+  @Test
+  fun `cada trama de AAC dura lo que dicen los tiempos`() {
+    // A 44,1 kHz una trama de 1024 muestras dura 23 219,95 µs: Android da tiempos redondeados.
+    val tiempos = (0 until 5).map { Math.round(it * 1024 * 1_000_000.0 / 44_100) }
+    assertArrayEquals(intArrayOf(1024, 1024, 1024, 1024, 1024), duracionesDeTramas(tiempos, 44_100))
+    // HE-AAC: Android cuenta 2048 por trama a 44,1 kHz.
+    val dobles = (0 until 3).map { Math.round(it * 2048 * 1_000_000.0 / 44_100) }
+    assertArrayEquals(intArrayOf(2048, 2048, 2048), duracionesDeTramas(dobles, 44_100))
+    // Una sola, o tiempos repetidos: las de siempre.
+    assertArrayEquals(intArrayOf(1024), duracionesDeTramas(listOf(0L), 48_000))
+    assertArrayEquals(intArrayOf(1024, 1024), duracionesDeTramas(listOf(0L, 0L), 48_000))
+    assertArrayEquals(IntArray(0), duracionesDeTramas(emptyList(), 48_000))
   }
 }
