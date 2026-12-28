@@ -15,7 +15,7 @@ enum class Tema(val clave: String, val nombre: String, val ayuda: String) {
 }
 
 /**
- * El color de la app (Ajustes → Color), con los mismos valores de css/app.css: cada uno trae
+ * El color de la app (Ajustes → Color), con los mismos valores de web/css/app.css: cada uno trae
  * su versión para fondo oscuro y para fondo claro, revisadas para que el texto se lea (4,5:1 o
  * más en textos y 3:1 o más en botones). [sobre] es el color de lo que va encima del acento.
  */

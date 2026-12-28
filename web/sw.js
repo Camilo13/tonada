@@ -2,13 +2,14 @@
 // y recibe los audios que se comparten desde otras apps (WhatsApp, archivos…).
 //
 // Al cambiar cualquier archivo de la app, sube VERSION para que los celulares se actualicen.
+// Desde la v11 vive en /web/ (la raíz es la página de la app de Android): el de la raíz se borra solo.
 
-const VERSION = 'tonada-v10';
+const VERSION = 'tonada-web-v11';
 
 const ARCHIVOS = [
   './',
   './index.html',
-  './manifest.webmanifest',
+  '../manifest.webmanifest',
   './css/app.css',
   './js/tema.js',
   './js/app.js',
@@ -25,11 +26,11 @@ const ARCHIVOS = [
   './js/importar.js',
   './js/descargas.js',
   './js/archive.js',
-  './icons/logo.webp',
-  './icons/letras.svg',
-  './icons/favicon.png',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
+  '../icons/logo.webp',
+  '../icons/letras.svg',
+  '../icons/favicon.png',
+  '../icons/icon-192.png',
+  '../icons/icon-512.png',
 ];
 
 // Copia del esquema de js/db.js: si cambia allá, cambia aquí.
@@ -52,7 +53,7 @@ self.addEventListener('install', (evento) => {
 self.addEventListener('activate', (evento) => {
   evento.waitUntil(
     (async () => {
-      for (const clave of await caches.keys()) if (clave !== VERSION) await caches.delete(clave);
+      for (const clave of await caches.keys()) if (clave.startsWith('tonada') && clave !== VERSION) await caches.delete(clave);
       await self.clients.claim();
     })(),
   );

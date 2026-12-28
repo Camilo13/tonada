@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e1426">
+  <meta name="color-scheme" content="dark light">
+  <meta name="description" content="Tonada: app de música para Android. Suena sin internet, sin cuentas y sin publicidad; con internet, busca y guarda más.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta property="og:title" content="Tonada: tu música en el celular">
+  <meta property="og:description" content="App de música para Android. Suena sin internet, sin cuentas y sin publicidad.">
+  <meta property="og:image" content="https://camilo13.github.io/tonada/icons/portada.png">
+  <title>Tonada: tu música en el celular, para Android</title>
+  <link rel="icon" href="icons/favicon.png" type="image/png" sizes="64x64">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="pagina.css">
+  <script src="pagina.js"></script>
+</head>
+<body>
+  <!-- Los íconos de la app (los mismos de adentro), para usarlos abajo. -->
+  <svg class="iconos" aria-hidden="true" focusable="false">
+    <symbol id="i-descargar" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+    <symbol id="i-sinred" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M8.5 16.4a5 5 0 0 1 7 0"/><path d="M5 12.9a10 10 0 0 1 4.2-2.5"/><path d="M14.8 10.4A10 10 0 0 1 19 12.9"/><path d="M2 9.3a15 15 0 0 1 4.3-2.8"/><path d="M10.6 5.6A15 15 0 0 1 22 9.3"/><path d="M12 20h.01"/></symbol>
+    <symbol id="i-buscar" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></symbol>
+    <symbol id="i-enlace" viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path class="relleno" d="M10 9.3v5.4a.7.7 0 0 0 1.05.6l4.5-2.7a.7.7 0 0 0 0-1.2l-4.5-2.7A.7.7 0 0 0 10 9.3z"/></symbol>
+    <symbol id="i-escudo" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.5 7.5 9.5 4.3-1 7.5-4.9 7.5-9.5V6z"/><path d="m8.7 12 2.3 2.3 4.4-4.4"/></symbol>
+    <symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path class="relleno" d="M7 4.8v14.4a1 1 0 0 0 1.52.85l11.5-7.2a1 1 0 0 0 0-1.7L8.52 3.95A1 1 0 0 0 7 4.8z"/></symbol>
+    <symbol id="i-pausa" viewBox="0 0 24 24"><rect class="relleno" x="6" y="4" width="4.2" height="16" rx="1.2"/><rect class="relleno" x="13.8" y="4" width="4.2" height="16" rx="1.2"/></symbol>
+    <symbol id="i-anterior" viewBox="0 0 24 24"><path class="relleno" d="M20 5.8v12.4a1 1 0 0 1-1.53.85l-9.9-6.2a1 1 0 0 1 0-1.7l9.9-6.2A1 1 0 0 1 20 5.8z"/><rect class="relleno" x="3.9" y="5" width="2.6" height="14" rx="1.1"/></symbol>
+    <symbol id="i-siguiente" viewBox="0 0 24 24"><path class="relleno" d="M4 5.8v12.4a1 1 0 0 0 1.53.85l9.9-6.2a1 1 0 0 0 0-1.7l-9.9-6.2A1 1 0 0 0 4 5.8z"/><rect class="relleno" x="17.5" y="5" width="2.6" height="14" rx="1.1"/></symbol>
+    <symbol id="i-aleatorio" viewBox="0 0 24 24"><path d="M3 7h3l9 10h6"/><path d="M3 17h3l2.6-2.9"/><path d="M12.4 9.9 15 7h6"/><path d="m18 4 3 3-3 3"/><path d="m18 14 3 3-3 3"/></symbol>
+    <symbol id="i-repetir" viewBox="0 0 24 24"><path d="m17 2 3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="m7 22-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></symbol>
+    <symbol id="i-reloj" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2"/><path d="M9.5 2.5h5"/></symbol>
+    <symbol id="i-cola" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h12"/></symbol>
+    <symbol id="i-abajo" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-mas" viewBox="0 0 24 24"><circle class="relleno" cx="12" cy="5" r="1.7"/><circle class="relleno" cx="12" cy="12" r="1.7"/><circle class="relleno" cx="12" cy="19" r="1.7"/></symbol>
+    <symbol id="i-corazon" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-9.2-9.4C1.6 7.2 3.9 4 7.2 4c2 0 3.6 1.1 4.8 2.9C13.2 5.1 14.8 4 16.8 4c3.3 0 5.6 3.2 4.4 6.6C19.5 15.4 12 20 12 20z"/></symbol>
+  </svg>
+
+  <main>
+    <section class="noche" aria-labelledby="titulo">
+      <div class="ancho portada">
+        <div class="presentacion">
+          <p class="marca"><img src="icons/logo.webp" alt="" width="56" height="56"><img class="letras" src="icons/letras.svg" alt="Tonada" width="176" height="40"></p>
+          <h1 id="titulo">Tu música suena aunque no haya señal.</h1>
+          <p class="entrada">Tonada es una app de música para Android. Pone las canciones que ya tienes en el celular, con o sin internet, y cuando hay señal te ayuda a encontrar y guardar más.</p>
+          <a class="descargar" href="https://github.com/Camilo13/tonada/releases/latest/download/Tonada.apk" rel="noopener">
+            <svg class="ico" aria-hidden="true"><use href="#i-descargar"/></svg>
+            Descargar Tonada para Android
+          </a>
+          <p class="letra-chica">Gratis, sin cuentas y sin publicidad. Pesa unos 4 MB y sirve en Android 8 o más nuevo.</p>
+        </div>
+
+        <figure class="celular-con-ondas">
+          <!-- Los anillos del logo: el sonido que sale del celular. -->
+          <svg class="ondas" viewBox="0 0 600 600" aria-hidden="true" focusable="false">
+            <defs>
+              <linearGradient id="degradado" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#1ee8f5"/>
+                <stop offset="0.4" stop-color="#2f7bff"/>
+                <stop offset="0.72" stop-color="#8a3cf0"/>
+                <stop offset="1" stop-color="#f0709a"/>
+              </linearGradient>
+            </defs>
+            <circle class="onda onda-1" cx="300" cy="300" r="170"/>
+            <circle class="onda onda-2" cx="300" cy="300" r="215"/>
+            <circle class="onda onda-3" cx="300" cy="300" r="258"/>
+            <circle class="onda onda-4" cx="300" cy="300" r="296"/>
+          </svg>
+          <div class="celular" role="img" aria-label="El reproductor de Tonada: una canción sonando, con los botones para pasar de canción, el temporizador, ver el video y la cola.">
+            <div class="pantalla" aria-hidden="true">
+              <div class="cabecera">
+                <svg class="ico"><use href="#i-abajo"/></svg>
+                <span>Tus mezclas</span>
+                <svg class="ico"><use href="#i-mas"/></svg>
+              </div>
+              <div class="caratula"></div>
+              <div class="datos">
+                <div>
+                  <p class="cancion">Tonada del amanecer</p>
+                  <p class="artista">Los Copleros del Llano</p>
+                </div>
+                <svg class="ico"><use href="#i-corazon"/></svg>
+              </div>
+              <div class="barra"><span></span></div>
+              <div class="tiempos"><span>1:24</span><span>3:52</span></div>
+              <div class="controles">
+                <svg class="ico"><use href="#i-aleatorio"/></svg>
+                <svg class="ico grande"><use href="#i-anterior"/></svg>
+                <span class="tocar"><svg class="ico"><use href="#i-pausa"/></svg></span>
+                <svg class="ico grande"><use href="#i-siguiente"/></svg>
+                <svg class="ico"><use href="#i-repetir"/></svg>
+              </div>
+              <div class="extras">
+                <span><svg class="ico"><use href="#i-reloj"/></svg>Apagar</span>
+                <span><svg class="ico"><use href="#i-video"/></svg>Video</span>
+                <span><svg class="ico"><use href="#i-cola"/></svg>Cola</span>
+              </div>
+            </div>
+          </div>
+        </figure>
+      </div>
+
+      <div class="ancho">
+        <h2 class="titulo-seccion">Lo que hace</h2>
+        <ul class="lo-que-hace">
+          <li>
+            <svg class="ico" aria-hidden="true"><use href="#i-sinred"/></svg>
+            <div>
+              <h3>Suena sin señal</h3>
+              <p>Las canciones de WhatsApp, Bluetooth, Snaptube o la tarjeta aparecen solas, sin copiarlas. Sigue sonando con la pantalla apagada, se maneja desde la notificación y se apaga sola a la hora que le digas.</p>
+            </div>
+          </li>
+          <li>
+            <svg class="ico" aria-hidden="true"><use href="#i-buscar"/></svg>
+            <div>
+              <h3>Con internet, trae más</h3>
+              <p>Busca en YouTube Music, escúchala antes y guárdala con ⬇ en buena calidad. El Inicio arma mezclas con lo que más escuchas, y en Explorar hay cumbia, vallenato, popular y mucho más.</p>
+            </div>
+          </li>
+          <li>
+            <svg class="ico" aria-hidden="true"><use href="#i-enlace"/></svg>
+            <div>
+              <h3>Compártele lo que te gusta</h3>
+              <p>Desde YouTube, una canción o una lista entera. Desde Spotify, una canción, un álbum o una lista: Tonada busca cada una y te dice cuáles ya tienes, aunque sea en otra versión.</p>
+            </div>
+          </li>
+          <li>
+            <svg class="ico" aria-hidden="true"><use href="#i-video"/></svg>
+            <div>
+              <h3>Mira el video</h3>
+              <p>El botón Video del reproductor pausa la música y abre el video en YouTube, en el mismo segundo cuando es el mismo audio.</p>
+            </div>
+          </li>
+          <li>
+            <svg class="ico" aria-hidden="true"><use href="#i-escudo"/></svg>
+            <div>
+              <h3>Lo tuyo se queda en tu celular</h3>
+              <p>Sin cuentas ni claves. Tus canciones y tus listas no salen del celular: para buscar, solo se manda el nombre de lo que buscas.</p>
+            </div>
+          </li>
+          <li>
+            <svg class="ico" aria-hidden="true"><use href="#i-sol"/></svg>
+            <div>
+              <h3>Se ve bien al sol</h3>
+              <p>El modo sol usa colores claros de alto contraste para ver la pantalla al aire libre. La letra se agranda si la necesitas, y el color lo eliges tú.</p>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="dia" aria-labelledby="instalarla">
+      <div class="ancho">
+        <h2 class="titulo-seccion" id="instalarla">Instalarla</h2>
+        <ol class="pasos">
+          <li>
+            <h3>Descárgala en el celular</h3>
+            <p>Toca <a href="https://github.com/Camilo13/tonada/releases/latest/download/Tonada.apk" rel="noopener">Descargar Tonada para Android</a>. Llega como Tonada.apk.</p>
+          </li>
+          <li>
+            <h3>Ábrela y toca Instalar</h3>
+            <p>Si Android pregunta, deja instalar apps desde Chrome o desde Archivos, solo esa vez. Como no viene de Play Store, Play Protect puede decir que no la conoce: toca Más detalles y después Instalar de todas formas.</p>
+          </li>
+          <li>
+            <h3>Dale permiso de Música y audio</h3>
+            <p>Así aparecen las canciones que ya tienes. Cuando sale una versión nueva, Tonada la baja sola con Wi-Fi y te avisa para que la instales.</p>
+          </li>
+        </ol>
+
+        <h2 class="titulo-seccion">Bueno saber</h2>
+        <ul class="saber">
+          <li>YouTube no permite bajar sus videos: guarda solo lo que tengas derecho a guardar. Si YouTube cambia algo por dentro, bajar deja de funcionar hasta que salga una versión nueva de Tonada.</li>
+          <li>De Spotify no se baja nada. Tonada lee el nombre, el artista y la duración de lo que compartes y busca la misma canción en YouTube Music.</li>
+          <li>Si tenías la Tonada de antes (la 1.x), la nueva se instala encima como una actualización.</li>
+        </ul>
+
+        <div class="web">
+          <h2 class="titulo-seccion">¿iPhone o computador?</h2>
+          <p>Hay una versión web más sencilla: abre en el navegador, se puede instalar y también suena sin internet. No busca en YouTube ni recibe lo de Spotify.</p>
+          <a class="boton-web" href="web/">Abrir la versión web</a>
+        </div>
+      </div>
+
+      <footer class="ancho pie">
+        <p>Tonada es software libre (GNU GPL 3): el código está en <a href="https://github.com/Camilo13/tonada" rel="noopener">GitHub</a>.</p>
+        <p>Esta página pesa menos que una canción, para que abra con poca señal.</p>
+      </footer>
+    </section>
+  </main>
+</body>
+</html>

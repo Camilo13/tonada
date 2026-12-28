@@ -52,7 +52,7 @@ import io.github.camilo13.tonada.reglas.plural
 
 /**
  * Las pantallas de un artista, un álbum, una carpeta o una lista: el color de arriba, la
- * cabecera con la carátula grande y las canciones. Como en js/vistas.js.
+ * cabecera con la carátula grande y las canciones. Como en web/js/vistas.js.
  */
 @Composable
 private fun Coleccion(
