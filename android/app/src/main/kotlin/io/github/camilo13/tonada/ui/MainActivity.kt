@@ -105,7 +105,9 @@ import io.github.camilo13.tonada.reglas.TEXTO_SOLO_CON_WIFI
 import io.github.camilo13.tonada.reglas.UsoDeLaRed
 import io.github.camilo13.tonada.reglas.avisoDePausa
 import io.github.camilo13.tonada.reglas.detalleYaLaTienes
+import io.github.camilo13.tonada.reglas.enlaceDeLista
 import io.github.camilo13.tonada.reglas.enlaceSeguro
+import io.github.camilo13.tonada.reglas.esAlbumDeYouTube
 import io.github.camilo13.tonada.reglas.esEnLinea
 import io.github.camilo13.tonada.reglas.puedeUsarLaRed
 import io.github.camilo13.tonada.reglas.textoDespues
@@ -601,6 +603,13 @@ private fun RecibirCompartido(
           acciones.capa = null
           acciones.reproductorAbierto = false
           navegador.ir(Ruta.DeSpotify(e.enlace.tipo.name, e.enlace.id))
+        }
+        is Evento.AbrirListaDeYouTube -> {
+          acciones.menu = null
+          acciones.capa = null
+          acciones.reproductorAbierto = false
+          // Sin nombre: la página lo saca de la lista.
+          navegador.ir(Ruta.ListaDeInternet(enlaceDeLista(e.lista), "", null, if (esAlbumDeYouTube(e.lista)) "Álbum de YouTube" else "Lista de YouTube"))
         }
         // El avance va en la tarjeta de arriba del reproductor (TarjetaDeBajada).
         is Evento.Bajando ->

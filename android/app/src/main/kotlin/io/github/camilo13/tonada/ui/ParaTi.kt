@@ -231,7 +231,7 @@ fun guardarLasQueFaltan(importador: Importador, acciones: Acciones, filas: List<
 /** Las filas, tocables, con la que suena en el color de la app. */
 fun LazyListScope.filasDeInternet(llave: String, filas: List<FilaDeInternet>, suena: String?, fraccion: () -> Float?, alTocar: (Int) -> Unit, alBoton: (FilaDeInternet) -> Unit) {
   itemsIndexed(filas, key = { _, f -> "$llave:" + f.cancion.id }) { i, f ->
-    val estaSonando = suena != null && (suena == idEnLinea(f.cancion.id) || suena == f.tuya?.id)
+    val estaSonando = suena != null && (suena == idEnLinea(f.cancion.id) || suena == f.tuya?.id || suena == f.otra?.id)
     FilaEnInternet(f, estaSonando, fraccion, { alTocar(i) }, { alBoton(f) })
   }
 }

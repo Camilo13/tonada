@@ -5,6 +5,7 @@ import io.github.camilo13.tonada.youtube.ArtistaEnInternet
 import io.github.camilo13.tonada.youtube.BuscadorEnLinea
 import io.github.camilo13.tonada.youtube.Descubrir
 import io.github.camilo13.tonada.youtube.EnInternet
+import io.github.camilo13.tonada.youtube.ListaCompartida
 import io.github.camilo13.tonada.youtube.ListaEnInternet
 import io.github.camilo13.tonada.youtube.Motivo
 import io.github.camilo13.tonada.youtube.NoSePudo
@@ -83,6 +84,9 @@ class Explorar(
 
   suspend fun lista(url: String): List<EnInternet> = recordado(llaveDeLista(url)) { descubrir.deLista(url) }
 
+  /** Una lista compartida desde YouTube, con su nombre. */
+  suspend fun listaCompartida(url: String): ListaCompartida = recordado(llaveDeCompartida(url)) { descubrir.listaCompartida(url) }
+
   suspend fun mezcla(video: String): List<EnInternet> = recordado("mezcla:$video") { descubrir.mezcla(video) }
 
   companion object {
@@ -91,6 +95,8 @@ class Explorar(
     fun llaveDeArtista(nombre: String) = "artista:" + normalizar(nombre)
 
     fun llaveDeLista(url: String) = "lista:$url"
+
+    fun llaveDeCompartida(url: String) = "compartida:$url"
 
     private const val CUANTAS = 40
     private const val VIGENCIA_MS = 24 * 60 * 60 * 1000L

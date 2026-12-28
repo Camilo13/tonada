@@ -42,6 +42,45 @@ fun idDeVideo(texto: String?): String? {
 
 private val CAMINOS_CON_ID = setOf("shorts", "live", "embed", "v", "e")
 
+private val ID_DE_LISTA = Regex("^[A-Za-z0-9_-]{10,64}$")
+
+/**
+ * El id de la lista o el álbum del primer enlace de YouTube que trae el texto, si no es el de un
+ * video: «youtube.com/playlist?list=PL…», «music.youtube.com/playlist?list=OLAK5uy_…». Un video
+ * dentro de una lista («watch?v=…&list=…») es ese video ([idDeVideo]). Las listas que solo ve su
+ * dueño («Me gusta», «Ver más tarde») no sirven sin su cuenta: tampoco cuentan.
+ */
+fun listaDeYouTube(texto: String?): String? {
+  if (idDeVideo(texto) != null) return null
+  for (m in ENLACE.findAll(texto.orEmpty())) {
+    val consulta = m.groupValues[2].substringAfter('?', "").substringBefore('#')
+    val lista = consulta.split('&').firstOrNull { it.startsWith("list=") }?.substringAfter("list=") ?: continue
+    if (ID_DE_LISTA.matches(lista)) return lista
+  }
+  return null
+}
+
+private val PREFIJO_DE_ALBUM = Regex("^(?:album|álbum|ep|single|sencillo)\\s*[-–—:]\\s*", RegexOption.IGNORE_CASE)
+
+/** El nombre de una lista o un álbum sin lo que le pone YouTube adelante: «Album – The Last» es «The Last». */
+fun nombreDeLista(nombre: String): String = PREFIJO_DE_ALBUM.replace(nombre.trim(), "").trim().ifEmpty { nombre.trim() }
+
+/** Quién hizo un álbum que no lo dice: el artista que más se repite en sus canciones. */
+fun artistaDeLasCanciones(artistas: List<String?>): String? =
+  artistas.mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+
+/** Los álbumes de YouTube Music son listas que empiezan así. */
+fun esAlbumDeYouTube(lista: String): Boolean = lista.startsWith("OLAK5uy_")
+
+/** La dirección de la lista, la que entiende la librería que la lee. */
+fun enlaceDeLista(lista: String): String = "https://www.youtube.com/playlist?list=$lista"
+
+/** Una lista compartida que YouTube no deja ver sin la cuenta de su dueño. */
+const val LISTA_QUE_NO_SE_VE = "YouTube no deja ver esa lista: es privada o ya no está. Si es tuya, ponla «No listada» o «Pública» en YouTube y compártela otra vez."
+
+/** Debajo de una lista compartida que tiene más de las que se traen. */
+fun soloLasPrimerasDeYouTube(n: Int): String = "La lista tiene más canciones: aquí están las primeras $n."
+
 /** La dirección de siempre del video, la que entiende la librería que lo lee. */
 fun enlaceDeVideo(id: String): String = "https://www.youtube.com/watch?v=$id"
 

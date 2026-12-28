@@ -77,8 +77,10 @@ private fun limpio(t: String) = t.replace(SEPARADORES, " ").trim()
 fun filaComoTexto(fila: List<EnFila>): String =
   fila.joinToString("\n") { f ->
     val base = "${f.id}\t${limpio(f.titulo)}"
-    val s = f.spotify ?: return@joinToString base
-    "$base\t${s.artistas.joinToString(ENTRE_ARTISTAS.toString(), transform = ::limpio)}\t${s.duracionMs}\t${f.lista?.let(::limpio).orEmpty()}\t${f.usar?.let(::limpio).orEmpty()}"
+    val enLista = "${f.lista?.let(::limpio).orEmpty()}\t${f.usar?.let(::limpio).orEmpty()}"
+    // Una de YouTube sin lista va como antes; con lista, sin artistas ni duración.
+    val s = f.spotify ?: return@joinToString if (f.lista == null && f.usar == null) base else "$base\t\t\t$enLista"
+    "$base\t${s.artistas.joinToString(ENTRE_ARTISTAS.toString(), transform = ::limpio)}\t${s.duracionMs}\t$enLista"
   }
 
 /** Lo que [filaComoTexto] guardó. Lo que no tenga la forma de siempre se descarta. */
@@ -90,7 +92,7 @@ fun filaDeTexto(texto: String?): List<EnFila> =
     if (titulo.isEmpty()) return@mapNotNull null
     val deSpotify = cancionDeSpotify(id)
     when {
-      idDeVideo(enlaceDeVideo(id)) == id -> EnFila(id, titulo)
+      idDeVideo(enlaceDeVideo(id)) == id -> EnFila(id, titulo, lista = partes.getOrNull(4)?.trim()?.ifEmpty { null }, usar = partes.getOrNull(5)?.trim()?.ifEmpty { null })
       deSpotify != null -> {
         val artistas = partes.getOrNull(2).orEmpty().split(ENTRE_ARTISTAS).map { it.trim() }.filter { it.isNotEmpty() }
         val duracion = partes.getOrNull(3)?.toLongOrNull() ?: 0
