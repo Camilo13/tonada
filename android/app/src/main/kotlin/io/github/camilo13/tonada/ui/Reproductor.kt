@@ -62,6 +62,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,13 +87,18 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
+import io.github.camilo13.tonada.contenedor
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.reglas.Apagado
 import io.github.camilo13.tonada.reglas.Modo
+import io.github.camilo13.tonada.reglas.SIN_APP_PARA_EL_VIDEO
+import io.github.camilo13.tonada.reglas.VIDEO_SIN_INTERNET
 import io.github.camilo13.tonada.reglas.formatoTiempo
 import io.github.camilo13.tonada.reglas.plural
+import io.github.camilo13.tonada.youtube.hayRed
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * El reproductor grande, encima de todo, como en la web (construirReproductor en js/app.js):
@@ -209,6 +215,7 @@ private fun Contenido(
             activo = apagado.activo,
             descripcion = if (apagado.activo) "Temporizador activo: $texto" else "Temporizador para apagar la música",
           ) { verApagado = true }
+          BotonVideo(controlador, c, avisos)
           BotonExtra(Iconos.cola, "Cola", descripcion = "Ver la cola de reproducción") { verCola = true }
         }
       }
@@ -391,6 +398,42 @@ private fun BotonModo(icono: ImageVector, descripcion: String, activo: Boolean, 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
       Icon(icono, descripcion, tint = tinta)
       if (activo) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp).size(5.dp).background(tinta, CircleShape))
+    }
+  }
+}
+
+/**
+ * «Video»: pausa la música y abre en la app de YouTube el video de lo que suena, en el mismo
+ * segundo si es el mismo audio. Si hay que buscarlo, dice «Buscando…» mientras tanto.
+ */
+@Composable
+private fun BotonVideo(controlador: MediaController?, c: Sonando, avisos: SnackbarHostState) {
+  val contexto = LocalContext.current
+  val alcance = rememberCoroutineScope()
+  var buscando by remember(c.id) { mutableStateOf(false) }
+  BotonExtra(Iconos.video, if (buscando) "Buscando…" else "Video", descripcion = "Ver el video en YouTube") {
+    if (buscando) return@BotonExtra
+    buscando = true
+    val posicion = controlador?.currentPosition ?: 0L
+    alcance.launch {
+      try {
+        val donde = dondeVer(contexto, c, posicion, hayRed(contexto), contexto.contenedor.videoDeLaCancion)
+        val enlace =
+          when (donde) {
+            is DondeVer.Video -> donde.enlace
+            is DondeVer.Busqueda -> donde.enlace
+            DondeVer.SinInternet -> null
+          }
+        if (enlace == null) {
+          avisos.showSnackbar(VIDEO_SIN_INTERNET)
+        } else {
+          // Que no suenen los dos a la vez.
+          controlador?.pause()
+          if (!abrirEnYouTube(contexto, enlace)) avisos.showSnackbar(SIN_APP_PARA_EL_VIDEO)
+        }
+      } finally {
+        buscando = false
+      }
     }
   }
 }
