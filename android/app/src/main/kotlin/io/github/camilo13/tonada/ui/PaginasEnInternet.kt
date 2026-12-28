@@ -259,7 +259,10 @@ fun PantallaRincon(vista: Vista, nombre: String, consulta: String, margen: Paddi
               val mezcla =
                 try {
                   explorar.mezcla(semilla.id)
-                } catch (_: NoSePudo) {
+                } catch (e: CancellationException) {
+                  throw e
+                } catch (_: Exception) {
+                  // Sin la mezcla (sin internet, el robot o YouTube cambió algo) suenan estas al azar.
                   canciones.shuffled()
                 }
               armando = false
@@ -359,7 +362,10 @@ fun PantallaArtistaDeInternet(vista: Vista, nombre: String, margen: PaddingValue
               val mezcla =
                 try {
                   explorar.mezcla(suyas.first().id)
-                } catch (_: NoSePudo) {
+                } catch (e: CancellationException) {
+                  throw e
+                } catch (_: Exception) {
+                  // Sin la mezcla (sin internet, el robot o YouTube cambió algo) suenan estas al azar.
                   suyas.shuffled()
                 }
               armando = false

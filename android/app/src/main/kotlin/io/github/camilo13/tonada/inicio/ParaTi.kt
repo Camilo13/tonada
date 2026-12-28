@@ -64,7 +64,7 @@ fun semillas(masEscuchadas: List<Cancion>, favoritas: List<Cancion>, nuevas: Lis
     for (c in lista) {
       if (elegidas.size >= cuantas || tomadas >= hasta) return
       // Sin artista, cada canción cuenta como de uno distinto.
-      val artista = normalizar(c.artista).ifEmpty { "canción:" + c.id }
+      val artista = if (sinArtista(c.artista)) "canción:" + c.id else normalizar(c.artista)
       if (artista in artistas || elegidas.any { it.cancion.id == c.id }) continue
       elegidas += Semilla(c, porQue)
       artistas += artista
@@ -81,7 +81,12 @@ fun semillas(masEscuchadas: List<Cancion>, favoritas: List<Cancion>, nuevas: Lis
 }
 
 /** El nombre de la tarjeta: la del artista, o «Lo que agregaste» si salió de lo nuevo. */
-fun nombreDeMezcla(s: Semilla): String = if (s.porQue == PorQue.NUEVA) "Lo que agregaste" else s.cancion.artista.ifBlank { s.cancion.titulo }
+fun nombreDeMezcla(s: Semilla): String =
+  when {
+    s.porQue == PorQue.NUEVA -> "Lo que agregaste"
+    sinArtista(s.cancion.artista) -> s.cancion.titulo
+    else -> s.cancion.artista.trim()
+  }
 
 /** «Hecha con «Celos», la que más escuchas». */
 fun origenDeMezcla(s: Semilla): String = "Hecha con «${s.cancion.titulo}», ${s.porQue.texto}"
@@ -117,7 +122,7 @@ fun esLaTuya(c: Cancion, resultados: List<EnInternet>): EnInternet? {
 private const val CASI_LO_MISMO_MS = 15_000L
 
 /** Lo que se busca en YouTube Music para encontrar [c]. */
-fun consultaDe(c: Cancion): String = listOf(c.artista, c.titulo).filter { it.isNotBlank() }.joinToString(" ")
+fun consultaDe(c: Cancion): String = listOf(c.artista.takeUnless(::sinArtista), c.titulo).filterNotNull().filter { it.isNotBlank() }.joinToString(" ")
 
 /**
  * «Canciones que no tienes»: de todas las mezclas, las que no están en el celular, tomando una de

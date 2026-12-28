@@ -32,7 +32,7 @@ class ImagenDeInternetFetcher(private val dato: ImagenDeInternet, private val op
     var delCelular = false
     val bytes =
       runInterruptible(Dispatchers.IO) {
-        guardadas?.leer(dato.url)?.also { delCelular = true } ?: conexion.todo(dato.url, MAXIMO).also { guardadas?.escribir(dato.url, it) }
+        guardadas?.leer(dato.url)?.also { delCelular = true } ?: conexion.todo(dato.url, MAXIMO)
       }
     val ancho = opciones.size.width.pxOrElse { GRANDE }.coerceIn(1, GRANDE)
     val alto = opciones.size.height.pxOrElse { GRANDE }.coerceIn(1, GRANDE)
@@ -40,7 +40,14 @@ class ImagenDeInternetFetcher(private val dato: ImagenDeInternet, private val op
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, medidas)
     var muestra = 1
     while (medidas.outWidth / (muestra * 2) >= ancho && medidas.outHeight / (muestra * 2) >= alto) muestra *= 2
-    val imagen = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = muestra }) ?: throw IOException("Imagen dañada")
+    val imagen = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = muestra })
+    if (imagen == null) {
+      // Dañada (o una página de error): si venía del celular se borra, para traerla bien la próxima vez.
+      if (delCelular) guardadas?.remove(dato.url)
+      throw IOException("Imagen dañada")
+    }
+    // Se guarda en el celular solo si se pudo abrir.
+    if (!delCelular) runInterruptible(Dispatchers.IO) { guardadas?.escribir(dato.url, bytes) }
     return ImageFetchResult(image = imagen.asImage(), isSampled = muestra > 1, dataSource = if (delCelular) DataSource.DISK else DataSource.NETWORK)
   }
 

@@ -1,5 +1,6 @@
 package io.github.camilo13.tonada.inicio
 
+import io.github.camilo13.tonada.datos.ARTISTA_DESCONOCIDO
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.EnYouTube
 import io.github.camilo13.tonada.reglas.normalizar
@@ -58,6 +59,8 @@ class Recomendador(
     val mezclas = mutableListOf<Mezcla>()
     for (s in semillas(t.masEscuchadas, t.favoritas, t.canciones.take(NUEVAS))) {
       val video = videoDe(s.cancion) ?: continue
+      // Dos copias de la misma canción con el artista escrito distinto dan el mismo video.
+      if (mezclas.any { it.video == video }) continue
       val canciones = pedir { fuentes.mezcla(video) } ?: continue
       if (canciones.size < MINIMO_DE_MEZCLA) continue
       mezclas += Mezcla(nombreDeMezcla(s), origenDeMezcla(s), video, conQuien(canciones, s.cancion.artista), canciones)
@@ -100,12 +103,15 @@ class Recomendador(
  * escuchado casi nada, los que tienen más canciones en el celular.
  */
 fun artistasTuyos(t: Tuyas): List<String> {
-  val porEscuchas = t.masEscuchadas.groupBy { normalizar(it.artista) }.filterKeys { it.isNotEmpty() }.values.sortedByDescending { cs -> cs.sumOf { it.reproducciones } }.map { it.first().artista.trim() }
-  val porCanciones = t.canciones.groupBy { normalizar(it.artista) }.filterKeys { it.isNotEmpty() }.values.sortedByDescending { it.size }.map { it.first().artista.trim() }
-  return (porEscuchas + porCanciones).distinctBy(::normalizar).filter { normalizar(it) !in SIN_ARTISTA }
+  val porEscuchas = t.masEscuchadas.groupBy { normalizar(it.artista) }.filterKeys { !sinArtista(it) }.values.sortedByDescending { cs -> cs.sumOf { it.reproducciones } }.map { it.first().artista.trim() }
+  val porCanciones = t.canciones.groupBy { normalizar(it.artista) }.filterKeys { !sinArtista(it) }.values.sortedByDescending { it.size }.map { it.first().artista.trim() }
+  return (porEscuchas + porCanciones).distinctBy(::normalizar)
 }
 
-private val SIN_ARTISTA = setOf("desconocido", "<unknown>", "unknown", "varios artistas", "various artists")
+private val SIN_ARTISTA = setOf(normalizar(ARTISTA_DESCONOCIDO), "desconocido", "<unknown>", "unknown", "varios artistas", "various artists")
+
+/** Si [artista] no dice quién es: las canciones sin etiqueta («Artista desconocido»). */
+fun sinArtista(artista: String): Boolean = normalizar(artista).let { it.isEmpty() || it in SIN_ARTISTA }
 
 /** De lo recién agregado, entre cuántas se busca la de «Lo que agregaste». */
 private const val NUEVAS = 30
