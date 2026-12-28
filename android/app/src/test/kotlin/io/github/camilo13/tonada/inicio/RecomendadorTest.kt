@@ -52,7 +52,13 @@ class RecomendadorTest {
 
     override fun artistas(texto: String): List<ArtistaEnInternet> {
       pedido("artistas:$texto")
-      return listOf(ArtistaEnInternet(texto, "u:$texto", null, null), ArtistaEnInternet("Parecido a $texto", "u:p:$texto", null, 1_000))
+      // El buscado, uno que solo lleva su nombre (no es parecido) y un parecido de verdad.
+      val iniciales = texto.split(" ").joinToString("") { it.take(1) }
+      return listOf(
+        ArtistaEnInternet(texto, "u:$texto", null, null),
+        ArtistaEnInternet("Los Chicos $texto", "u:c:$texto", null, 10),
+        ArtistaEnInternet("Parecido de $iniciales", "u:p:$texto", null, 1_000),
+      )
     }
   }
 
@@ -76,7 +82,7 @@ class RecomendadorTest {
     assertNull(tabla.filas["2"]?.video)
     // La mezcla trae «Celos», que ya tienes: no sale en «Canciones que no tienes».
     assertEquals((1..9).map { "m$it" }, p.noTienes.map { it.id })
-    assertEquals(listOf("Parecido a Los Fantasmas del Caribe", "Parecido a Jhonny Rivera"), p.parecidos.map { it.artista.nombre })
+    assertEquals(listOf("Parecido de LFdC", "Parecido de JR"), p.parecidos.map { it.artista.nombre })
     assertEquals(listOf(Falta("Jhonny Rivera", 1, listOf(yt("s1", "Soy Soltero", "Jhonny Rivera"), yt("s2", "El Intenso", "Jhonny Rivera"), yt("s3", "Mi Vecina", "Jhonny Rivera")))), p.faltan)
     assertEquals(5_000L, p.cuando)
     // Un respiro entre cada pedido, ninguno antes del primero.

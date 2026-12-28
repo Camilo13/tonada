@@ -95,6 +95,27 @@ fun nombreDeVideo(tituloVideo: String, canal: String?): DesdeNombre {
   return DesdeNombre(titulo = sinComillas(titulo).ifEmpty { tituloVideo.trim() }, artista = artistaCanal)
 }
 
+/**
+ * Para mostrar una canción de una mezcla o una lista (muchas son videos): sin «(Video Oficial)» ni
+ * «- Video Lyric», y sin el artista cuando el título es justo «Artista - Canción» o «Canción -
+ * Artista» y ese lado es el canal. Más prudente que [nombreDeVideo]: con tres partes o si ningún lado
+ * es el canal, no se parte.
+ */
+fun tituloParaMostrar(tituloVideo: String, canal: String?): String {
+  var titulo = ESPACIOS.replace(tituloVideo, " ").trim()
+  titulo = ADORNO_ENTRE_PARENTESIS.replace(titulo, "").trim()
+  titulo = ADORNO_AL_FINAL.replace(titulo, "").trim()
+  titulo = titulo.trim('-', '–', '—', '|', ' ')
+  val artistaCanal = canal?.let { ESPACIOS.replace(it, " ").trim() }?.let { CANAL_ADORNOS.replace(it, "").trim() }?.takeIf { it.isNotEmpty() }
+  val partes = titulo.split(GUION).map { it.trim() }.filter { it.isNotEmpty() }
+  if (artistaCanal != null && partes.size == 2) {
+    val (a, b) = partes
+    if (seParecen(a, artistaCanal) && !seParecen(b, artistaCanal)) titulo = b
+    else if (seParecen(b, artistaCanal) && !seParecen(a, artistaCanal)) titulo = a
+  }
+  return sinComillas(titulo).ifEmpty { tituloVideo.trim() }
+}
+
 /** «ALZATE» y «Alzate», o «Diomedes Díaz y El Grupo…» y «Diomedes Díaz»: son el mismo. */
 private fun seParecen(a: String, b: String): Boolean {
   val x = normalizar(a).replace(" ", "")
