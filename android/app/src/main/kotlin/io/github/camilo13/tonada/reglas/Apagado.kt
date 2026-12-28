@@ -4,7 +4,7 @@ import kotlin.math.ceil
 import kotlin.math.max
 
 /**
- * El temporizador para apagar la música, como en la web (js/reproductor.js): a cierta hora
+ * El temporizador para apagar la música: a cierta hora
  * ([finMs], la hora del reloj en milisegundos) o al terminar la canción que suena.
  */
 data class Apagado(val finMs: Long = 0, val alTerminar: Boolean = false) {

@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -65,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -89,7 +91,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Ajustes, como en la web: el modo de la pantalla, el color de la app, el tamaño de la letra, si
+ * Ajustes: el modo de la pantalla, el color de la app, el tamaño de la letra, si
  * puede sonar con la pantalla apagada, si escucha en línea con datos móviles, cuánta música hay
  * y qué es Tonada. Se guarda al tocar, sin botón de guardar.
  */
@@ -124,9 +126,21 @@ fun PantallaAjustes(vista: Vista, apariencia: Apariencia, sinRestriccion: Boolea
     item(key = "bateria") { Seccion("Con la pantalla apagada") { Bateria(sinRestriccion) } }
     item(key = "avisos") { Seccion("Avisos") { Notificaciones() } }
     item(key = "internet") {
+      val enLinea by preferencias.ajustesEnLinea.collectAsStateWithLifecycle(AjustesEnLinea())
       Seccion("Internet") {
-        EnLineaConDatos()
-        InicioConInternet()
+        Interruptor(
+          "Escuchar en línea con datos móviles",
+          enLinea.conDatos,
+          if (enLinea.conDatos) GASTO_EN_LINEA else "Apagado: escuchas en línea solo con Wi-Fi. Lo que ya tienes en el celular suena siempre.",
+          arriba = 4.dp,
+        ) { si -> alcance.launch { preferencias.ponerEnLineaConDatos(si) } }
+        // Apagado, el Inicio no le pide nada a YouTube Music.
+        Interruptor(
+          "Mezclas y Explorar en el Inicio",
+          enLinea.inicio,
+          if (enLinea.inicio) INICIO_CON_INTERNET_PRENDIDO else "Apagado: el Inicio muestra solo lo de tu celular y no le pide nada a YouTube Music.",
+          arriba = 12.dp,
+        ) { si -> alcance.launch { preferencias.ponerInicioConInternet(si) } }
         LoQueSonoEnLinea()
       }
     }
@@ -188,7 +202,7 @@ private fun OpcionesAcento(elegido: Acento, alElegir: (Acento) -> Unit) {
   val nombresDeColores = remember { Acento.entries.map { it.nombre } }
   val claro = LocalTemaClaro.current
   val fondo = MaterialTheme.colorScheme.background
-  // Como la web: seis columnas iguales con 4 de separación dentro del margen de la pantalla.
+  // Seis columnas iguales con 4 de separación dentro del margen de la pantalla.
   Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
     Acento.entries.forEach { a ->
       val si = a == elegido
@@ -365,25 +379,19 @@ private fun TextoQueCabe(
   )
 }
 
-/** Si Android puede pararla con la pantalla apagada: lo que en la web era «Proteger mi música». */
+/** Si Android puede pararla con la pantalla apagada. */
 @Composable
 private fun Bateria(sinRestriccion: Boolean) {
   val contexto = LocalContext.current
-  if (sinRestriccion) {
-    Nota(Iconos.escudo, "Tonada puede seguir sonando con la pantalla apagada: el celular no la va a parar.", exito = true)
-  } else {
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-      Text(
-        "Si la música se para sola con la pantalla apagada, abre los ajustes de Tonada → Batería y elige «Sin restricciones».",
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-      Button(onClick = { abrirAjustesDeLaApp(contexto) }) {
-        Icon(Iconos.escudo, null, Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text("Abrir los ajustes de Tonada")
-      }
+  if (sinRestriccion) Nota(Iconos.escudo, "Tonada puede seguir sonando con la pantalla apagada: el celular no la va a parar.")
+  else
+    NotaConBoton(
+      Iconos.escudo,
+      "Si la música se para sola con la pantalla apagada, abre los ajustes de Tonada → Batería y elige «Sin restricciones».",
+      "Abrir los ajustes de Tonada",
+    ) {
+      abrirAjustesDeLaApp(contexto)
     }
-  }
 }
 
 /** Si Tonada puede avisar (lo que baja de YouTube, las versiones nuevas); si no, cómo prenderlo. */
@@ -397,74 +405,37 @@ private fun Notificaciones() {
     permitidos = avisos.permitidos()
     onPauseOrDispose {}
   }
-  if (permitidos) {
-    Nota(Iconos.campana, "Tonada te avisa cómo va lo que baja de YouTube y cuándo hay una versión nueva lista para instalar.", exito = true)
-  } else {
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-      Text(
-        "Los avisos están apagados: no vas a ver cómo va lo que baja de YouTube ni cuándo hay una versión nueva.",
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-      Button(onClick = { abrirAvisosDeLaApp(contexto) }) {
-        Icon(Iconos.campana, null, Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text("Prender los avisos")
-      }
+  if (permitidos) Nota(Iconos.campana, "Tonada te avisa cómo va lo que baja de YouTube y cuándo hay una versión nueva lista para instalar.")
+  else
+    NotaConBoton(
+      Iconos.campana,
+      "Los avisos están apagados: no vas a ver cómo va lo que baja de YouTube ni cuándo hay una versión nueva.",
+      "Prender los avisos",
+    ) {
+      abrirAvisosDeLaApp(contexto)
     }
-  }
 }
 
-/** «Escuchar en línea con datos móviles»: apagado, en línea suena solo con Wi-Fi. */
+/** Un ajuste que se prende o se apaga. El toque lo recibe toda la fila; el interruptor solo lo muestra. */
 @Composable
-private fun EnLineaConDatos() {
-  val preferencias = LocalContext.current.contenedor.preferencias
-  val alcance = rememberCoroutineScope()
-  val ajustes by preferencias.ajustesEnLinea.collectAsStateWithLifecycle(AjustesEnLinea())
+private fun Interruptor(titulo: String, prendido: Boolean, texto: String, arriba: Dp, alCambiar: (Boolean) -> Unit) {
   Row(
     Modifier.fillMaxWidth()
-      .toggleable(value = ajustes.conDatos, role = Role.Switch) { si -> alcance.launch { preferencias.ponerEnLineaConDatos(si) } }
-      .padding(horizontal = 16.dp, vertical = 4.dp),
+      .toggleable(value = prendido, role = Role.Switch, onValueChange = alCambiar)
+      .padding(start = 16.dp, end = 16.dp, top = arriba, bottom = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-      Text("Escuchar en línea con datos móviles", fontWeight = FontWeight.SemiBold)
-      Text(
-        if (ajustes.conDatos) GASTO_EN_LINEA else "Apagado: escuchas en línea solo con Wi-Fi. Lo que ya tienes en el celular suena siempre.",
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
+      Text(titulo, fontWeight = FontWeight.SemiBold)
+      Text(texto, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Spacer(Modifier.width(16.dp))
-    // El toque lo recibe toda la fila; el interruptor solo lo muestra.
-    Switch(checked = ajustes.conDatos, onCheckedChange = null)
-  }
-}
-
-/** «Mezclas y Explorar en el Inicio»: apagado, el Inicio no le pide nada a YouTube Music. */
-@Composable
-private fun InicioConInternet() {
-  val preferencias = LocalContext.current.contenedor.preferencias
-  val alcance = rememberCoroutineScope()
-  val ajustes by preferencias.ajustesEnLinea.collectAsStateWithLifecycle(AjustesEnLinea())
-  Row(
-    Modifier.fillMaxWidth()
-      .toggleable(value = ajustes.inicio, role = Role.Switch) { si -> alcance.launch { preferencias.ponerInicioConInternet(si) } }
-      .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-      Text("Mezclas y Explorar en el Inicio", fontWeight = FontWeight.SemiBold)
-      Text(
-        if (ajustes.inicio) INICIO_CON_INTERNET_PRENDIDO else "Apagado: el Inicio muestra solo lo de tu celular y no le pide nada a YouTube Music.",
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-    }
-    Spacer(Modifier.width(16.dp))
-    Switch(checked = ajustes.inicio, onCheckedChange = null)
+    Switch(checked = prendido, onCheckedChange = null)
   }
 }
 
 /** Lo que se le cuenta a YouTube Music para armar el Inicio, dicho en Ajustes. */
-const val INICIO_CON_INTERNET_PRENDIDO =
+private const val INICIO_CON_INTERNET_PRENDIDO =
   "Con internet, el Inicio trae mezclas hechas con lo que más escuchas y Explorar. Para eso busca en YouTube Music, sin cuenta, el artista y el nombre de algunas de tus canciones; nada más sale del celular."
 
 /** Cuánto ocupa lo que ya sonó en línea, con «Borrar». */
@@ -548,20 +519,28 @@ private fun Acerca() {
   }
 }
 
-/**
- * Una nota con ícono, del color de la app si es una buena noticia (como .nota-exito de la web,
- * que era verde): con el acento en Rosa, la buena noticia también es rosa.
- */
+/** Lo que falta y el botón para arreglarlo. */
 @Composable
-private fun Nota(icono: androidx.compose.ui.graphics.vector.ImageVector, texto: String, exito: Boolean) {
-  val claro = LocalTemaClaro.current
-  val bueno = colorAcentoTexto
-  val color = if (exito) bueno else MaterialTheme.colorScheme.onSurfaceVariant
+private fun NotaConBoton(icono: ImageVector, texto: String, boton: String, alTocar: () -> Unit) {
+  Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Text(texto, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Button(onClick = alTocar) {
+      Icon(icono, null, Modifier.size(20.dp))
+      Spacer(Modifier.width(8.dp))
+      Text(boton)
+    }
+  }
+}
+
+/** Una buena noticia con ícono, del color de la app (con el acento en Rosa, también es rosa). */
+@Composable
+private fun Nota(icono: ImageVector, texto: String) {
+  val color = colorAcentoTexto
   Row(
     Modifier.fillMaxWidth()
       .padding(horizontal = 16.dp)
       .clip(RoundedCornerShape(12.dp))
-      .background(if (exito) bueno.copy(alpha = if (claro) 0.10f else 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh)
+      .background(color.copy(alpha = if (LocalTemaClaro.current) 0.10f else 0.14f))
       .padding(14.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {

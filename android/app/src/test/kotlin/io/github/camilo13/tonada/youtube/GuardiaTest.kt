@@ -106,7 +106,7 @@ class GuardiaTest {
   @Test
   fun `la pausa guardada sigue al volver a abrir`() {
     val hasta = guardia.pidioComprobar()
-    val texto = Guardia.comoTexto(guardia.estado.value)
+    val texto = Guardia.comoTexto(guardia.estado)
     val otra = Guardia(reloj = { ahora }, monotono = { ahora })
     otra.cargar(Guardia.deTexto(texto))
     assertEquals(hasta, otra.pausaHasta())

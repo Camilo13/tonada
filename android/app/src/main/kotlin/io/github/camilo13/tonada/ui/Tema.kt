@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.Density
 import io.github.camilo13.tonada.datos.Apariencia
 import io.github.camilo13.tonada.reglas.Acento
 
-/** Los colores de cada modo de la web (web/css/app.css: [data-tema='oscuro'] y [data-tema='sol']). */
+/** Los colores de cada modo: oscuro y sol. */
 private class Colores(
   val fondo: Color,
   val superficie: Color,
@@ -59,7 +59,7 @@ private val SOL =
 
 /**
  * Los colores de la app. El acento va en primary (botones, el ♥, lo prendido) y su versión
- * para texto en secondary (la canción que suena). Los chips elegidos llevan el acento, como en la web.
+ * para texto en secondary (la canción que suena). Los chips elegidos llevan el acento.
  */
 private fun esquema(claro: Boolean, a: Acento): ColorScheme {
   val c = if (claro) SOL else OSCURO

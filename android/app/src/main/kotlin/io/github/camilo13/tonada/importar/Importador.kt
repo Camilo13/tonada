@@ -135,8 +135,8 @@ sealed interface Evento {
 }
 
 /**
- * Guarda en Música/Tonada lo que comparten con Tonada, como hace la web (js/importar.js): los
- * audios tal cual y de los videos solo el sonido. Si ya estaba en la biblioteca no lo copia otra
+ * Guarda en Música/Tonada lo que comparten con Tonada: los audios tal cual y de los videos solo el
+ * sonido. Si ya estaba en la biblioteca no lo copia otra
  * vez. Corre en el alcance de la app, así que termina aunque se gire o se cierre la pantalla.
  */
 class Importador(
@@ -290,7 +290,7 @@ class Importador(
     }
   }
 
-  private val youtube = DesdeYouTube(contexto, contexto.contenedor.direcciones, contexto.contenedor.cacheEnLinea, ::escribir, ::hayEspacio) { bajadaAhora.value = it }
+  private val youtube = DesdeYouTube(contexto, contexto.contenedor.direcciones, contexto.contenedor.cacheEnLinea) { bajadaAhora.value = it }
 
   @Volatile private var trabajoDeYouTube: Job? = null
 
@@ -383,13 +383,7 @@ class Importador(
     }
     // Sin el permiso de la música no se lee la biblioteca: se guarda igual y se verá al darlo.
     val leer = puedeLeerMusica(contexto)
-    val conocidas =
-      if (leer) {
-        biblioteca.sincronizar()
-        biblioteca.cancionesAhora()
-      } else {
-        emptyList()
-      }
+    val conocidas = if (leer) alDia() else emptyList()
     val pasos =
       p.uris.mapIndexed { i, uri ->
         canal.trySend(Evento.Guardando(textoGuardando(i + 1, p.uris.size, p.abrir)))
@@ -404,13 +398,7 @@ class Importador(
         }
       }
     val numeros = pasos.filterIsInstance<Paso.Guardada>().map { it.numero }.toSet()
-    val nuevas =
-      if (numeros.isNotEmpty() && leer) {
-        biblioteca.sincronizar()
-        biblioteca.cancionesAhora().filter { it.mediaStoreId in numeros }.associateBy { it.mediaStoreId }
-      } else {
-        emptyMap()
-      }
+    val nuevas = if (numeros.isNotEmpty() && leer) alDia().filter { it.mediaStoreId in numeros }.associateBy { it.mediaStoreId } else emptyMap()
     val llegadas =
       pasos.ifEmpty { listOf(Paso.Otra(Llegada.NoLlego)) }.map {
         when (it) {
@@ -470,13 +458,7 @@ class Importador(
     ServicioDeBajada.empezar(contexto)
     try {
       val leer = puedeLeerMusica(contexto)
-      val conocidas =
-        if (leer) {
-          biblioteca.sincronizar()
-          biblioteca.cancionesAhora()
-        } else {
-          emptyList()
-        }
+      val conocidas = if (leer) alDia() else emptyList()
       val r =
         laTuya(enFila, conocidas, forzar)
           ?: if (video != null) youtube.guardar(video, conocidas, forzar) else deSpotify(spotify ?: return, enFila, conocidas, forzar)
@@ -488,13 +470,7 @@ class Importador(
         when (r) {
           is Resultado.Guardada -> {
             guardadasAhora.value = guardadasAhora.value + llave
-            val nueva =
-              if (leer) {
-                biblioteca.sincronizar()
-                biblioteca.cancionesAhora().firstOrNull { it.mediaStoreId == r.numero }
-              } else {
-                null
-              }
+            val nueva = if (leer) alDia().firstOrNull { it.mediaStoreId == r.numero } else null
             if (lista != null && nueva != null) agregarALista(lista, nueva)
             val aviso = avisoDeLlegada(listOf(Llegada.Nueva(nueva?.titulo ?: r.titulo)))
             Evento.Listo(aviso.texto, aviso.ms, nueva, false)
@@ -511,11 +487,7 @@ class Importador(
               Motivo.SIN_INTERNET,
               Motivo.LENTA -> {
                 val aviso = if (r.motivo == Motivo.LENTA) muyLenta(r.titulo) else sinInternet(r.titulo)
-                if (enFila != null) {
-                  Evento.Listo(aviso, 12_000, null, false, reintentarEnFila = enFila)
-                } else {
-                  Evento.Listo(aviso, 12_000, null, false, reintentar = texto)
-                }
+                Evento.Listo(aviso, 12_000, null, false, reintentar = texto.takeIf { enFila == null }, reintentarEnFila = enFila)
               }
               Motivo.NO_SE_PUEDE -> Evento.Listo(if (r.deSpotify) SPOTIFY_NO_LA_TIENE else VIDEO_QUE_NO_SE_PUEDE, 10_000, null, false)
               // Sin «Reintentar»: reintentar es lo que alarga la pausa.
@@ -556,10 +528,12 @@ class Importador(
     }
   }
 
-  /**
-   * Una canción de Spotify: su nombre, artista y duración (de la fila, o de la página de Spotify si
-   * llegó compartida), si ya la tienes, la misma en YouTube Music y la bajada de esa.
-   */
+  /** La música al día, leída de la base: justo después de sincronizar, la vista todavía no llega. */
+  private suspend fun alDia(): List<Cancion> {
+    biblioteca.sincronizar()
+    return biblioteca.cancionesAhora()
+  }
+
   /** La tienes (o en otra versión): a la lista va la tuya, sin bajar nada, si sigue en el celular. */
   private fun laTuya(enFila: EnFila?, conocidas: List<Cancion>, forzar: Boolean): Resultado? {
     val usar = enFila?.usar
@@ -567,6 +541,10 @@ class Importador(
     return conocidas.firstOrNull { it.id == usar && it.disponible }?.let { Resultado.Tenia(it, enFila.titulo) }
   }
 
+  /**
+   * Una canción de Spotify: su nombre, artista y duración (de la fila, o de la página de Spotify si
+   * llegó compartida), si ya la tienes, la misma en YouTube Music y la bajada de esa.
+   */
   private suspend fun deSpotify(id: String, enFila: EnFila?, conocidas: List<Cancion>, forzar: Boolean): Resultado {
     val c =
       enFila?.spotify?.takeIf { it.duracionMs > 0 }
@@ -618,7 +596,7 @@ class Importador(
     val destino = nombreParaGuardar(nombre, formato)
     val (titulo, artista) = etiquetas(destino) { it.setDataSource(contexto, uri) }
     if (tamano != null) yaLaTiene(conocidas, tamano, null, titulo, artista)?.let { return Paso.Tenia(it) }
-    if (!hayEspacio(tamano ?: 0)) return Paso.Otra(Llegada.SinEspacio)
+    if (!hayEspacioPara(tamano ?: 0)) return Paso.Otra(Llegada.SinEspacio)
     val numero =
       escribir(destino, formato) { pfd ->
         ParcelFileDescriptor.AutoCloseOutputStream(pfd).use { salida ->
@@ -639,7 +617,7 @@ class Importador(
     conocidas: List<Cancion>,
   ): Paso {
     // El doble: la copia de paso y lo que queda guardado.
-    if (!hayEspacio((tamano ?: 0) * 2)) return Paso.Otra(Llegada.SinEspacio)
+    if (!hayEspacioPara((tamano ?: 0) * 2)) return Paso.Otra(Llegada.SinEspacio)
     val temporal = File.createTempFile("compartido", ".tmp", contexto.cacheDir)
     try {
       temporal.outputStream().use { salida ->
@@ -799,8 +777,6 @@ class Importador(
 
   private fun puedeEscribir(): Boolean =
     ContextCompat.checkSelfPermission(contexto, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
-
-  private fun hayEspacio(bytes: Long): Boolean = hayEspacioPara(bytes)
 
   private companion object {
     const val TAG = "TonadaImportar"

@@ -59,7 +59,7 @@ class YouTubeEnVivoTest {
   fun `escucha en linea leyendo por pedazos como el reproductor`() {
     assumeTrue(System.getenv("TONADA_EN_VIVO") == "1")
     val conexion = ConexionHttp()
-    val direcciones = DireccionesDeAudio(LectorDeYouTube(conexion))
+    val direcciones = DireccionesDeAudio(LectorDeYouTube(conexion)::leer)
     // «Celos», de Los Fantasmas del Caribe (la de las pruebas en el TECNO).
     val pista = direcciones.de("_TrlDpMvn0Q")
     println("Audio: opus=${pista.opus} ${pista.kbps} kbps, ${pista.bytes} bytes")

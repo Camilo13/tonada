@@ -121,7 +121,7 @@ const val NO_HAY_ESPACIO = "No queda espacio en el celular. Borra algunas cancio
 const val SIN_PERMISO_PARA_GUARDAR = "Para guardar lo que compartes, Tonada necesita permiso para guardar archivos."
 
 /**
- * Como en la web (js/app.js, avisarCompartidos): si llegó uno solo se dice qué pasó con él,
+ * Si llegó uno solo se dice qué pasó con él,
  * con su nombre; si llegaron varios, un resumen.
  */
 fun avisoDeLlegada(llegadas: List<Llegada>): AvisoDeLlegada {

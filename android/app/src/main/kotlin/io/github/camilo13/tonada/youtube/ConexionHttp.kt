@@ -1,5 +1,6 @@
 package io.github.camilo13.tonada.youtube
 
+import java.io.ByteArrayOutputStream
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -118,18 +119,7 @@ class ConexionHttp : Downloader() {
     var entera = false
     try {
       if (conexion.responseCode != 200) throw IOException("Respondió ${conexion.responseCode}")
-      return conexion.inputStream.use { entrada ->
-        val salida = java.io.ByteArrayOutputStream()
-        val buffer = ByteArray(16 * 1024)
-        while (true) {
-          val n = entrada.read(buffer)
-          if (n < 0) break
-          if (salida.size() + n > maximo) throw IOException("Es demasiado grande")
-          salida.write(buffer, 0, n)
-        }
-        entera = true
-        salida.toByteArray()
-      }
+      return conexion.inputStream.use { it.leerHasta(maximo, "Es demasiado grande").also { entera = true } }
     } finally {
       if (!entera) conexion.disconnect()
     }
@@ -194,5 +184,17 @@ class ConexionHttp : Downloader() {
 
     /** El mismo navegador que dice ser NewPipe cuando la librería no pide otro. */
     const val AGENTE = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
+  }
+}
+
+/** Todo lo que trae, si no pasa de [maximo] bytes; si pasa, IOException con [demasiado]. */
+internal fun InputStream.leerHasta(maximo: Int, demasiado: String = "La respuesta es demasiado grande"): ByteArray {
+  val salida = ByteArrayOutputStream()
+  val pedazo = ByteArray(16 * 1024)
+  while (true) {
+    val n = read(pedazo)
+    if (n < 0) return salida.toByteArray()
+    if (salida.size() + n > maximo) throw IOException(demasiado)
+    salida.write(pedazo, 0, n)
   }
 }

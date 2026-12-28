@@ -1,6 +1,6 @@
 package io.github.camilo13.tonada.reglas
 
-/** Lo que dice el aviso al agregar canciones a una lista, como en la web (js/componentes.js). */
+/** Lo que dice el aviso al agregar canciones a una lista. */
 fun avisoAgregadas(pedidas: Int, nuevas: Int, lista: String): String =
   when {
     nuevas == 0 -> if (pedidas == 1) "Ya estaba en «$lista»" else "Ya estaban en «$lista»"

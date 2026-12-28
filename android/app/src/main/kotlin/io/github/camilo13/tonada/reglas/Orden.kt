@@ -4,8 +4,7 @@ import kotlin.random.Random
 
 /**
  * Un orden aleatorio de las posiciones 0 a n-1 que empieza por [primera]. Así, al prender el
- * aleatorio, la canción que suena sigue sonando y después vienen todas las demás, mezcladas
- * (mezclarCola en js/reproductor.js).
+ * aleatorio, la canción que suena sigue sonando y después vienen todas las demás, mezcladas.
  */
 fun ordenQueEmpiezaPor(primera: Int, n: Int, azar: Random = Random.Default): IntArray {
   require(n > 0) { "La cola está vacía" }
@@ -25,7 +24,7 @@ fun terminoLaVuelta(anterior: Int, actual: Int, ultimaDelOrden: Int, primeraDelO
 /**
  * El orden mezclado después de meter [cuantas] canciones en la posición [donde] de la cola: las
  * que ya estaban conservan su orden y las nuevas suenan justo después de la actual
- * ([despues]) o al final, como en reproducirSiguiente y agregarACola de js/reproductor.js.
+ * ([despues]) o al final.
  */
 fun ordenConInsertadas(orden: IntArray, actual: Int, donde: Int, cuantas: Int, despues: Boolean): IntArray {
   val corridas = orden.map { if (it >= donde) it + cuantas else it }.toMutableList()

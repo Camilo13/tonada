@@ -52,7 +52,7 @@ import io.github.camilo13.tonada.reglas.plural
 
 /**
  * Las pantallas de un artista, un álbum, una carpeta o una lista: el color de arriba, la
- * cabecera con la carátula grande y las canciones. Como en web/js/vistas.js.
+ * cabecera con la carátula grande y las canciones.
  */
 @Composable
 private fun Coleccion(
@@ -193,7 +193,7 @@ fun PantallaArtista(vista: Vista, nombre: String, margen: PaddingValues) {
           }
         }
       }
-      item(key = "t-canciones") { TituloSeccion("Canciones") }
+      item(key = "t-canciones") { Text("Canciones", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 8.dp)) }
     },
   )
 }
@@ -232,23 +232,14 @@ fun PantallaCarpeta(vista: Vista, ruta: String, margen: PaddingValues) {
 @Composable
 fun PantallaLista(vista: Vista, id: String, margen: PaddingValues) {
   val acciones = LocalAcciones.current
-  data class Datos(
-    val titulo: String,
-    val canciones: List<Cancion>,
-    val vacio: String,
-    val especial: ArteEspecial? = null,
-    val arte: @Composable (Modifier) -> Unit,
-  )
+  data class Datos(val titulo: String, val canciones: List<Cancion>, val vacio: String, val especial: ArteEspecial? = null)
   val propia = vista.listas.firstOrNull { it.lista.id == id }
   val d =
     when (id) {
-      Ruta.FAVORITAS -> Datos("Me gusta", vista.favoritas, "Toca el corazón de una canción para guardarla aquí.", ArteEspecial.FAVORITAS) { ArteDe(ArteEspecial.FAVORITAS, it, 8) }
-      Ruta.RECIENTES -> Datos("Escuchadas hace poco", vista.recientes, "Aquí aparecen las últimas canciones que escuchaste.", ArteEspecial.RECIENTES) { ArteDe(ArteEspecial.RECIENTES, it, 8) }
-      Ruta.MAS -> Datos("Las que más escuchas", vista.masEscuchadas, "Aquí aparecen tus canciones más escuchadas.", ArteEspecial.MAS) { ArteDe(ArteEspecial.MAS, it, 8) }
-      else ->
-        propia?.let { l ->
-          Datos(l.lista.nombre, l.canciones, "Agrega canciones con el botón de arriba o desde el menú de cualquier canción.") { ArteDeLista(l.canciones, it, 8) }
-        }
+      Ruta.FAVORITAS -> Datos("Me gusta", vista.favoritas, "Toca el corazón de una canción para guardarla aquí.", ArteEspecial.FAVORITAS)
+      Ruta.RECIENTES -> Datos("Escuchadas hace poco", vista.recientes, "Aquí aparecen las últimas canciones que escuchaste.", ArteEspecial.RECIENTES)
+      Ruta.MAS -> Datos("Las que más escuchas", vista.masEscuchadas, "Aquí aparecen tus canciones más escuchadas.", ArteEspecial.MAS)
+      else -> propia?.let { l -> Datos(l.lista.nombre, l.canciones, "Agrega canciones con el botón de arriba o desde el menú de cualquier canción.") }
     } ?: return NoEncontrado("Esta lista ya no existe")
   val opciones =
     propia?.let { l ->
@@ -266,14 +257,14 @@ fun PantallaLista(vista: Vista, id: String, margen: PaddingValues) {
     sub = if (d.canciones.isEmpty()) "Vacía" else resumen(d.canciones),
     canciones = d.canciones,
     margen = margen,
-    arte = d.arte,
+    arte = { if (d.especial != null) ArteDe(d.especial, it, 8) else ArteDeLista(d.canciones, it, 8) },
     antesDeLasCanciones = {
       if (propia != null) {
         item(key = "agregar") {
           FilledTonalButton(
             onClick = { acciones.capa = Capa.AgregarCanciones(propia.lista.id) },
             modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp),
-            // Como el botón secundario de la web: gris, no del color de la app.
+            // Un botón secundario: gris, no del color de la app.
             colors =
               ButtonDefaults.filledTonalButtonColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -290,15 +281,5 @@ fun PantallaLista(vista: Vista, id: String, margen: PaddingValues) {
     siNoHay = { Vacio(if (propia != null) Iconos.lista else Iconos.corazon, "Todavía está vacía", d.vacio) },
     enLista = propia?.lista?.id,
     opciones = opciones.orEmpty(),
-  )
-}
-
-@Composable
-private fun TituloSeccion(texto: String) {
-  Text(
-    texto,
-    fontSize = 22.sp,
-    fontWeight = FontWeight.Bold,
-    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 8.dp),
   )
 }

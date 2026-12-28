@@ -21,14 +21,14 @@ import java.io.OutputStream
 class EscritorM4a(
   private val salida: OutputStream,
   /** La configuración del AAC (AudioSpecificConfig, la «csd-0» de Android). */
-  configuracion: ByteArray,
-  frecuencia: Int,
-  canales: Int,
+  private val configuracion: ByteArray,
+  private val frecuencia: Int,
+  private val canales: Int,
   private val tamanos: IntArray,
-  duraciones: IntArray,
-  etiquetas: List<Pair<String, String>>,
-  caratula: ImagenDeCaratula?,
-  kbps: Int,
+  private val duraciones: IntArray,
+  private val etiquetas: List<Pair<String, String>>,
+  private val caratula: ImagenDeCaratula?,
+  private val kbps: Int,
 ) : Closeable {
   private var escritas = 0
 
@@ -39,9 +39,9 @@ class EscritorM4a(
     val tipo = armarCaja("ftyp") { texto("M4A "); entero(0x200); texto("M4A "); texto("mp42"); texto("isom") }
     val datos = tamanos.fold(0L) { s, t -> s + t }
     // El índice dice dónde empieza el audio: se arma una vez para medirlo y otra con el lugar justo.
-    val medida = indice(configuracion, frecuencia, canales, duraciones, etiquetas, caratula, kbps, 0L)
+    val medida = indice(0L)
     val inicio = tipo.size + medida.size + CABECERA_DE_MDAT
-    val moov = indice(configuracion, frecuencia, canales, duraciones, etiquetas, caratula, kbps, inicio.toLong())
+    val moov = indice(inicio.toLong())
     check(moov.size == medida.size)
     salida.write(tipo)
     salida.write(moov)
@@ -66,16 +66,7 @@ class EscritorM4a(
     salida.flush()
   }
 
-  private fun indice(
-    configuracion: ByteArray,
-    frecuencia: Int,
-    canales: Int,
-    duraciones: IntArray,
-    etiquetas: List<Pair<String, String>>,
-    caratula: ImagenDeCaratula?,
-    kbps: Int,
-    inicio: Long,
-  ): ByteArray {
+  private fun indice(inicio: Long): ByteArray {
     val total = duraciones.fold(0L) { s, d -> s + d }
     val bps = kbps.coerceAtLeast(0) * 1000
     return armarCaja("moov") {

@@ -1,8 +1,8 @@
-# Tonada nueva (app nativa)
+# Tonada (la app de Android)
 
-La app de Android hecha en Kotlin + Jetpack Compose. El plan está en `../PLAN-APP-NATIVA.md` y
-las decisiones técnicas en `../ARQUITECTURA-APP-NATIVA.md`. La web de siempre (`../js`, `../css`)
-no se toca.
+La app hecha en Kotlin + Jetpack Compose. Aquí está cómo funciona por dentro, por partes, en el
+orden en que se fue haciendo. La biblioteca, el reproductor y los avisos copian lo que hacía la
+versión web que hubo hasta la 1.5 (ya no está en el repositorio: queda en su historia de git).
 
 ## Qué hay
 
@@ -142,7 +142,6 @@ vez o con el play de los audífonos aunque la app esté cerrada.
 
 Con internet, Buscar trae debajo de lo tuyo **En internet**: canciones de YouTube Music (las
 *canciones*, no los videos: el audio oficial con su nombre y su artista) con ⬇ para guardarlas.
-El plan completo está en `PLAN-BUSCAR-EN-INTERNET.md`; esto es la Etapa A (buscar y guardar).
 
 - `youtube/BuscadorEnLinea.kt` busca con NewPipeExtractor en `MUSIC_SONGS`, con «Ver más» por
   páginas. Guarda las últimas 12 búsquedas 30 minutos, para que volver atrás no gaste internet.
@@ -218,16 +217,6 @@ El plan completo está en `PLAN-BUSCAR-EN-INTERNET.md`; esto es la Etapa A (busc
   formato y kbps, tamaño, álbum, carpeta y archivo; *Ver el video* si el `.opus` tiene `PURL`
   (`importar/LectorOpus.kt` lee las etiquetas del Ogg); y «También la tienes»: las otras copias
   (`copiasDe`, con la misma regla que «Ya tienes»), de la más vieja a la más nueva.
-- **Video** en el reproductor grande (`BotonVideo` en `ui/Reproductor.kt`, `ui/VerElVideo.kt`):
-  pausa y abre la app de YouTube. Si la canción tiene su video (en línea, o un `.opus` con `PURL`)
-  y no es de un canal «Topic» (`VideoDeLaCancion.soloTieneAudio`, con el oEmbed de YouTube, que
-  no cuenta como lectura), abre ese en el mismo segundo. Si es solo audio o es tuya sin enlace,
-  busca en `VIDEOS` «artista nombre» y `elVideo` (`reglas/Video.kt`) elige: nada de «Topic»,
-  karaoke, cover, remix y lo parecido (salvo que la canción lo sea), el mismo nombre y artista y
-  ±120 s; primero los del canal del artista o su VEVO, luego el video de verdad antes que el de
-  la letra o uno en vivo, luego el que dura más parecido. El segundo se respeta solo si dura lo
-  mismo (±3 s). Si no encuentra, abre la búsqueda; sin internet y sin enlace, lo avisa. Pruebas:
-  `reglas/VideoTest.kt`, y en vivo `youtube/VideoYListasEnVivoTest.kt`.
 - *Eliminar* en el ⋮ (`ui/Eliminar.kt`, `datos/Papelera.kt`): pregunta antes, copia el archivo a
   `files/papelera/<id>/` con sus datos y después borra el original. Si es de Tonada lo borra
   directo; si es de otra app, Android 11 o más nuevo muestra su ventana de permiso
@@ -272,14 +261,14 @@ El plan completo está en `PLAN-BUSCAR-EN-INTERNET.md`; esto es la Etapa A (busc
 
 | Carpeta | Qué tiene |
 | --- | --- |
-| `app/src/main/kotlin/…/reglas` | Las reglas de la web, en Kotlin puro y con pruebas: modos, aleatorio, textos, orden. |
+| `app/src/main/kotlin/…/reglas` | Las reglas, en Kotlin puro y con pruebas: modos, aleatorio, textos, orden. |
 | `…/datos` | La base (Room), la lectura de MediaStore, las consultas de la biblioteca, dónde iba y si hay versión nueva. |
 | `…/reproductor` | El servicio que suena aunque se cierre la pantalla (Media3), sus botones y el conteo. |
 | `…/importar` | Lo que llega por Compartir y Abrir con: revisarlo, guardarlo en Música/Tonada y avisar. |
 | `…/youtube` | Preguntarle a YouTube por un video (NewPipeExtractor), bajar su audio y la notificación mientras baja. |
 | `…/avisos` | Las notificaciones: sus canales, el permiso y los botones (*Escuchar*, *Bajarla igual*, *Instalar*). |
 | `…/actualizar` | Revisar una vez al día, bajar la versión nueva con Wi-Fi y abrir el instalador. |
-| `…/ui` | Las pantallas (Compose + Navigation 3), las carátulas, los íconos de la web y los colores. |
+| `…/ui` | Las pantallas (Compose + Navigation 3), las carátulas, los íconos y los colores. |
 | `app/schemas` | El esquema de cada versión de la base, para revisar y probar sus migraciones. |
 | `herramientas` | El script que mide si aguanta. |
 
@@ -308,8 +297,7 @@ android/herramientas/medir-aguante.sh terminar
 ```
 
 El CSV queda en `herramientas/mediciones/` (no se sube a git) y el resumen dice cuánto tiempo
-sonó de verdad y si Android cerró la app. Para medir la Tonada de ahora, igual pero con
-`empezar com.android.chrome` (su música suena dentro de Chrome).
+sonó de verdad y si Android cerró la app.
 
 ## Versión firmada
 

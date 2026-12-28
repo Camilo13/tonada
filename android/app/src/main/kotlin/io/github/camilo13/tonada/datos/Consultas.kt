@@ -4,7 +4,7 @@ import io.github.camilo13.tonada.reglas.compararEspanol
 import io.github.camilo13.tonada.reglas.normalizar
 
 /**
- * Las consultas de la biblioteca de la web (js/biblioteca.js), en Kotlin puro: agrupar por
+ * Las consultas de la biblioteca, en Kotlin puro: agrupar por
  * artista, álbum y carpeta, buscar y ordenar. Sin Android, para poder probarlas.
  */
 
@@ -114,7 +114,7 @@ fun buscar(
 }
 
 /**
- * Los puestos nuevos al agregar canciones a una lista, como en la web: las que ya estaban no
+ * Los puestos nuevos al agregar canciones a una lista: las que ya estaban no
  * se repiten y las nuevas van al final, en el orden en que llegaron.
  */
 fun nuevosPuestos(listaId: String, yaEstan: Collection<String>, ids: List<String>, desde: Int): List<ListaCancion> {
@@ -247,7 +247,7 @@ fun copiasDe(canciones: List<Cancion>, c: Cancion): List<Cancion> =
 
 /**
  * La canción de la biblioteca que ya es este audio que llegó compartido: mismo tamaño y mismo
- * nombre de archivo, o mismo tamaño, título y artista, como en la web (js/biblioteca.js, igual).
+ * nombre de archivo, o mismo tamaño, título y artista.
  * Las que ya no se encuentran en el celular no cuentan: así se pueden volver a traer.
  */
 fun yaLaTiene(canciones: List<Cancion>, tamano: Long?, nombreArchivo: String?, titulo: String? = null, artista: String? = null): Cancion? {

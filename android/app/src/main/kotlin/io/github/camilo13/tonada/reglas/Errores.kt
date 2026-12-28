@@ -3,7 +3,7 @@ package io.github.camilo13.tonada.reglas
 /**
  * Si una canción no suena (archivo dañado o borrado) se pasa a la siguiente, pero sin quedarse
  * en un bucle: después de 3 fallas seguidas se para. Cuando una canción suena bien, se vuelve a
- * contar desde cero (js/reproductor.js, evento «error»).
+ * contar desde cero.
  */
 class ContadorDeFallas(private val maximo: Int = 3) {
   var seguidas = 0

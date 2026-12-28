@@ -30,8 +30,6 @@ object Comandos {
   const val PONER_MODO = "tonada.PONER_MODO"
   /** Play con la cola vacía: sigue donde iba o, si no hay nada guardado, mezcla toda la música. */
   const val REANUDAR = "tonada.REANUDAR"
-  /** Toda la música, en aleatorio, empezando por una canción al azar. */
-  const val MEZCLAR_TODO = "tonada.MEZCLAR_TODO"
   /** «Que suene después de la actual». Lleva los ids en [ARG_IDS]. */
   const val SONAR_DESPUES = "tonada.SONAR_DESPUES"
   /** «Añadir a la cola»: al final de lo que falta por sonar. Lleva los ids en [ARG_IDS]. */
@@ -49,12 +47,11 @@ object Comandos {
   val modo = SessionCommand(MODO, Bundle.EMPTY)
   val ponerModo = SessionCommand(PONER_MODO, Bundle.EMPTY)
   val reanudar = SessionCommand(REANUDAR, Bundle.EMPTY)
-  val mezclarTodo = SessionCommand(MEZCLAR_TODO, Bundle.EMPTY)
   val sonarDespues = SessionCommand(SONAR_DESPUES, Bundle.EMPTY)
   val aLaCola = SessionCommand(A_LA_COLA, Bundle.EMPTY)
   val apagar = SessionCommand(APAGAR, Bundle.EMPTY)
   val quitarApagado = SessionCommand(QUITAR_APAGADO, Bundle.EMPTY)
-  val todos = listOf(meGusta, modo, ponerModo, reanudar, mezclarTodo, sonarDespues, aLaCola, apagar, quitarApagado)
+  val todos = listOf(meGusta, modo, ponerModo, reanudar, sonarDespues, aLaCola, apagar, quitarApagado)
 
   fun argumentosModo(m: Modo) = Bundle().apply { putString(ARG_MODO, m.name) }
 
@@ -108,7 +105,7 @@ fun Modo.aleatorio(): Boolean = this == Modo.ALEATORIO
 
 fun Modo.repeticion(): Int =
   when (this) {
-    // En orden se para al final de la cola, como en la web.
+    // En orden se para al final de la cola.
     Modo.EN_ORDEN -> Player.REPEAT_MODE_OFF
     // El aleatorio nunca se acaba: al terminar la vuelta se mezcla otra (ver ReglasDeReproduccion).
     Modo.ALEATORIO -> Player.REPEAT_MODE_ALL

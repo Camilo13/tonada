@@ -1,7 +1,7 @@
 package io.github.camilo13.tonada.reglas
 
 /**
- * Cómo sigue la música. Solo uno a la vez, como en la web (js/reproductor.js): prender uno
+ * Cómo sigue la música. Solo uno a la vez: prender uno
  * apaga los otros.
  */
 enum class Modo(val nombre: String) {
@@ -52,7 +52,7 @@ enum class Modo(val nombre: String) {
     /**
      * El modo que corresponde a lo que pidió un control externo (audífonos, carro, otra app)
      * que prendió el aleatorio o la repetición por su cuenta. Si quedaron los dos prendidos,
-     * gana el último que se tocó, igual que en la web.
+     * gana el último que se tocó.
      */
     fun desdeControles(aleatorio: Boolean, repetir: Repetir, ultimoTocado: Control): Modo =
       when {

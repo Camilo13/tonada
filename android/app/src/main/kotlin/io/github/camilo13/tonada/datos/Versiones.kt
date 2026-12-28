@@ -4,9 +4,7 @@ import android.util.Log
 import io.github.camilo13.tonada.reglas.Publicacion
 import io.github.camilo13.tonada.reglas.VersionNueva
 import io.github.camilo13.tonada.reglas.versionNueva
-import java.io.ByteArrayOutputStream
-import java.io.IOException
-import java.io.InputStream
+import io.github.camilo13.tonada.youtube.leerHasta
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
@@ -14,9 +12,9 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 
 /**
- * Le pregunta a GitHub qué versiones de Tonada hay publicadas. Es lo único de la app que usa
- * internet, y no manda nada del celular (ni canciones, ni listas, ni ajustes): solo pide la
- * lista pública de versiones, como cuando se abre la página de Releases.
+ * Le pregunta a GitHub qué versiones de Tonada hay publicadas. No manda nada del celular (ni
+ * canciones, ni listas, ni ajustes): solo pide la lista pública de versiones, como cuando se abre
+ * la página de Releases.
  */
 class Versiones {
   /**
@@ -41,7 +39,7 @@ class Versiones {
       conexion.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
       conexion.setRequestProperty("User-Agent", "Tonada")
       if (conexion.responseCode != HttpURLConnection.HTTP_OK) return emptyList()
-      return conexion.inputStream.use { publicacionesDe(String(leerHasta(it, MAXIMO_BYTES), Charsets.UTF_8)) }
+      return conexion.inputStream.use { publicacionesDe(String(it.leerHasta(MAXIMO_BYTES), Charsets.UTF_8)) }
     } finally {
       conexion.disconnect()
     }
@@ -72,16 +70,5 @@ private fun publicacionesDe(json: String): List<Publicacion> {
           archivos?.optJSONObject(j)?.let { it.optString("name") to it.optString("browser_download_url") }
         },
     )
-  }
-}
-
-private fun leerHasta(entrada: InputStream, maximo: Int): ByteArray {
-  val salida = ByteArrayOutputStream()
-  val pedazo = ByteArray(8 * 1024)
-  while (true) {
-    val n = entrada.read(pedazo)
-    if (n < 0) return salida.toByteArray()
-    if (salida.size() + n > maximo) throw IOException("La respuesta es demasiado grande")
-    salida.write(pedazo, 0, n)
   }
 }

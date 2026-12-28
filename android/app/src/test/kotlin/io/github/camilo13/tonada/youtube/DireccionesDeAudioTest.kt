@@ -34,8 +34,6 @@ class DireccionesDeAudioTest {
     val v = d.video("aaaaaaaaaaa", Prioridad.ESCUCHAR)
     assertTrue(d.video("aaaaaaaaaaa", Prioridad.BAJAR) === v)
     assertEquals(listOf("aaaaaaaaaaa"), leidos)
-    assertTrue(d.yaLeido("aaaaaaaaaaa"))
-    assertFalse(d.yaLeido("bbbbbbbbbbb"))
   }
 
   @Test
@@ -81,7 +79,7 @@ class DireccionesDeAudioTest {
     assertTrue(e.cause is EnPausa)
     assertEquals(1, leidos.size)
     // La pausa de la guardia no cuenta como otra pausa.
-    assertEquals(1, guardia.estado.value.pausas)
+    assertEquals(1, guardia.estado.pausas)
   }
 
   @Test

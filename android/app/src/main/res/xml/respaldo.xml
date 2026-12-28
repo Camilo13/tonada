@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 12 o más nuevo: qué se copia a la nube de Google y al pasar a un celular nuevo.
-     En la Etapa 1 nada: lo guardado es de prueba. Se decide en la Etapa 2, con la base de
-     datos, junto con la copia de seguridad propia de Tonada. -->
+     Por ahora nada: ni la base (♥, listas, conteos) ni los ajustes. -->
 <data-extraction-rules>
   <cloud-backup>
     <exclude domain="root" />

@@ -4,12 +4,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Valores «dorados»: salieron de correr las funciones de la web (js/util.js y
- * js/etiquetas.js) con Node. Si alguno cambia, la app nativa ya no se comporta igual que la web.
+ * Valores «dorados»: salieron de correr las funciones de la versión web de Tonada (hasta la 1.5)
+ * con Node. Si alguno cambia, cambia lo que ya conoce quien usa Tonada (los colores, el orden).
  */
 class TextoTest {
   @Test
-  fun `el color de cada caratula es el mismo de la web`() {
+  fun `el color de cada caratula es el de siempre`() {
     val esperados =
       mapOf(
         "" to 7,
@@ -64,7 +64,7 @@ class TextoTest {
     val titulos = listOf("beso", "Ábrete", "arena", "Zamba", "árbol", "Ñapa", "nube", "Canción 10", "Canción 2", "2 de mayo", "10 años", "#1 éxito")
     assertEquals(
       listOf("#1 éxito", "2 de mayo", "10 años", "Ábrete", "árbol", "arena", "beso", "Canción 2", "Canción 10", "nube", "Ñapa", "Zamba"),
-      titulos.sortedWith(ordenEspanol),
+      titulos.sortedWith(::compararEspanol),
     )
   }
 

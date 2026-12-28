@@ -109,7 +109,7 @@ class Acciones(
     }
   }
 
-  /** Como en la web: si van más de 3 segundos vuelve al principio; si no, a la anterior. */
+  /** Si van más de 3 segundos vuelve al principio; si no, a la anterior. */
   fun anterior() {
     controlador()?.seekToPrevious()
   }
@@ -122,7 +122,7 @@ class Acciones(
   fun ponerModo(cambio: Pair<Modo, String>) {
     val c = controlador() ?: return
     c.sendCustomCommand(Comandos.ponerModo, Comandos.argumentosModo(cambio.first))
-    // Como en la web: los avisos de los modos duran menos.
+    // Los avisos de los modos duran menos.
     decir(cambio.second, if (cambio.first == Modo.EN_ORDEN) 1_600 else 2_000)
   }
 
@@ -138,9 +138,6 @@ class Acciones(
     c.sendCustomCommand(Comandos.quitarApagado, Bundle.EMPTY)
     decir("Temporizador quitado")
   }
-
-  /** De dónde viene lo que suena («Me gusta», un álbum…). Lo muestra el botón de mezclar. */
-  fun origen(): String? = controlador()?.playlistMetadata?.title?.toString()
 
   fun reproducir(canciones: List<Cancion>, desde: Int, origen: String) = reproducirItems(canciones.map { it.comoItem() }, desde, origen)
 
@@ -161,7 +158,8 @@ class Acciones(
   fun mezclar(canciones: List<Cancion>, origen: String) {
     val c = controlador() ?: return
     if (canciones.isEmpty()) return
-    if (c.shuffleModeEnabled && c.mediaItemCount > 0 && origen() == origen) {
+    // De dónde viene lo que suena («Me gusta», un álbum…).
+    if (c.shuffleModeEnabled && c.mediaItemCount > 0 && c.playlistMetadata.title?.toString() == origen) {
       c.sendCustomCommand(Comandos.ponerModo, Comandos.argumentosModo(Modo.EN_ORDEN))
       decir("En orden", 1_600)
       return
@@ -185,7 +183,7 @@ class Acciones(
     decir(if (canciones.size == 1) "Añadida a la cola" else "${canciones.size} añadidas a la cola")
   }
 
-  // ---------- Listas y nombres, como en js/componentes.js ----------
+  // ---------- Listas y nombres ----------
 
   /** Crea la lista, mete las [ids] y, si se pidió, la abre cuando ya aparece en la biblioteca. */
   fun crearLista(nombre: String, ids: List<String>, abrir: Boolean) {

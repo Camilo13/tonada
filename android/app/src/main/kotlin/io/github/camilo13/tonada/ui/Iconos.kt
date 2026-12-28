@@ -9,9 +9,9 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
 /**
- * Los mismos íconos de la web (js/iconos.js): trazos de 2 px en una cuadrícula de 24, con
- * puntas redondas. «relleno» va pintado por dentro y sin borde; «rellenoYTrazo», las dos cosas.
- * El color lo pone quien los usa (Icon con tint).
+ * Los íconos de la app: trazos de 2 px en una cuadrícula de 24, con puntas redondas. «relleno» va
+ * pintado por dentro y sin borde; «trazo» con conRelleno, las dos cosas. El color lo pone quien los
+ * usa (Icon con tint).
  */
 object Iconos {
   val play = icono("play") { relleno("M7 4.8v14.4a1 1 0 0 0 1.52.85l11.5-7.2a1 1 0 0 0 0-1.7L8.52 3.95A1 1 0 0 0 7 4.8z") }
@@ -43,32 +43,22 @@ object Iconos {
       trazo("m18 14 3 3-3 3")
     }
 
-  val repetir =
-    icono("repetir") {
-      trazo("m17 2 3 3-3 3")
-      trazo("M4 11V9a4 4 0 0 1 4-4h12")
-      trazo("m7 22-3-3 3-3")
-      trazo("M20 13v2a4 4 0 0 1-4 4H4")
-    }
+  private val REPETIR = listOf("m17 2 3 3-3 3", "M4 11V9a4 4 0 0 1 4-4h12", "m7 22-3-3 3-3", "M20 13v2a4 4 0 0 1-4 4H4")
+
+  val repetir = icono("repetir") { REPETIR.forEach { trazo(it) } }
 
   val repetirUna =
     icono("repetirUna") {
-      trazo("m17 2 3 3-3 3")
-      trazo("M4 11V9a4 4 0 0 1 4-4h12")
-      trazo("m7 22-3-3 3-3")
-      trazo("M20 13v2a4 4 0 0 1-4 4H4")
+      REPETIR.forEach { trazo(it) }
       trazo("M11 10.6 12.6 9.5v5")
     }
-
-  /** «En orden»: el ícono de la cola de la web. */
-  val enOrden = icono("enOrden") { trazo("M3 6h18M3 12h18M3 18h12") }
 
   private const val CORAZON =
     "M12 20s-7.5-4.6-9.2-9.4C1.6 7.2 3.9 4 7.2 4c2 0 3.6 1.1 4.8 2.9C13.2 5.1 14.8 4 16.8 4c3.3 0 5.6 3.2 4.4 6.6C19.5 15.4 12 20 12 20z"
 
   val corazon = icono("corazon") { trazo(CORAZON) }
 
-  val corazonLleno = icono("corazonLleno") { rellenoYTrazo(CORAZON) }
+  val corazonLleno = icono("corazonLleno") { trazo(CORAZON, conRelleno = true) }
 
   val nota =
     icono("nota") {
@@ -244,13 +234,6 @@ object Iconos {
       trazo("m8.7 12 2.3 2.3 4.4-4.4")
     }
 
-  /** Una pantalla con el ▶: «Ver el video». */
-  val video =
-    icono("video") {
-      trazo(rectangulo(2.5f, 5f, 19f, 14f, 3f))
-      relleno("M10 9.3v5.4a.7.7 0 0 0 1.05.6l4.5-2.7a.7.7 0 0 0 0-1.2l-4.5-2.7A.7.7 0 0 0 10 9.3z")
-    }
-
   val campana =
     icono("campana") {
       trazo("M6 8.5a6 6 0 0 1 12 0c0 6.5 2.5 8.5 2.5 8.5h-17S6 15 6 8.5z")
@@ -261,9 +244,10 @@ object Iconos {
 private val TINTA = SolidColor(Color.Black)
 
 private class Dibujo(val b: ImageVector.Builder) {
-  fun trazo(d: String) {
+  fun trazo(d: String, conRelleno: Boolean = false) {
     b.addPath(
       PathParser().parsePathString(d).toNodes(),
+      fill = if (conRelleno) TINTA else null,
       stroke = TINTA,
       strokeLineWidth = 2f,
       strokeLineCap = StrokeCap.Round,
@@ -273,17 +257,6 @@ private class Dibujo(val b: ImageVector.Builder) {
 
   fun relleno(d: String) {
     b.addPath(PathParser().parsePathString(d).toNodes(), fill = TINTA)
-  }
-
-  fun rellenoYTrazo(d: String) {
-    b.addPath(
-      PathParser().parsePathString(d).toNodes(),
-      fill = TINTA,
-      stroke = TINTA,
-      strokeLineWidth = 2f,
-      strokeLineCap = StrokeCap.Round,
-      strokeLineJoin = StrokeJoin.Round,
-    )
   }
 }
 

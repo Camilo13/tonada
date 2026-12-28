@@ -47,6 +47,18 @@ enum class Motivo {
 
 class NoSePudo(val motivo: Motivo, causa: Throwable? = null) : Exception(motivo.name, causa)
 
+/** Lo que se le pide a la librería de NewPipe, con sus fallas como [NoSePudo]. */
+internal fun <T> deNewPipe(hacer: () -> T): T =
+  try {
+    hacer()
+  } catch (e: ReCaptchaException) {
+    throw NoSePudo(Motivo.ROBOT, e)
+  } catch (e: ExtractionException) {
+    throw NoSePudo(Motivo.CAMBIO, e)
+  } catch (e: IOException) {
+    throw NoSePudo(Motivo.SIN_INTERNET, e)
+  }
+
 /**
  * Pregunta a YouTube por un video con la librería de NewPipe, que hace lo difícil: pide los
  * datos como una de las apps de YouTube y descifra la dirección del audio. Bloquea: se llama
@@ -72,16 +84,7 @@ class LectorDeYouTube(private val conexion: ConexionHttp = ConexionHttp()) {
   /** Solo el reproductor de visionOS: ver [videoDeVisionOs]. */
   fun leerLiviano(id: String): Video {
     val cpn = YoutubeParsingHelper.generateContentPlaybackNonce()
-    val respuesta =
-      try {
-        YoutubeStreamHelper.getVisionOsPlayerResponse(NewPipe.getPreferredContentCountry(), NewPipe.getPreferredLocalization(), id, cpn)
-      } catch (e: ReCaptchaException) {
-        throw NoSePudo(Motivo.ROBOT, e)
-      } catch (e: ExtractionException) {
-        throw NoSePudo(Motivo.CAMBIO, e)
-      } catch (e: IOException) {
-        throw NoSePudo(Motivo.SIN_INTERNET, e)
-      }
+    val respuesta = deNewPipe { YoutubeStreamHelper.getVisionOsPlayerResponse(NewPipe.getPreferredContentCountry(), NewPipe.getPreferredLocalization(), id, cpn) }
     return try {
       videoDeVisionOs(id, respuesta, cpn)
     } catch (e: RuntimeException) {
@@ -93,18 +96,14 @@ class LectorDeYouTube(private val conexion: ConexionHttp = ConexionHttp()) {
   /** Lo de siempre de NewPipe: StreamInfo, con la página web, los relacionados y todo. */
   fun leerCompleto(id: String): Video {
     val info =
-      try {
-        StreamInfo.getInfo(ServiceList.YouTube, enlaceDeVideo(id))
-      } catch (e: SignInConfirmNotBotException) {
-        throw NoSePudo(Motivo.ROBOT, e)
-      } catch (e: ReCaptchaException) {
-        throw NoSePudo(Motivo.ROBOT, e)
-      } catch (e: ContentNotAvailableException) {
-        throw NoSePudo(Motivo.NO_SE_PUEDE, e)
-      } catch (e: ExtractionException) {
-        throw NoSePudo(Motivo.CAMBIO, e)
-      } catch (e: IOException) {
-        throw NoSePudo(Motivo.SIN_INTERNET, e)
+      deNewPipe {
+        try {
+          StreamInfo.getInfo(ServiceList.YouTube, enlaceDeVideo(id))
+        } catch (e: SignInConfirmNotBotException) {
+          throw NoSePudo(Motivo.ROBOT, e)
+        } catch (e: ContentNotAvailableException) {
+          throw NoSePudo(Motivo.NO_SE_PUEDE, e)
+        }
       }
     if (info.streamType != StreamType.VIDEO_STREAM && info.streamType != StreamType.AUDIO_STREAM) throw NoSePudo(Motivo.NO_SE_PUEDE)
     val audio = elegirAudio(info.audioStreams) ?: throw NoSePudo(Motivo.CAMBIO)

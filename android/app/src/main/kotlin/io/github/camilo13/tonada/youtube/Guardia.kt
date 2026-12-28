@@ -1,19 +1,18 @@
 package io.github.camilo13.tonada.youtube
 
 import java.io.InterruptedIOException
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Para qué se lee una canción de YouTube. La que pide la persona pasa antes que una bajada, y la
- * bajada antes que dejar lista la siguiente.
+ * bajada antes que dejar lista la siguiente. [topeCorto] y [topeLargo]: cuántas lecturas caben
+ * cada 2 y cada 10 minutos en la [Guardia].
  */
-enum class Prioridad {
-  ESCUCHAR,
-  BAJAR,
+enum class Prioridad(val topeCorto: Int, val topeLargo: Int) {
+  ESCUCHAR(5, 12),
+  BAJAR(4, 9),
 
   /** Dejar lista la siguiente mientras suena otra: si no hay lugar, no se hace. */
-  PREVIA,
+  PREVIA(2, 7),
 }
 
 /** Lo que la guardia recuerda entre aperturas: hasta cuándo dura la pausa y cuántas van seguidas. */
@@ -46,10 +45,10 @@ class Guardia(
   private val monotono: () -> Long = { System.nanoTime() / 1_000_000 },
   private val dormir: (Long) -> Unit = Thread::sleep,
 ) {
-  private val estadoAhora = MutableStateFlow(EstadoDeGuardia())
-
-  /** La pausa de ahora (o la última que hubo): la pantalla dice hasta qué hora. */
-  val estado: StateFlow<EstadoDeGuardia> = estadoAhora
+  /** La pausa de ahora (o la última que hubo). Solo cambia dentro de synchronized. */
+  @Volatile
+  var estado = EstadoDeGuardia()
+    private set
 
   /** Se llama con cada pausa nueva, para guardarla y que siga aunque se cierre Tonada. */
   @Volatile var alCambiar: (EstadoDeGuardia) -> Unit = {}
@@ -58,11 +57,11 @@ class Guardia(
 
   /** Lo que se guardó la vez anterior. Si entretanto ya hubo una pausa nueva, gana la nueva. */
   fun cargar(e: EstadoDeGuardia) {
-    synchronized(this) { if (e.ultimaPausa >= estadoAhora.value.ultimaPausa) estadoAhora.value = e }
+    synchronized(this) { if (e.ultimaPausa >= estado.ultimaPausa) estado = e }
   }
 
   /** Hasta cuándo va la pausa, o null si no hay. */
-  fun pausaHasta(): Long? = estadoAhora.value.pausaHasta.takeIf { it > reloj() }
+  fun pausaHasta(): Long? = estado.pausaHasta.takeIf { it > reloj() }
 
   /**
    * Espera el turno para leer una canción y lo cuenta. Bloquea: se llama fuera del hilo principal.
@@ -75,7 +74,7 @@ class Guardia(
     while (true) {
       val espera =
         synchronized(this) {
-          val pausa = estadoAhora.value.pausaHasta
+          val pausa = estado.pausaHasta
           if (reloj() < pausa) throw NoSePudo(Motivo.ROBOT, EnPausa(pausa))
           val ahora = monotono()
           val e = esperaPara(prioridad, ahora)
@@ -109,11 +108,11 @@ class Guardia(
   fun pidioComprobar(): Long =
     synchronized(this) {
       val ahora = reloj()
-      val e = estadoAhora.value
+      val e = estado
       if (ahora < e.pausaHasta) return e.pausaHasta
       val seguidas = if (ahora - e.ultimaPausa > OLVIDO_MS) 1 else e.pausas + 1
       val nuevo = EstadoDeGuardia(ahora + PAUSAS_MS[minOf(seguidas, PAUSAS_MS.size) - 1], seguidas, ahora)
-      estadoAhora.value = nuevo
+      estado = nuevo
       alCambiar(nuevo)
       nuevo.pausaHasta
     }
@@ -121,11 +120,8 @@ class Guardia(
   /** Cuánto falta para poder leer, en ms; 0 si ya. */
   private fun esperaPara(p: Prioridad, ahora: Long): Long {
     while (lecturas.isNotEmpty() && ahora - lecturas.first() >= VENTANA_LARGA_MS) lecturas.removeFirst()
-    val ultima = lecturas.lastOrNull()
-    var espera = if (ultima != null) ESPACIO_MS - (ahora - ultima) else 0L
-    espera = maxOf(espera, esperaEnVentana(ahora, VENTANA_CORTA_MS, topeCorto(p)))
-    espera = maxOf(espera, esperaEnVentana(ahora, VENTANA_LARGA_MS, topeLargo(p)))
-    return espera
+    val espacio = lecturas.lastOrNull()?.let { ESPACIO_MS - (ahora - it) } ?: 0L
+    return maxOf(espacio, esperaEnVentana(ahora, VENTANA_CORTA_MS, p.topeCorto), esperaEnVentana(ahora, VENTANA_LARGA_MS, p.topeLargo))
   }
 
   /** Si en los últimos [ventana] ms ya van [tope], cuánto falta para que la más vieja salga. */
@@ -134,20 +130,6 @@ class Guardia(
     if (dentro.size < tope) return 0L
     return dentro[dentro.size - tope] + ventana - ahora
   }
-
-  private fun topeCorto(p: Prioridad) =
-    when (p) {
-      Prioridad.ESCUCHAR -> 5
-      Prioridad.BAJAR -> 4
-      Prioridad.PREVIA -> 2
-    }
-
-  private fun topeLargo(p: Prioridad) =
-    when (p) {
-      Prioridad.ESCUCHAR -> 12
-      Prioridad.BAJAR -> 9
-      Prioridad.PREVIA -> 7
-    }
 
   companion object {
     const val ESPACIO_MS = 1_500L

@@ -3,13 +3,10 @@ package io.github.camilo13.tonada.youtube
 import io.github.camilo13.tonada.reglas.artistaDeCanal
 import io.github.camilo13.tonada.reglas.idDeVideo
 import io.github.camilo13.tonada.reglas.imagenMediana
-import java.io.IOException
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.ListExtractor
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
-import org.schabi.newpipe.extractor.exceptions.ExtractionException
-import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import org.schabi.newpipe.extractor.search.SearchInfo
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
@@ -71,12 +68,12 @@ class BuscadorEnLinea(conexion: ConexionHttp = ConexionHttp()) {
   }
 
   private fun primera(texto: String, tipo: TipoDeBusqueda): PaginaEnInternet =
-    pedir { SearchInfo.getInfo(ServiceList.YouTube, consulta(texto, tipo)).let { PaginaEnInternet(canciones(it.relatedItems, tipo), it.nextPage) } }
+    deNewPipe { SearchInfo.getInfo(ServiceList.YouTube, consulta(texto, tipo)).let { PaginaEnInternet(canciones(it.relatedItems, tipo), it.nextPage) } }
 
   /** Las siguientes de [antes], sin repetir ninguna de las que ya se ven. */
   fun masDe(texto: String, antes: PaginaEnInternet, tipo: TipoDeBusqueda = TipoDeBusqueda.CANCIONES): PaginaEnInternet {
     val page = antes.siguiente ?: return antes
-    val mas: ListExtractor.InfoItemsPage<InfoItem> = pedir { SearchInfo.getMoreItems(ServiceList.YouTube, consulta(texto, tipo), page) }
+    val mas: ListExtractor.InfoItemsPage<InfoItem> = deNewPipe { SearchInfo.getMoreItems(ServiceList.YouTube, consulta(texto, tipo), page) }
     val vistas = antes.canciones.map { it.id }.toSet()
     val juntas = PaginaEnInternet(antes.canciones + canciones(mas.items, tipo).filter { it.id !in vistas }, mas.nextPage)
     synchronized(this) { recientes[llave(texto, tipo)] = Guardada(juntas, System.currentTimeMillis()) }
@@ -94,17 +91,6 @@ class BuscadorEnLinea(conexion: ConexionHttp = ConexionHttp()) {
       ),
       "",
     )
-
-  private fun <T> pedir(hacer: () -> T): T =
-    try {
-      hacer()
-    } catch (e: ReCaptchaException) {
-      throw NoSePudo(Motivo.ROBOT, e)
-    } catch (e: ExtractionException) {
-      throw NoSePudo(Motivo.CAMBIO, e)
-    } catch (e: IOException) {
-      throw NoSePudo(Motivo.SIN_INTERNET, e)
-    }
 
   private fun canciones(items: List<InfoItem>, tipo: TipoDeBusqueda): List<EnInternet> =
     cancionesDe(

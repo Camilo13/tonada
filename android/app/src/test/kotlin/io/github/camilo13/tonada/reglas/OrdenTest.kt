@@ -51,12 +51,6 @@ class OrdenTest {
   }
 
   @Test
-  fun `los titulos van en orden del espanol`() {
-    val titulos = listOf("beso", "Ábrete", "arena", "Zamba", "árbol", "Ñapa", "nube")
-    assertEquals(listOf("Ábrete", "árbol", "arena", "beso", "nube", "Ñapa", "Zamba"), titulos.sortedWith(ordenEspanol))
-  }
-
-  @Test
   fun `que suene despues va justo detras de la actual en el aleatorio`() {
     // Cola de 4; suena la 2, que va de segunda en el orden mezclado [3, 2, 0, 1].
     // Se meten 2 canciones en la posición 3 de la cola: la 3 pasa a ser la 5.

@@ -24,7 +24,7 @@ import io.github.camilo13.tonada.youtube.paradaDe
 import kotlin.random.Random
 
 /**
- * Las reglas de Tonada que Media3 no trae hechas, traducidas de js/reproductor.js:
+ * Las reglas de Tonada que Media3 no trae hechas:
  * - un solo modo a la vez;
  * - el aleatorio empieza por la canción que suena y nunca se acaba: al terminar, vuelve a mezclar;
  * - en orden, al terminar la cola vuelve a la primera canción, en pausa;
@@ -60,8 +60,7 @@ class ReglasDeReproduccion(
   }
 
   fun ponerModo(nuevo: Modo) {
-    aplicando = true
-    try {
+    sinTocarElOrden {
       jugador.shuffleModeEnabled = nuevo.aleatorio()
       jugador.repeatMode = nuevo.repeticion()
       val yaEstaba = modo == Modo.ALEATORIO
@@ -69,13 +68,14 @@ class ReglasDeReproduccion(
       // Al prender el aleatorio se mezcla empezando por la que suena. Si ya estaba prendido
       // (por ejemplo, otra vez desde «Mezclar todo»), la cola nueva ya se mezcló al llegar.
       if (nuevo == Modo.ALEATORIO && !yaEstaba) mezclarDesdeLaActual()
-    } finally {
-      aplicando = false
     }
     alCambiar()
   }
 
-  /** Un cambio que no reordena la cola (el nombre de una canción): no se mezcla ni se guarda de nuevo. */
+  /**
+   * Un cambio que hace Tonada misma (el modo, meter canciones, el nombre de una canción): los avisos
+   * del reproductor no lo toman como de otro control ni como cola nueva.
+   */
   fun sinTocarElOrden(cambio: () -> Unit) {
     aplicando = true
     try {
@@ -144,15 +144,12 @@ class ReglasDeReproduccion(
     val actual = jugador.currentMediaItemIndex.coerceIn(0, (n - 1).coerceAtLeast(0))
     val orden = if (jugador.shuffleModeEnabled) ordenMezclado() else null
     val donde = if (despues) actual + 1 else n
-    aplicando = true
-    try {
+    sinTocarElOrden {
       jugador.addMediaItems(donde, items)
       if (orden != null && orden.size == n) {
         val nuevo = ordenConInsertadas(orden, actual, donde, items.size, despues)
         jugador.setShuffleOrder(DefaultShuffleOrder(nuevo, Random.nextLong()))
       }
-    } finally {
-      aplicando = false
     }
     alCambiar()
   }

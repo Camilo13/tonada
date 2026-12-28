@@ -85,8 +85,6 @@ internal class DesdeYouTube(
   private val direcciones: DireccionesDeAudio,
   /** Lo que ya sonó en línea: si sonó entera, se guarda de ahí sin bajarla. */
   private val yaSono: CacheEnLinea?,
-  private val escribir: suspend (String, Formato, (ParcelFileDescriptor) -> Unit) -> Long,
-  private val hayEspacio: (Long) -> Boolean,
   private val avance: (Bajada?) -> Unit,
 ) {
   private val conexion = ConexionHttp()
@@ -94,7 +92,7 @@ internal class DesdeYouTube(
   private val partes by lazy {
     BajadaPorPartes(
       abrir = conexion::trozo,
-      renovar = { vieja -> renovar(vieja) },
+      renovar = { renovar() },
       hayRed = { hayRed(contexto) },
     )
   }
@@ -158,7 +156,7 @@ internal class DesdeYouTube(
     // En toda la música, no solo en Música/Tonada: la de Snaptube se llama distinto.
     if (!forzar) parecida(conocidas, titulo, video.duracionMs)?.let { return Resultado.Tenia(it, titulo) }
     // El audio de paso y lo que queda guardado.
-    if (!hayEspacio((video.audio.bytes ?: 0) * 2)) return Resultado.SinEspacio
+    if (!hayEspacioPara((video.audio.bytes ?: 0) * 2)) return Resultado.SinEspacio
     avance(Bajada(textoBajando(titulo, 0), 0f))
     val temporal = File(contexto.cacheDir, "youtube-$id.${if (formato == Formato.OPUS) "webm" else "m4a"}")
     try {
@@ -173,7 +171,7 @@ internal class DesdeYouTube(
       val etiquetas = listOfNotNull("TITLE" to titulo, artista?.let { "ARTIST" to it }, "PURL" to enlaceDeVideo(id))
       val numero =
         try {
-          escribir(destino, formato) { pfd ->
+          guardarEnMusica(contexto, destino, formato.mime) { pfd ->
             if (formato == Formato.OPUS) pasarAOpus(temporal, pfd, etiquetas, caratula) else pasarAM4a(temporal, pfd, etiquetas, caratula, video.audio.kbps)
           }
         } catch (e: IllegalStateException) {
@@ -225,7 +223,7 @@ internal class DesdeYouTube(
   }
 
   /** YouTube rechazó la dirección a la mitad de la bajada: se lee otra vez el video. */
-  private fun renovar(vieja: Pista): Pista {
+  private fun renovar(): Pista {
     val id = bajando ?: throw NoSePudo(Motivo.CAMBIO)
     direcciones.olvidar(id)
     return direcciones.video(id, Prioridad.BAJAR).audio
@@ -263,32 +261,11 @@ internal class DesdeYouTube(
 
   /** La pista de Opus del WebM, paquete por paquete, al .opus con las etiquetas. */
   private fun pasarAOpus(origen: File, destino: ParcelFileDescriptor, etiquetas: List<Pair<String, String>>, caratula: ImagenDeCaratula?) {
-    val extractor = MediaExtractor()
-    try {
-      extractor.setDataSource(origen.path)
-      val pista =
-        (0 until extractor.trackCount).firstOrNull { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_AUDIO_OPUS }
-          ?: throw IllegalStateException("No trae Opus")
-      val formato = extractor.getTrackFormat(pista)
-      val cabecera = formato.getByteBuffer("csd-0")?.let { b -> ByteArray(b.remaining()).also { b.duplicate().get(it) } } ?: throw IllegalStateException("Sin cabecera")
-      extractor.selectTrack(pista)
-      val maximo = if (formato.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) formato.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE) else 0
-      val buffer = ByteBuffer.allocateDirect(maxOf(maximo, 64 * 1024))
+    abrirPista(origen, MediaFormat.MIMETYPE_AUDIO_OPUS, "Opus") { extractor, buffer, formato ->
+      val cabecera = csd0(formato) ?: throw IllegalStateException("Sin cabecera")
       FileOutputStream(destino.fileDescriptor).buffered(64 * 1024).use { salida ->
-        EscritorOpus(salida, cabecera, etiquetas, caratula).use { escritor ->
-          while (true) {
-            buffer.clear()
-            val n = extractor.readSampleData(buffer, 0)
-            if (n < 0) break
-            val paquete = ByteArray(n)
-            buffer.get(paquete, 0, n)
-            escritor.escribir(paquete)
-            extractor.advance()
-          }
-        }
+        EscritorOpus(salida, cabecera, etiquetas, caratula).use { escritor -> extractor.cadaMuestra(buffer) { n -> escritor.escribir(ByteArray(n).also { buffer.get(it) }) } }
       }
-    } finally {
-      extractor.release()
     }
   }
 
@@ -299,55 +276,47 @@ internal class DesdeYouTube(
   private fun pasarAM4a(origen: File, destino: ParcelFileDescriptor, etiquetas: List<Pair<String, String>>, caratula: ImagenDeCaratula?, kbps: Int) {
     val tamanos = ArrayList<Int>(16_384)
     val tiempos = ArrayList<Long>(16_384)
-    val (formato, pista) = abrirAac(origen) { extractor, buffer ->
-      while (true) {
-        buffer.clear()
-        val n = extractor.readSampleData(buffer, 0)
-        if (n < 0) break
-        tamanos += n
-        tiempos += extractor.sampleTime
-        extractor.advance()
+    val (formato, pista) =
+      abrirPista(origen, MediaFormat.MIMETYPE_AUDIO_AAC, "AAC") { extractor, buffer, _ ->
+        extractor.cadaMuestra(buffer) { n ->
+          tamanos += n
+          tiempos += extractor.sampleTime
+        }
       }
-    }
     check(tamanos.isNotEmpty()) { "No llegó audio" }
     val frecuencia = formato.getInteger(MediaFormat.KEY_SAMPLE_RATE)
     val canales = formato.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-    val configuracion = formato.getByteBuffer("csd-0")?.let { b -> ByteArray(b.remaining()).also { b.duplicate().get(it) } } ?: throw IllegalStateException("Sin configuración")
+    val configuracion = csd0(formato) ?: throw IllegalStateException("Sin configuración")
     val duraciones = duracionesDeTramas(tiempos, frecuencia)
     FileOutputStream(destino.fileDescriptor).buffered(64 * 1024).use { salida ->
       EscritorM4a(salida, configuracion, frecuencia, canales, tamanos.toIntArray(), duraciones, etiquetas, caratula, kbps).use { escritor ->
-        abrirAac(origen, pista) { extractor, buffer ->
-          while (true) {
-            buffer.clear()
-            val n = extractor.readSampleData(buffer, 0)
-            if (n < 0) break
-            val trama = ByteArray(n)
-            buffer.get(trama, 0, n)
-            escritor.escribir(trama)
-            extractor.advance()
-          }
+        abrirPista(origen, MediaFormat.MIMETYPE_AUDIO_AAC, "AAC", pista) { extractor, buffer, _ ->
+          extractor.cadaMuestra(buffer) { n -> escritor.escribir(ByteArray(n).also { buffer.get(it) }) }
         }
       }
     }
   }
 
-  /** Abre la pista de AAC de [origen] y la lee con [leer]; devuelve su formato y cuál es. */
-  private fun abrirAac(origen: File, ya: Int? = null, leer: (MediaExtractor, ByteBuffer) -> Unit): Pair<MediaFormat, Int> {
+  /** Abre la pista [mime] de [origen] (la número [ya], si se sabe) y la lee con [leer]; devuelve su formato y cuál es. */
+  private fun abrirPista(origen: File, mime: String, nombre: String, ya: Int? = null, leer: (MediaExtractor, ByteBuffer, MediaFormat) -> Unit): Pair<MediaFormat, Int> {
     val extractor = MediaExtractor()
     try {
       extractor.setDataSource(origen.path)
       val pista =
-        ya ?: (0 until extractor.trackCount).firstOrNull { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_AUDIO_AAC }
-          ?: throw IllegalStateException("No trae AAC")
+        ya ?: (0 until extractor.trackCount).firstOrNull { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME) == mime }
+          ?: throw IllegalStateException("No trae $nombre")
       val formato = extractor.getTrackFormat(pista)
       extractor.selectTrack(pista)
       val maximo = if (formato.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) formato.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE) else 0
-      leer(extractor, ByteBuffer.allocateDirect(maxOf(maximo, 64 * 1024)))
+      leer(extractor, ByteBuffer.allocateDirect(maxOf(maximo, 64 * 1024)), formato)
       return formato to pista
     } finally {
       extractor.release()
     }
   }
+
+  /** La cabecera (Opus) o la configuración (AAC) que Android trae como «csd-0». */
+  private fun csd0(formato: MediaFormat): ByteArray? = formato.getByteBuffer("csd-0")?.let { b -> ByteArray(b.remaining()).also { b.duplicate().get(it) } }
 
   /**
    * La imagen del video, cuadrada y de 720 como mucho, como las carátulas de un disco. Las de
@@ -389,5 +358,16 @@ internal class DesdeYouTube(
     const val CARATULA = 720
     const val PAUSAS = 2
     const val INTENTOS_DE_LEER = 3
+  }
+}
+
+/** Cada muestra de la pista elegida, en orden: [hacer] recibe cuántos bytes dejó en [buffer]. */
+private inline fun MediaExtractor.cadaMuestra(buffer: ByteBuffer, hacer: (Int) -> Unit) {
+  while (true) {
+    buffer.clear()
+    val n = readSampleData(buffer, 0)
+    if (n < 0) return
+    hacer(n)
+    advance()
   }
 }

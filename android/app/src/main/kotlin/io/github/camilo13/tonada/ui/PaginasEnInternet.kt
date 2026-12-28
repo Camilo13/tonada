@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -150,7 +149,6 @@ fun LazyListScope.mientras(estado: Traido<*>, reintentar: () -> Unit, trayendo: 
 }
 
 /** Arriba de una página de internet: la carátula, qué es, el nombre, de dónde sale y los botones. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CabeceraEnInternet(tipo: String, titulo: String, sub: String?, arte: @Composable (Modifier) -> Unit, botones: @Composable () -> Unit) {
   Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
@@ -187,11 +185,7 @@ private fun BotonGuardarLasQueFaltan(filas: List<FilaDeInternet>) {
   if (faltan == 0) return
   val acciones = LocalAcciones.current
   val importador = LocalContext.current.contenedor.importador
-  TextButton(onClick = { guardarLasQueFaltan(importador, acciones, filas) }) {
-    Icon(Iconos.descargar, null, Modifier.size(18.dp))
-    Spacer(Modifier.width(6.dp))
-    Text(if (faltan == 1) "La que no tengo" else "Las $faltan que no tengo")
-  }
+  BotonLasQueNoTengo(faltan) { guardarLasQueFaltan(importador, acciones, filas) }
 }
 
 /** El botón de volver de arriba, sobre el color de la página. */
@@ -312,7 +306,7 @@ fun PantallaRincon(vista: Vista, nombre: String, consulta: String, margen: Paddi
         }
         if (filas.isNotEmpty()) {
           item(key = "t-canciones") {
-            SeccionConLinea("Canciones", "De muchos artistas, de YouTube Music", verTodas = if (todas || filas.size <= POCAS_EN_PAGINA) null else ({ todas = true })) {}
+            Seccion("Canciones", "De muchos artistas, de YouTube Music", verTodas = if (todas || filas.size <= POCAS_EN_PAGINA) null else ({ todas = true })) {}
           }
           filasDeInternet("r", if (todas) filas else filas.take(POCAS_EN_PAGINA), estado.idActual, fraccion, { i -> sonar.sonar(lista(filas), i, nombre) }, alBoton)
         }
@@ -413,7 +407,7 @@ fun PantallaArtistaDeInternet(vista: Vista, nombre: String, margen: PaddingValue
       if (pagina != null) {
         if (filas.isNotEmpty()) {
           item(key = "t-canciones") {
-            SeccionConLinea("Canciones", "Las que no tienes, primero", verTodas = if (todas || filas.size <= POCAS_EN_PAGINA) null else ({ todas = true })) {}
+            Seccion("Canciones", "Las que no tienes, primero", verTodas = if (todas || filas.size <= POCAS_EN_PAGINA) null else ({ todas = true })) {}
           }
           filasDeInternet("a", if (todas) filas else filas.take(POCAS_EN_PAGINA), estado.idActual, fraccion, { i -> sonar.sonar(lista(filas), i, titulo) }, alBoton)
         }
@@ -512,7 +506,7 @@ fun PantallaListaDeInternet(vista: Vista, ruta: Ruta.ListaDeInternet, margen: Pa
 private fun textoDeListaCompartida(motivo: Motivo): String = if (motivo == Motivo.NO_SE_PUEDE) LISTA_QUE_NO_SE_VE else textoNoSeBusco(motivo)
 
 @Composable
-private fun BotonLasQueNoTengo(faltan: Int, habilitado: Boolean, alTocar: () -> Unit) {
+private fun BotonLasQueNoTengo(faltan: Int, habilitado: Boolean = true, alTocar: () -> Unit) {
   TextButton(enabled = habilitado, onClick = alTocar) {
     Icon(Iconos.descargar, null, Modifier.size(18.dp))
     Spacer(Modifier.width(6.dp))
@@ -582,23 +576,16 @@ fun PantallaDeSpotify(vista: Vista, ruta: Ruta.DeSpotify, margen: PaddingValues)
           // Las que tienes en otra versión no cuentan: su ⬇ sigue ahí por si quieren la de Spotify.
           val faltan = filas.count { it.estado == EstadoEnInternet.PARA_GUARDAR && it.otra == null }
           if (d != null && faltan > 0) {
-            TextButton(
-              enabled = !creandoLista,
-              onClick = {
-                creandoLista = true
-                alcance.launch {
-                  try {
-                    val otras = filas.mapNotNull { f -> f.otra?.let { o -> cancionDeSpotify(f.cancion.id)?.let { it to o.id } } }.toMap()
-                    guardarComoLista(d.nombre, faltan, vista, contenedor.biblioteca, acciones) { lista -> importador.guardarDeSpotify(d.canciones, lista, otras) }
-                  } finally {
-                    creandoLista = false
-                  }
+            BotonLasQueNoTengo(faltan, habilitado = !creandoLista) {
+              creandoLista = true
+              alcance.launch {
+                try {
+                  val otras = filas.mapNotNull { f -> f.otra?.let { o -> cancionDeSpotify(f.cancion.id)?.let { it to o.id } } }.toMap()
+                  guardarComoLista(d.nombre, faltan, vista, contenedor.biblioteca, acciones) { lista -> importador.guardarDeSpotify(d.canciones, lista, otras) }
+                } finally {
+                  creandoLista = false
                 }
-              },
-            ) {
-              Icon(Iconos.descargar, null, Modifier.size(18.dp))
-              Spacer(Modifier.width(6.dp))
-              Text(if (faltan == 1) "La que no tengo" else "Las $faltan que no tengo")
+              }
             }
           }
         }
@@ -610,13 +597,8 @@ fun PantallaDeSpotify(vista: Vista, ruta: Ruta.DeSpotify, margen: PaddingValues)
         val suena = estado.idActual
         val estaSonando = suena != null && (suena == f.tuya?.id || suena == f.otra?.id || (video != null && suena == idEnLinea(video)))
         FilaEnInternet(f, estaSonando, { bajada?.fraccion }, { sonar.sonarDeSpotify(conLasTuyas(), i, origen, buscar) }) {
-          when (f.estado) {
-            EstadoEnInternet.PARA_GUARDAR -> porId[f.cancion.id]?.let { importador.guardarDeSpotify(listOf(it)) }
-            EstadoEnInternet.EN_FILA,
-            EstadoEnInternet.BAJANDO -> importador.quitarDeFila(f.cancion.id)
-            EstadoEnInternet.GUARDADA,
-            EstadoEnInternet.YA_LA_TIENES -> Unit
-          }
+          // Las de Spotify se guardan con su nombre y su artista de Spotify.
+          if (f.estado == EstadoEnInternet.PARA_GUARDAR) porId[f.cancion.id]?.let { importador.guardarDeSpotify(listOf(it)) } else alBotonDeInternet(importador, f)
         }
       }
       if (d != null && enlace.tipo == TipoDeSpotify.LISTA) item(key = "megusta") { Nota(COMO_TRAER_ME_GUSTA) }

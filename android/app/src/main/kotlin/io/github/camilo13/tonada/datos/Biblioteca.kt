@@ -25,7 +25,7 @@ import java.util.UUID
  * segundo plano cada vez que cambia algo en la base, y la pantalla solo lo dibuja.
  */
 class Vista(
-  /** Las que se pueden oír, en el orden de la web: las recién llegadas primero. */
+  /** Las que se pueden oír: las recién llegadas primero. */
   val canciones: List<Cancion>,
   val porTitulo: List<Cancion>,
   val artistas: List<Grupo>,
@@ -79,7 +79,6 @@ class Vista(
 class Biblioteca(
   private val contexto: Context,
   private val base: BaseTonada,
-  private val preferencias: Preferencias,
   alcance: CoroutineScope,
 ) {
   private val canciones = base.canciones()
@@ -113,7 +112,6 @@ class Biblioteca(
           }
         val fusion = fusionar(canciones.todasAhora(), archivos) { UUID.randomUUID().toString() }
         if (!fusion.vacia) canciones.sincronizar(fusion.antes, fusion.despues)
-        traerFavoritasDeLaEtapa1()
         sincronizada = true
       }
     }
@@ -173,13 +171,9 @@ class Biblioteca(
   suspend fun editarCancion(id: String, titulo: String, artista: String, album: String?) =
     canciones.editar(id, titulo, artista, album)
 
-  // ---------- Listas, como en js/biblioteca.js ----------
+  // ---------- Listas ----------
 
-  suspend fun crearLista(nombre: String): Lista {
-    val l = Lista(UUID.randomUUID().toString(), nombre, System.currentTimeMillis())
-    listas.crear(l)
-    return l
-  }
+  suspend fun crearLista(nombre: String): Lista = Lista(UUID.randomUUID().toString(), nombre, System.currentTimeMillis()).also { listas.crear(it) }
 
   suspend fun renombrarLista(id: String, nombre: String) = listas.renombrar(id, nombre)
 
@@ -190,14 +184,6 @@ class Biblioteca(
   suspend fun agregarALista(id: String, ids: List<String>): Int = listas.agregar(id, ids)
 
   suspend fun quitarDeLista(id: String, cancionId: String) = listas.quitar(id, cancionId)
-
-  /** La Etapa 1 guardaba los ♥ aparte, por número de MediaStore. Se pasan a la base una sola vez. */
-  private suspend fun traerFavoritasDeLaEtapa1() {
-    val numeros = preferencias.favoritasViejas()
-    if (numeros.isEmpty()) return
-    canciones.marcarFavoritasPorNumero(numeros.toList(), System.currentTimeMillis())
-    preferencias.olvidarFavoritasViejas()
-  }
 
   private companion object {
     const val TAG = "Biblioteca"

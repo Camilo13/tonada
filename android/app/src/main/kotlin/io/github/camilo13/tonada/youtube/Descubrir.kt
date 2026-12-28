@@ -4,13 +4,10 @@ import io.github.camilo13.tonada.reglas.artistaDeCanal
 import io.github.camilo13.tonada.reglas.artistaDeLasCanciones
 import io.github.camilo13.tonada.reglas.nombreDeLista
 import io.github.camilo13.tonada.reglas.tituloParaMostrar
-import java.io.IOException
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
 import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
-import org.schabi.newpipe.extractor.exceptions.ExtractionException
-import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.search.SearchInfo
@@ -98,15 +95,11 @@ class Descubrir(conexion: ConexionHttp = ConexionHttp()) {
     pedir { SearchInfo.getInfo(ServiceList.YouTube, ServiceList.YouTube.searchQHFactory.fromQuery(texto.trim(), listOf(filtro), "")).relatedItems }
 
   private fun <T> pedir(hacer: () -> T): T =
-    try {
-      hacer()
-    } catch (e: ReCaptchaException) {
-      throw NoSePudo(Motivo.ROBOT, e)
-    } catch (e: ContentNotAvailableException) {
-      throw NoSePudo(Motivo.NO_SE_PUEDE, e)
-    } catch (e: ExtractionException) {
-      throw NoSePudo(Motivo.CAMBIO, e)
-    } catch (e: IOException) {
-      throw NoSePudo(Motivo.SIN_INTERNET, e)
+    deNewPipe {
+      try {
+        hacer()
+      } catch (e: ContentNotAvailableException) {
+        throw NoSePudo(Motivo.NO_SE_PUEDE, e)
+      }
     }
 }

@@ -7,7 +7,7 @@ import org.junit.Test
 
 class ApagadoYModoTest {
   @Test
-  fun `el boton de aleatorio dice lo mismo que la web`() {
+  fun `el boton de aleatorio dice lo de siempre`() {
     assertEquals(Modo.ALEATORIO to "Aleatorio", Modo.EN_ORDEN.alTocarAleatorio())
     assertEquals(Modo.EN_ORDEN to "En orden", Modo.ALEATORIO.alTocarAleatorio())
     assertEquals(Modo.ALEATORIO to "Aleatorio. Repetir se apagó", Modo.REPETIR_TODO.alTocarAleatorio())
