@@ -75,6 +75,7 @@ import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -90,6 +91,7 @@ import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
 
 /**
  * Un video de YouTube que ya estaba: [enlace] para bajarlo igual, [titulo] el del video.
@@ -279,8 +281,58 @@ class Importador(
 
   @Volatile private var trabajoDeYouTube: Job? = null
 
+  /**
+   * Lo compartido, lo de Buscar y lo de la fila, de a uno y en el orden en que llega: la espera
+   * por [turno] empieza aquí mismo (UNDISPATCHED), así que «Las que no tengo» quedan en el orden de
+   * Spotify; el trabajo sigue fuera del hilo principal. Un álbum o una lista de Spotify no espera
+   * a las bajadas: solo abre su página.
+   */
   fun recibir(pedido: Pedido) {
-    alcance.launch(Dispatchers.IO) { turno.withLock { procesar(pedido) } }
+    val texto = pedido.texto
+    if (texto != null && !pedido.desdeBuscar && idDeVideo(texto) == null) {
+      val enlace = enlaceDeSpotify(texto)
+      if (enlace != null && enlace.tipo != TipoDeSpotify.CANCION) {
+        canal.trySend(Evento.AbrirDeSpotify(enlace))
+        return
+      }
+      val corto = if (enlace == null) enlaceCortoDeSpotify(texto) else null
+      if (corto != null) {
+        alcance.launch(Dispatchers.IO) { seguirCorto(corto, pedido) }
+        return
+      }
+    }
+    alcance.launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
+      turno.withLock {
+        // Ya en la fila del candado: lo demás, en el hilo de IO.
+        yield()
+        procesar(pedido)
+      }
+    }
+  }
+
+  /** Un enlace corto de Spotify: se sigue sin esperar a las bajadas; una canción pasa a la fila de siempre. */
+  private suspend fun seguirCorto(corto: String, pedido: Pedido) {
+    val enlace =
+      try {
+        runInterruptible { contexto.contenedor.spotify.seguir(corto) }
+      } catch (e: NoSePudo) {
+        val aviso =
+          when (e.motivo) {
+            Motivo.SIN_INTERNET -> sinInternet(null)
+            Motivo.LENTA -> muyLenta(null)
+            Motivo.NO_SE_PUEDE -> SPOTIFY_NO_LA_TIENE
+            Motivo.ROBOT,
+            Motivo.CAMBIO -> SPOTIFY_CAMBIO
+          }
+        val otraVez = pedido.texto.takeIf { e.motivo == Motivo.SIN_INTERNET || e.motivo == Motivo.LENTA }
+        canal.trySend(Evento.Listo(aviso, 12_000, null, false, reintentar = otraVez))
+        return
+      }
+    when {
+      enlace == null -> canal.trySend(Evento.Listo(NO_ES_UN_ENLACE, 8_000, null, false))
+      enlace.tipo == TipoDeSpotify.CANCION -> recibir(pedido.copy(texto = enlaceDeCancionDeSpotify(enlace.id)))
+      else -> canal.trySend(Evento.AbrirDeSpotify(enlace))
+    }
   }
 
   /** El botón «Cancelar» de la tarjeta y de la notificación. */
@@ -370,25 +422,8 @@ class Importador(
       bajar(texto, video, video, null, forzar, desdeBuscar)
       return
     }
-    val enlace =
-      enlaceDeSpotify(texto)
-        ?: enlaceCortoDeSpotify(texto)?.let { corto ->
-          try {
-            runInterruptible(Dispatchers.IO) { contexto.contenedor.spotify.seguir(corto) }
-          } catch (e: NoSePudo) {
-            val aviso =
-              when (e.motivo) {
-                Motivo.SIN_INTERNET -> sinInternet(null)
-                Motivo.LENTA -> muyLenta(null)
-                Motivo.NO_SE_PUEDE -> SPOTIFY_NO_LA_TIENE
-                Motivo.ROBOT,
-                Motivo.CAMBIO -> SPOTIFY_CAMBIO
-              }
-            val otraVez = texto.takeIf { e.motivo == Motivo.SIN_INTERNET || e.motivo == Motivo.LENTA }
-            canal.trySend(Evento.Listo(aviso, 12_000, null, false, reintentar = otraVez))
-            return
-          }
-        }
+    // Los cortos y los álbumes y listas ya los vio [recibir].
+    val enlace = enlaceDeSpotify(texto)
     when {
       enlace == null -> canal.trySend(Evento.Listo(NO_ES_UN_ENLACE, 8_000, null, false))
       enlace.tipo == TipoDeSpotify.CANCION -> bajar(texto, idDeSpotify(enlace.id), null, enlace.id, forzar, desdeBuscar)

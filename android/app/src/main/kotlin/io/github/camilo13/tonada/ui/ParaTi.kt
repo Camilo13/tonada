@@ -79,6 +79,7 @@ import io.github.camilo13.tonada.reglas.idEnLinea
 import io.github.camilo13.tonada.reglas.letraDe
 import io.github.camilo13.tonada.reglas.plural
 import io.github.camilo13.tonada.reglas.textoNoSeBusco
+import io.github.camilo13.tonada.reproductor.ColaQueCrece
 import io.github.camilo13.tonada.reproductor.comoItem
 import io.github.camilo13.tonada.youtube.CancionDeSpotify
 import io.github.camilo13.tonada.youtube.EnInternet
@@ -108,7 +109,7 @@ private val OSCURO = Color(0xFF15171C)
  * solo para Wi-Fi, suenan las tuyas o se dice por qué no suena.
  */
 @Stable
-class SonarEnLinea internal constructor(private val acciones: Acciones, private val alcance: CoroutineScope, private val preferencias: Preferencias) {
+class SonarEnLinea internal constructor(private val acciones: Acciones, private val alcance: CoroutineScope, private val preferencias: Preferencias, private val cola: ColaQueCrece) {
   internal var red = Red()
   internal var ajustes = AjustesEnLinea()
   internal var pendiente by mutableStateOf<(() -> Unit)?>(null)
@@ -134,14 +135,14 @@ class SonarEnLinea internal constructor(private val acciones: Acciones, private 
   /**
    * Lo de una página de Spotify ([lista]: cada una con la tuya, si la tienes), desde [desde]: las
    * tuyas suenan del celular y las otras se buscan en YouTube Music mientras suena (ver
-   * [Acciones.sonarArmando]). Con datos y solo para Wi-Fi, como [sonar].
+   * [ColaQueCrece]). Con datos y solo para Wi-Fi, como [sonar].
    */
   fun sonarDeSpotify(lista: List<Pair<CancionDeSpotify, Cancion?>>, desde: Int, origen: String, buscar: suspend (CancionDeSpotify) -> EnInternet?) {
     if (lista.isEmpty()) return
     val i = desde.coerceIn(0, lista.lastIndex)
     val desdeAqui = lista.drop(i)
     fun armar(de: List<Pair<CancionDeSpotify, Cancion?>>) =
-      acciones.sonarArmando(de.map { (c, tuya) -> suspend { tuya?.comoItem() ?: buscar(c)?.comoItem() } }, origen) { e -> acciones.decir(textoNoSeBusco(e.motivo), 8_000) }
+      cola.empezar(de.map { (c, tuya) -> suspend { tuya?.comoItem() ?: buscar(c)?.comoItem() } }, origen, { acciones.decir(NINGUNA_EN_YOUTUBE, 6_000) }) { e -> acciones.decir(textoNoSeBusco(e.motivo), 8_000) }
     when (alEscucharEnLinea(red.conDatos, ajustes.conDatos, ajustes.avisado)) {
       AlEscuchar.ESCUCHAR -> armar(desdeAqui)
       AlEscuchar.AVISAR_GASTO -> pendiente = { armar(desdeAqui) }
@@ -173,7 +174,7 @@ fun rememberSonarEnLinea(red: Red): SonarEnLinea {
   val acciones = LocalAcciones.current
   val alcance = rememberCoroutineScope()
   val ajustes by contenedor.preferencias.ajustesEnLinea.collectAsStateWithLifecycle(AjustesEnLinea())
-  val s = remember(acciones) { SonarEnLinea(acciones, alcance, contenedor.preferencias) }
+  val s = remember(acciones) { SonarEnLinea(acciones, alcance, contenedor.preferencias, contenedor.colaQueCrece) }
   SideEffect {
     s.red = red
     s.ajustes = ajustes
@@ -523,3 +524,5 @@ fun LineaSinInternet(texto: String, alTocar: (() -> Unit)? = null) {
     if (alTocar != null) Icon(Iconos.adelante, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.outline)
   }
 }
+
+private const val NINGUNA_EN_YOUTUBE = "No encontré esas canciones en YouTube Music."
