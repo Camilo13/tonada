@@ -11,7 +11,7 @@ import coil3.fetch.ImageFetchResult
 import coil3.key.Keyer
 import coil3.request.Options
 import coil3.size.pxOrElse
-import io.github.camilo13.tonada.reglas.esImagenDeYouTube
+import io.github.camilo13.tonada.reglas.esImagenDeInternet
 import io.github.camilo13.tonada.youtube.ConexionHttp
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +28,7 @@ data class ImagenDeInternet(val url: String)
  */
 class ImagenDeInternetFetcher(private val dato: ImagenDeInternet, private val opciones: Options, private val guardadas: DiskCache?) : Fetcher {
   override suspend fun fetch(): FetchResult {
-    if (!esImagenDeYouTube(dato.url)) throw IOException("No es una imagen de YouTube")
+    if (!esImagenDeInternet(dato.url)) throw IOException("No es una imagen de YouTube ni de Spotify")
     var delCelular = false
     val bytes =
       runInterruptible(Dispatchers.IO) {

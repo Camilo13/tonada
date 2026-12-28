@@ -9,8 +9,8 @@ import coil3.disk.DiskCache
 import io.github.camilo13.tonada.actualizar.Actualizador
 import io.github.camilo13.tonada.avisos.Avisos
 import io.github.camilo13.tonada.datos.BaseTonada
-import io.github.camilo13.tonada.datos.EnYouTube
 import io.github.camilo13.tonada.datos.Biblioteca
+import io.github.camilo13.tonada.datos.EnYouTube
 import io.github.camilo13.tonada.datos.Papelera
 import io.github.camilo13.tonada.datos.Preferencias
 import io.github.camilo13.tonada.datos.Versiones
@@ -28,7 +28,9 @@ import io.github.camilo13.tonada.youtube.CacheEnLinea
 import io.github.camilo13.tonada.youtube.Descubrir
 import io.github.camilo13.tonada.youtube.DireccionesDeAudio
 import io.github.camilo13.tonada.youtube.Guardia
+import io.github.camilo13.tonada.youtube.LectorDeSpotify
 import io.github.camilo13.tonada.youtube.LectorDeYouTube
+import io.github.camilo13.tonada.youtube.SpotifyEnYouTube
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -89,24 +91,33 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
   /** Las páginas de Explorar, guardadas un día en la memoria. */
   val explorar by lazy { Explorar(buscador, descubrir, enPausa = { guardia.pausaHasta() != null }) }
 
+  /** El video de YouTube de tus canciones y de las de Spotify (la tabla en_youtube). */
+  private val idsDeYouTube: IdsDeYouTube by lazy {
+    val tabla = base.enYouTube()
+    object : IdsDeYouTube {
+      override suspend fun de(cancionId: String) = tabla.de(cancionId)
+
+      override suspend fun guardar(e: EnYouTube) = tabla.guardar(e)
+    }
+  }
+
   /** «Para ti» en el Inicio: lo de la última vez al abrir, y se renueva con Wi-Fi cada 12 horas. */
   val inicioEnLinea by lazy {
-    val tabla = base.enYouTube()
-    val ids =
-      object : IdsDeYouTube {
-        override suspend fun de(cancionId: String) = tabla.de(cancionId)
-
-        override suspend fun guardar(e: EnYouTube) = tabla.guardar(e)
-      }
-    InicioEnLinea(File(filesDir, "inicio.json"), Recomendador(FuentesDeYouTube(buscador, descubrir), ids), alcance, enPausa = { guardia.pausaHasta() != null })
+    InicioEnLinea(File(filesDir, "inicio.json"), Recomendador(FuentesDeYouTube(buscador, descubrir), idsDeYouTube), alcance, enPausa = { guardia.pausaHasta() != null })
   }
+
+  /** Lo que llega compartido desde Spotify: su página pública, sin cuenta. */
+  val spotify by lazy { LectorDeSpotify() }
+
+  /** Cada canción de Spotify en YouTube Music, buscada una vez y recordada. */
+  val spotifyEnYouTube by lazy { SpotifyEnYouTube({ buscador.buscar(it).canciones }, idsDeYouTube, enPausa = { guardia.pausaHasta() != null }) }
 
   /** Lo que sonó en línea, guardado un tiempo (hasta 150 MB): volver a oírlo no gasta internet. */
   val cacheEnLinea by lazy { CacheEnLinea(this) }
   val actualizador by lazy { Actualizador(this, Versiones(), preferencias, avisos) }
 
   // Las carátulas de tu música salen de los archivos del celular. De internet solo se bajan las
-  // de Buscar, el Inicio y Explorar, y solo de los servidores de imágenes de YouTube; se guardan
+  // de Buscar, el Inicio y Explorar, y solo de los servidores de imágenes de YouTube (y las carátulas de Spotify); se guardan
   // hasta 30 MB.
   override fun newImageLoader(context: PlatformContext): ImageLoader =
     ImageLoader.Builder(context)

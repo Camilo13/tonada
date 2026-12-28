@@ -1,5 +1,6 @@
 package io.github.camilo13.tonada.reglas
 
+import io.github.camilo13.tonada.youtube.CancionDeSpotify
 import io.github.camilo13.tonada.youtube.Motivo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -74,18 +75,27 @@ class EnInternetTest {
     assertEquals(emptyList<EnFila>(), filaDeTexto(""))
     // Ids raros, líneas sin nombre y repetidas no pasan.
     assertEquals(listOf(EnFila("jNQXAC9IVRw", "a")), filaDeTexto("corto\tx\njNQXAC9IVRw\ta\njNQXAC9IVRw\tb\ndQw4w9WgXcQ\t  "))
+    // Las de Spotify, con sus artistas, su duración y la lista de Tonada donde van.
+    val sp = CancionDeSpotify("23XDZWXMOiRrm0qoKXCPbf", "Peli De Terror", listOf("Køddy G", "THE FAVORITES"), 162_857)
+    val conSpotify = listOf(EnFila("sp:23XDZWXMOiRrm0qoKXCPbf", "Peli De Terror", sp, "lista-1"), EnFila("sp:4ahIZE1DJMjXcbw2DbXn3l", "Vuelve", sp.copy(id = "4ahIZE1DJMjXcbw2DbXn3l", titulo = "Vuelve", artistas = listOf("Anuel AA"))), EnFila("jNQXAC9IVRw", "Me at the zoo"))
+    assertEquals(conSpotify, filaDeTexto(filaComoTexto(conSpotify)))
+    assertEquals(emptyList<EnFila>(), filaDeTexto("sp:corto\tX\t\t1\t"))
   }
 
   @Test
   fun `solo se bajan imagenes de YouTube por https`() {
-    assertTrue(esImagenDeYouTube("https://yt3.googleusercontent.com/abc=w240-h240-l90-rj"))
-    assertTrue(esImagenDeYouTube("https://lh3.googleusercontent.com/abc"))
-    assertTrue(esImagenDeYouTube("https://i.ytimg.com/vi/abc/hqdefault.jpg"))
-    assertTrue(esImagenDeYouTube("https://yt3.ggpht.com/abc"))
-    assertFalse(esImagenDeYouTube("http://i.ytimg.com/vi/abc/hqdefault.jpg"))
-    assertFalse(esImagenDeYouTube("https://ytimg.com.otro.co/x.jpg"))
-    assertFalse(esImagenDeYouTube("https://noytimg.com/x.jpg"))
-    assertFalse(esImagenDeYouTube("no es un enlace"))
+    assertTrue(esImagenDeInternet("https://yt3.googleusercontent.com/abc=w240-h240-l90-rj"))
+    assertTrue(esImagenDeInternet("https://lh3.googleusercontent.com/abc"))
+    assertTrue(esImagenDeInternet("https://i.ytimg.com/vi/abc/hqdefault.jpg"))
+    assertTrue(esImagenDeInternet("https://yt3.ggpht.com/abc"))
+    assertFalse(esImagenDeInternet("http://i.ytimg.com/vi/abc/hqdefault.jpg"))
+    assertFalse(esImagenDeInternet("https://ytimg.com.otro.co/x.jpg"))
+    assertFalse(esImagenDeInternet("https://noytimg.com/x.jpg"))
+    assertFalse(esImagenDeInternet("no es un enlace"))
+    // Las carátulas de lo que llega de Spotify.
+    assertTrue(esImagenDeInternet("https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e0215ebbedaacef61af244262a8"))
+    assertTrue(esImagenDeInternet("https://i.scdn.co/image/ab67706f00000002512e17443a8a365711235369"))
+    assertFalse(esImagenDeInternet("https://scdn.co.otro.com/image/x"))
   }
 
   @Test

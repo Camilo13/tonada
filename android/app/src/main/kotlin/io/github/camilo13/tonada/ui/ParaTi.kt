@@ -78,7 +78,9 @@ import io.github.camilo13.tonada.reglas.estadoEnInternet
 import io.github.camilo13.tonada.reglas.idEnLinea
 import io.github.camilo13.tonada.reglas.letraDe
 import io.github.camilo13.tonada.reglas.plural
+import io.github.camilo13.tonada.reglas.textoNoSeBusco
 import io.github.camilo13.tonada.reproductor.comoItem
+import io.github.camilo13.tonada.youtube.CancionDeSpotify
 import io.github.camilo13.tonada.youtube.EnInternet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -129,6 +131,26 @@ class SonarEnLinea internal constructor(private val acciones: Acciones, private 
   private fun ya(lista: List<Pair<EnInternet, Cancion?>>, desde: Int, origen: String) =
     acciones.reproducirItems(lista.map { (e, tuya) -> tuya?.comoItem() ?: e.comoItem() }, desde, origen)
 
+  /**
+   * Lo de una página de Spotify ([lista]: cada una con la tuya, si la tienes), desde [desde]: las
+   * tuyas suenan del celular y las otras se buscan en YouTube Music mientras suena (ver
+   * [Acciones.sonarArmando]). Con datos y solo para Wi-Fi, como [sonar].
+   */
+  fun sonarDeSpotify(lista: List<Pair<CancionDeSpotify, Cancion?>>, desde: Int, origen: String, buscar: suspend (CancionDeSpotify) -> EnInternet?) {
+    if (lista.isEmpty()) return
+    val i = desde.coerceIn(0, lista.lastIndex)
+    val desdeAqui = lista.drop(i)
+    fun armar(de: List<Pair<CancionDeSpotify, Cancion?>>) =
+      acciones.sonarArmando(de.map { (c, tuya) -> suspend { tuya?.comoItem() ?: buscar(c)?.comoItem() } }, origen) { e -> acciones.decir(textoNoSeBusco(e.motivo), 8_000) }
+    when (alEscucharEnLinea(red.conDatos, ajustes.conDatos, ajustes.avisado)) {
+      AlEscuchar.ESCUCHAR -> armar(desdeAqui)
+      AlEscuchar.AVISAR_GASTO -> pendiente = { armar(desdeAqui) }
+      AlEscuchar.SOLO_CON_WIFI ->
+        if (lista[i].second != null) armar(desdeAqui.filter { it.second != null })
+        else acciones.decir(TEXTO_SOLO_CON_WIFI, 6_000, "Ajustes") { acciones.navegador.ir(Ruta.Ajustes) }
+    }
+  }
+
   internal fun escuchar(p: () -> Unit) {
     pendiente = null
     // Primero se anota que ya se preguntó, y después suena (como en Buscar).
@@ -163,14 +185,17 @@ fun rememberSonarEnLinea(red: Red): SonarEnLinea {
 /** Cada una con la tuya, si la tienes. */
 fun conLasTuyas(canciones: List<EnInternet>, tuyas: List<Cancion>): List<Pair<EnInternet, Cancion?>> = canciones.map { it to laTienes(tuyas, it) }
 
-/** Las filas de canciones de internet con su botón ⬇ al día (en la fila, bajando, guardada…). */
+/**
+ * Las filas de canciones de internet con su botón ⬇ al día (en la fila, bajando, guardada…).
+ * [tuyaDe] dice cuál de las tuyas es cada una (las de Spotify se comparan distinto).
+ */
 @Composable
-fun rememberFilas(canciones: List<EnInternet>, tuyas: List<Cancion>): List<FilaDeInternet> {
+fun rememberFilas(canciones: List<EnInternet>, tuyas: List<Cancion>, tuyaDe: (List<Cancion>, EnInternet) -> Cancion? = ::laTienes): List<FilaDeInternet> {
   val importador = LocalContext.current.contenedor.importador
   val guardadas by importador.guardadas.collectAsStateWithLifecycle()
   val bajandoId by importador.bajandoId.collectAsStateWithLifecycle()
   val fila by importador.fila.collectAsStateWithLifecycle()
-  val copias = remember(canciones, tuyas) { canciones.associate { it.id to laTienes(tuyas, it) } }
+  val copias = remember(canciones, tuyas) { canciones.associate { it.id to tuyaDe(tuyas, it) } }
   val enFila = remember(fila) { fila.map { it.id }.toSet() }
   return remember(canciones, copias, guardadas, bajandoId, enFila) {
     canciones.map { e -> FilaDeInternet(e, estadoEnInternet(e.id, copias[e.id] != null, guardadas, bajandoId, enFila), copias[e.id]) }

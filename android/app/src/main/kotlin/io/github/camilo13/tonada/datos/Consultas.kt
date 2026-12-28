@@ -219,6 +219,12 @@ private fun clavesDe(t: String): Set<String> =
  */
 fun parecida(canciones: List<Cancion>, titulo: String, duracionMs: Long): Cancion? = parecidas(canciones, titulo, duracionMs).firstOrNull()
 
+/** Si dos nombres son de la misma canción, como los compara [parecida] (sin mirar la duración). */
+fun mismoNombre(a: String, b: String): Boolean {
+  val claves = clavesDe(a)
+  return claves.isNotEmpty() && clavesDe(b).any { it in claves }
+}
+
 /** Todas las del mismo audio, la de duración más parecida primero. */
 fun parecidas(canciones: List<Cancion>, titulo: String, duracionMs: Long): List<Cancion> {
   val buscadas = clavesDe(titulo)

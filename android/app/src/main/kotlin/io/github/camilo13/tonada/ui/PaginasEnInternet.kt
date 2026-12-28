@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -48,7 +49,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.camilo13.tonada.contenedor
+import io.github.camilo13.tonada.datos.Biblioteca
+import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.Vista
+import io.github.camilo13.tonada.datos.parecida
+import io.github.camilo13.tonada.importar.Importador
 import io.github.camilo13.tonada.inicio.Explorar
 import io.github.camilo13.tonada.inicio.GENEROS
 import io.github.camilo13.tonada.inicio.Mezcla
@@ -59,17 +64,32 @@ import io.github.camilo13.tonada.inicio.cuantasDeCuantos
 import io.github.camilo13.tonada.inicio.esDe
 import io.github.camilo13.tonada.inicio.suscriptores
 import io.github.camilo13.tonada.inicio.tituloDeMezcla
+import io.github.camilo13.tonada.reglas.COMO_TRAER_ME_GUSTA
+import io.github.camilo13.tonada.reglas.EnlaceDeSpotify
 import io.github.camilo13.tonada.reglas.EstadoEnInternet
+import io.github.camilo13.tonada.reglas.MAXIMO_DE_SPOTIFY
+import io.github.camilo13.tonada.reglas.SOLO_LAS_PRIMERAS
+import io.github.camilo13.tonada.reglas.SPOTIFY_CAMBIO
+import io.github.camilo13.tonada.reglas.SPOTIFY_NO_LA_TIENE
+import io.github.camilo13.tonada.reglas.TipoDeSpotify
+import io.github.camilo13.tonada.reglas.cancionDeSpotify
+import io.github.camilo13.tonada.reglas.idDeSpotify
+import io.github.camilo13.tonada.reglas.idEnLinea
 import io.github.camilo13.tonada.reglas.imagenGrande
 import io.github.camilo13.tonada.reglas.normalizar
 import io.github.camilo13.tonada.reglas.plural
 import io.github.camilo13.tonada.reglas.textoNoSeBusco
+import io.github.camilo13.tonada.reglas.tituloParaBuscar
+import io.github.camilo13.tonada.youtube.CancionDeSpotify
+import io.github.camilo13.tonada.youtube.DeSpotify
 import io.github.camilo13.tonada.youtube.EnInternet
 import io.github.camilo13.tonada.youtube.ListaEnInternet
 import io.github.camilo13.tonada.youtube.Motivo
 import io.github.camilo13.tonada.youtube.NoSePudo
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Cómo va lo que se trae para una página de internet. */
 sealed interface Traido<out T> {
@@ -110,13 +130,13 @@ fun <T : Any> rememberTraido(llave: String, hayInternet: Boolean, ya: () -> T?, 
 }
 
 /** Mientras se trae, o por qué no se pudo, con Reintentar. */
-fun LazyListScope.mientras(estado: Traido<*>, reintentar: () -> Unit) {
+fun LazyListScope.mientras(estado: Traido<*>, reintentar: () -> Unit, trayendo: String = "Trayendo de YouTube Music…", textoDeFalla: (Motivo) -> String = ::textoNoSeBusco) {
   when (estado) {
-    Traido.Cargando -> item(key = "cargando") { Cargando("Trayendo de YouTube Music…") }
+    Traido.Cargando -> item(key = "cargando") { Cargando(trayendo) }
     is Traido.Fallo ->
       item(key = "fallo") {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp)) {
-          Text(if (estado.motivo == Motivo.SIN_INTERNET) "Sin internet. Cuando vuelva, se trae solo." else textoNoSeBusco(estado.motivo), color = MaterialTheme.colorScheme.onSurfaceVariant)
+          Text(if (estado.motivo == Motivo.SIN_INTERNET) "Sin internet. Cuando vuelva, se trae solo." else textoDeFalla(estado.motivo), color = MaterialTheme.colorScheme.onSurfaceVariant)
           if (estado.motivo != Motivo.SIN_INTERNET) TextButton(onClick = reintentar) { Text("Reintentar") }
         }
       }
@@ -443,3 +463,118 @@ fun PantallaListaDeInternet(vista: Vista, ruta: Ruta.ListaDeInternet, margen: Pa
 }
 
 private const val POCAS_EN_PAGINA = 6
+
+// ---------- Lo que llega de Spotify ----------
+
+/**
+ * Un álbum o una lista compartida desde Spotify: sus canciones, con las que tienes marcadas. Cada
+ * una se busca en YouTube Music solo al sonar o al guardarla, no al abrir la página.
+ */
+@Composable
+fun PantallaDeSpotify(vista: Vista, ruta: Ruta.DeSpotify, margen: PaddingValues) {
+  val contenedor = LocalContext.current.contenedor
+  val estado = LocalEstado.current
+  val acciones = LocalAcciones.current
+  val alcance = rememberCoroutineScope()
+  val red = rememberRed()
+  val sonar = rememberSonarEnLinea(red)
+  val enlace = EnlaceDeSpotify(TipoDeSpotify.entries.firstOrNull { it.name == ruta.tipo } ?: TipoDeSpotify.LISTA, ruta.id)
+  val (traida, reintentar) = rememberTraido("spotify:${ruta.tipo}:${ruta.id}", red.hayInternet, { null }) { withContext(Dispatchers.IO) { contenedor.spotify.leer(enlace) } }
+  val d = (traida as? Traido.Listo)?.valor
+  val canciones = d?.canciones.orEmpty()
+  val porId = remember(canciones) { canciones.associateBy { idDeSpotify(it.id) } }
+  val enInternet = remember(canciones) { canciones.map { EnInternet(idDeSpotify(it.id), it.titulo, it.artista, it.duracionMs, it.imagen) } }
+  val importador = contenedor.importador
+  val bajada by importador.bajada.collectAsStateWithLifecycle()
+  val filas = rememberFilas(enInternet, vista.canciones, ::laTuyaDeSpotify)
+  val encontradas by contenedor.spotifyEnYouTube.encontradas.collectAsStateWithLifecycle()
+  val tipo = if (enlace.tipo == TipoDeSpotify.ALBUM) "Álbum de Spotify" else "Lista de Spotify"
+  val nombre = d?.nombre ?: tipo
+  val origen = "$tipo «$nombre»"
+  val conLasTuyas = { filas.mapNotNull { f -> porId[f.cancion.id]?.let { it to f.tuya } } }
+  val buscar: suspend (CancionDeSpotify) -> EnInternet? = { contenedor.spotifyEnYouTube.video(it) }
+  // Dos toques seguidos no hacen dos listas.
+  var creandoLista by remember { mutableStateOf(false) }
+  Box(Modifier.fillMaxSize()) {
+    Degradado(nombre)
+    LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = margen) {
+      item(key = "atras") { Volver() }
+      item(key = "cabecera") {
+        CabeceraEnInternet(
+          tipo,
+          nombre,
+          listOfNotNull(d?.de, canciones.takeIf { it.isNotEmpty() }?.let { plural(it.size, "canción", "canciones") }).joinToString(" · ").ifEmpty { null },
+          { CaratulaDeInternet(EnInternet(ruta.id, nombre, d?.de, 0, d?.imagen), it.shadow(16.dp, RoundedCornerShape(8.dp)), RoundedCornerShape(8.dp), grande = true) },
+        ) {
+          BotonEscuchar("Escuchar", canciones.isNotEmpty()) { sonar.sonarDeSpotify(conLasTuyas(), 0, origen, buscar) }
+          BotonAlAzar(habilitado = canciones.isNotEmpty()) { sonar.sonarDeSpotify(conLasTuyas().shuffled(), 0, origen, buscar) }
+          val faltan = filas.count { it.estado == EstadoEnInternet.PARA_GUARDAR }
+          if (d != null && faltan > 0) {
+            TextButton(
+              enabled = !creandoLista,
+              onClick = {
+                creandoLista = true
+                alcance.launch {
+                  try {
+                    guardarListaDeSpotify(d, vista, faltan, contenedor.biblioteca, importador, acciones)
+                  } finally {
+                    creandoLista = false
+                  }
+                }
+              },
+            ) {
+              Icon(Iconos.descargar, null, Modifier.size(18.dp))
+              Spacer(Modifier.width(6.dp))
+              Text(if (faltan == 1) "La que no tengo" else "Las $faltan que no tengo")
+            }
+          }
+        }
+      }
+      mientras(traida, reintentar, "Trayendo de Spotify…", ::textoDeSpotify)
+      if (canciones.size >= MAXIMO_DE_SPOTIFY) item(key = "solo100") { Nota(SOLO_LAS_PRIMERAS) }
+      itemsIndexed(filas, key = { _, f -> f.cancion.id }) { i, f ->
+        val video = cancionDeSpotify(f.cancion.id)?.let { encontradas[it] }
+        val suena = estado.idActual
+        val estaSonando = suena != null && (suena == f.tuya?.id || (video != null && suena == idEnLinea(video)))
+        FilaEnInternet(f, estaSonando, { bajada?.fraccion }, { sonar.sonarDeSpotify(conLasTuyas(), i, origen, buscar) }) {
+          when (f.estado) {
+            EstadoEnInternet.PARA_GUARDAR -> porId[f.cancion.id]?.let { importador.guardarDeSpotify(listOf(it)) }
+            EstadoEnInternet.EN_FILA,
+            EstadoEnInternet.BAJANDO -> importador.quitarDeFila(f.cancion.id)
+            EstadoEnInternet.GUARDADA,
+            EstadoEnInternet.YA_LA_TIENES -> Unit
+          }
+        }
+      }
+      if (d != null && enlace.tipo == TipoDeSpotify.LISTA) item(key = "megusta") { Nota(COMO_TRAER_ME_GUSTA) }
+    }
+  }
+}
+
+/** Cuál de las tuyas es una de Spotify: por el nombre sin lo que agrega Spotify y la duración. */
+private fun laTuyaDeSpotify(tuyas: List<Cancion>, e: EnInternet): Cancion? = parecida(tuyas, tituloParaBuscar(e.titulo), e.duracionMs)
+
+/** Lo que dice la página si no se pudo leer en Spotify. */
+private fun textoDeSpotify(motivo: Motivo): String =
+  when (motivo) {
+    Motivo.NO_SE_PUEDE -> SPOTIFY_NO_LA_TIENE
+    Motivo.CAMBIO -> SPOTIFY_CAMBIO
+    else -> textoNoSeBusco(motivo)
+  }
+
+/**
+ * «Las que no tengo» de una lista de Spotify: van a la fila en el orden de Spotify y quedan en una
+ * lista de Tonada con su nombre (la misma, si ya hay una que se llama así). Las que ya tienes
+ * también entran, cuando les llega el turno, para que el orden sea el de Spotify.
+ */
+private suspend fun guardarListaDeSpotify(d: DeSpotify, vista: Vista, faltan: Int, biblioteca: Biblioteca, importador: Importador, acciones: Acciones) {
+  val lista = vista.listas.firstOrNull { it.lista.nombre == d.nombre }?.lista ?: biblioteca.crearLista(d.nombre)
+  importador.guardarDeSpotify(d.canciones, lista.id)
+  acciones.decir("${plural(faltan, "canción", "canciones")} a la fila. Van quedando en la lista «${lista.nombre}».", 8_000, "Ver lista") { acciones.navegador.ir(Ruta.Lista(lista.id)) }
+}
+
+/** Un texto chico debajo, como las notas de Ajustes. */
+@Composable
+private fun Nota(texto: String) {
+  Text(texto, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+}

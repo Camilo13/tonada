@@ -47,6 +47,9 @@ object Ruta {
   /** Un álbum o una lista de YouTube Music. [tipo] es «Álbum» o «Lista». */
   @Serializable data class ListaDeInternet(val url: String, val nombre: String, val de: String?, val tipo: String) : NavKey
 
+  /** Lo que compartieron desde Spotify: [tipo] es el nombre de un TipoDeSpotify y [id], el de Spotify. */
+  @Serializable data class DeSpotify(val tipo: String, val id: String) : NavKey
+
   const val FAVORITAS = "favoritas"
   const val RECIENTES = "recientes"
   const val MAS = "mas"

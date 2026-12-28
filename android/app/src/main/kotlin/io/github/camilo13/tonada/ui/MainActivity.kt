@@ -416,6 +416,7 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
                 entry<Ruta.Rincon> { PantallaRincon(v, it.nombre, it.consulta, abajo) }
                 entry<Ruta.ArtistaDeInternet> { PantallaArtistaDeInternet(v, it.nombre, abajo) }
                 entry<Ruta.ListaDeInternet> { PantallaListaDeInternet(v, it, abajo) }
+                entry<Ruta.DeSpotify> { PantallaDeSpotify(v, it, abajo) }
               }
             ),
           onBack = { navegador.volver() },
@@ -595,6 +596,12 @@ private fun RecibirCompartido(
           acciones.reproducir(listOf(e.cancion), 0, ORIGEN_COMPARTIDA)
           acciones.reproductorAbierto = true
         }
+        is Evento.AbrirDeSpotify -> {
+          acciones.menu = null
+          acciones.capa = null
+          acciones.reproductorAbierto = false
+          navegador.ir(Ruta.DeSpotify(e.enlace.tipo.name, e.enlace.id))
+        }
         // El avance va en la tarjeta de arriba del reproductor (TarjetaDeBajada).
         is Evento.Bajando ->
           if (e.irAlInicio) {
@@ -617,7 +624,7 @@ private fun RecibirCompartido(
           if (c != null && !e.abrir) {
             avisar(e.texto, e.ms, "Escuchar") { acciones.reproducir(listOf(c), 0, ORIGEN_COMPARTIDA) }
           } else if (enFila != null) {
-            avisar(e.texto, e.ms, "Reintentar") { importador.guardarDeInternet(enFila.id, enFila.titulo) }
+            avisar(e.texto, e.ms, "Reintentar") { importador.volverALaFila(enFila) }
           } else if (otraVez != null) {
             avisar(e.texto, e.ms, "Reintentar") { importador.recibir(Pedido(emptyList(), abrir = false, texto = otraVez)) }
           } else {
