@@ -55,6 +55,16 @@ class VideoTest {
     assertEquals("elGZbcpGzdU", elVideo("El Perdedor", "Aventura", 216_000, deVerdad)?.id)
     // Si la canción es en vivo, el en vivo.
     assertEquals("hgXuduzaTqk", elVideo("El Perdedor (Sold Out At Madison Square Garden)", "Aventura", 239_000, deVerdad)?.id)
+    // Lo que salió en vivo el 2026-12-28 para «Destino Final» (173 s): el oficial de su canal, con la «l».
+    val destino =
+      listOf(
+        v("pwIu-GSvWro", "Yeison Jimenez, Luis Alfonso l Destino Final (Video Oficial)", "Yeison Jimenez", 178),
+        v("KME-QlnhBA0", "DESTINO FINAL (Letra) YEISON JIMENEZ ft LUIS ALFONSO", "SOLO LETRAS", 174),
+        v("RWEhJuptap8", "Adiós Yeison Jimenes l Destino Final Video Oficial", "El Rancho", 178),
+        v("DRQnZum6yfw", "Yeison Jimenez, Luis Alfonso l Destino Final (Audio Oficial)", "Cantinazo Tv", 173),
+        v("cPOkcz_yjSU", "Destino Final - Yeison Jiménez - Luis Alfonso", "El Chupe Musical", 181),
+      )
+    assertEquals("pwIu-GSvWro", elVideo("Destino Final", "Yeison Jimenez", 173_198, destino)?.id)
     // Si la canción es un remix, su video remix sí sirve.
     assertEquals("ggggggggggg", elVideo("Dile al Amor (Remix)", "Aventura", 230_000, listOf(v("ggggggggggg", "Aventura - Dile al Amor (Remix)", "AventuraVEVO", 231)))?.id)
   }

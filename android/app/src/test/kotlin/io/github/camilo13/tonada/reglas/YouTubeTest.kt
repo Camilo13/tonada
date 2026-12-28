@@ -67,6 +67,12 @@ class YouTubeTest {
     assertEquals("Tu Inocencia", nombreDeVideo("Sebastián Yatra - Tu Inocencia | Video Oficial", "Sebastián Yatra").titulo)
     assertEquals("La Bicicleta", nombreDeVideo("Carlos Vives - \"La Bicicleta\" (Lyric Video) [4K]", "Carlos Vives").titulo)
     assertEquals("Canción", nombreDeVideo("Canción (Audio Oficial)", "Alguien").titulo)
+    // La «l» y la «|» como raya entre el artista y la canción (el canal de Yeison Jiménez lo hace así).
+    assertEquals(DesdeNombre("Destino Final", "Yeison Jimenez, Luis Alfonso"), nombreDeVideo("Yeison Jimenez, Luis Alfonso l Destino Final (Video Oficial)", "Yeison Jimenez"))
+    assertEquals(DesdeNombre("Que Tonto Soy", "Yeison Jimenez, Sebastian Ayala"), nombreDeVideo("Yeison Jimenez, Sebastian Ayala l Que Tonto Soy", "Yeison Jimenez"))
+    assertEquals(DesdeNombre("Celos", "Los Fantasmas del Caribe"), nombreDeVideo("Los Fantasmas del Caribe | Celos", "Los Fantasmas del Caribe"))
+    // Una «L» mayúscula no parte nada.
+    assertEquals("Vitamina L Para Ti", nombreDeVideo("Vitamina L Para Ti", "Alguien").titulo)
     assertEquals("Canción En Vivo", nombreDeVideo("Canción En Vivo", "Alguien").titulo)
     // Si solo había adornos, queda el título del video tal cual.
     assertEquals("(Video Oficial)", nombreDeVideo("(Video Oficial)", "Alguien").titulo)
