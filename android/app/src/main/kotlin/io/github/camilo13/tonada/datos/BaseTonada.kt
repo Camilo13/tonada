@@ -1,6 +1,7 @@
 package io.github.camilo13.tonada.datos
 
 import android.content.Context
+import androidx.room3.AutoMigration
 import androidx.room3.Dao
 import androidx.room3.Database
 import androidx.room3.Insert
@@ -101,11 +102,19 @@ interface ListasDao {
  * La base de datos de Tonada. Cada cambio de esquema sube la versión y lleva su migración
  * (el esquema de cada versión queda en app/schemas): nunca se borra la base para empezar de cero.
  */
-@Database(entities = [Cancion::class, Lista::class, ListaCancion::class], version = 1, exportSchema = true)
+@Database(
+  entities = [Cancion::class, Lista::class, ListaCancion::class, EnYouTube::class],
+  version = 2,
+  exportSchema = true,
+  // 2 (Tonada 2.7): la tabla en_youtube, para las mezclas del Inicio. Solo se agrega una tabla.
+  autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 abstract class BaseTonada : RoomDatabase() {
   abstract fun canciones(): CancionesDao
 
   abstract fun listas(): ListasDao
+
+  abstract fun enYouTube(): EnYouTubeDao
 
   companion object {
     fun abrir(contexto: Context): BaseTonada =
