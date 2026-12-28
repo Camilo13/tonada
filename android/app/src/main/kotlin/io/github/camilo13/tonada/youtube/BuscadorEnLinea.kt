@@ -107,23 +107,12 @@ class BuscadorEnLinea(conexion: ConexionHttp = ConexionHttp()) {
     }
 
   private fun canciones(items: List<InfoItem>, tipo: TipoDeBusqueda): List<EnInternet> =
-    items
-      .filterIsInstance<StreamInfoItem>()
-      // De los videos, ni los directos (no tienen fin) ni los «shorts» (no son música para oír).
-      .filter { tipo == TipoDeBusqueda.CANCIONES || (it.streamType == StreamType.VIDEO_STREAM && !it.isShortFormContent && it.duration > 0) }
-      .mapNotNull { item ->
-        val id = idDeVideo(item.url) ?: return@mapNotNull null
-        val imagen = item.thumbnails.maxByOrNull { it.width.toLong() * it.height }?.url?.takeIf { it.startsWith("https://") }
-        EnInternet(
-          id = id,
-          titulo = item.name.trim(),
-          artista = artistaDeCanal(item.uploaderName),
-          duracionMs = item.duration.coerceAtLeast(0) * 1000,
-          imagen = imagen?.let(::imagenMediana),
-        )
-      }
-      .filter { it.titulo.isNotEmpty() }
-      .distinctBy { it.id }
+    cancionesDe(
+      items
+        .filterIsInstance<StreamInfoItem>()
+        // De los videos, ni los directos (no tienen fin) ni los «shorts» (no son música para oír).
+        .filter { tipo == TipoDeBusqueda.CANCIONES || (it.streamType == StreamType.VIDEO_STREAM && !it.isShortFormContent && it.duration > 0) }
+    )
 
   private fun llave(texto: String, tipo: TipoDeBusqueda) = tipo.name + ":" + texto.trim().lowercase()
 
@@ -134,3 +123,24 @@ class BuscadorEnLinea(conexion: ConexionHttp = ConexionHttp()) {
     const val VIGENCIA_MS = 30 * 60 * 1000L
   }
 }
+
+/** Las canciones de una búsqueda, una mezcla o un álbum, como las muestra Tonada. */
+internal fun cancionesDe(items: List<InfoItem>): List<EnInternet> =
+  items
+    .filterIsInstance<StreamInfoItem>()
+    .mapNotNull { item ->
+      val id = idDeVideo(item.url) ?: return@mapNotNull null
+      EnInternet(
+        id = id,
+        titulo = item.name.trim(),
+        artista = artistaDeCanal(item.uploaderName),
+        duracionMs = item.duration.coerceAtLeast(0) * 1000,
+        imagen = imagenDe(item),
+      )
+    }
+    .filter { it.titulo.isNotEmpty() }
+    .distinctBy { it.id }
+
+/** La imagen más grande que trae, de la medida en que se muestra. Solo direcciones seguras. */
+internal fun imagenDe(item: InfoItem): String? =
+  item.thumbnails.maxByOrNull { it.width.toLong() * it.height }?.url?.takeIf { it.startsWith("https://") }?.let(::imagenMediana)

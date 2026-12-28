@@ -115,4 +115,29 @@ class YouTubeEnVivoTest {
     println("Mix: ${mix.titulo} · ${mix.duracionMs / 60_000} min · opus=${mix.audio.opus} ${mix.audio.kbps} kbps, ${mix.audio.bytes} bytes")
     assertTrue(mix.audio.url.startsWith("https://"))
   }
+
+  @Test
+  fun `descubrir trae mezclas, artistas, albumes y listas`() {
+    assumeTrue(System.getenv("TONADA_EN_VIVO") == "1")
+    val d = Descubrir()
+    // «Celos», de Los Fantasmas del Caribe: la radio de YouTube Music trae muchos artistas.
+    val semilla = BuscadorEnLinea().buscar("Los Fantasmas del Caribe Celos").canciones.first()
+    val mezcla = d.mezcla(semilla.id)
+    println("Mezcla de ${semilla.titulo}: ${mezcla.size} canciones de ${mezcla.mapNotNull { it.artista }.distinct().size} artistas")
+    println("  " + mezcla.take(6).joinToString { "${it.titulo} (${it.artista}, ${it.duracionMs / 1000} s, imagen=${it.imagen != null})" })
+    assertTrue(mezcla.size >= 15)
+    assertTrue(mezcla.mapNotNull { it.artista }.distinct().size >= 5)
+    val artistas = d.artistas("Jhonny Rivera")
+    println("Artistas: " + artistas.take(6).joinToString { "${it.nombre} (${it.suscriptores}, imagen=${it.imagen != null})" })
+    assertTrue(artistas.size >= 3)
+    val albumes = d.albumes("Jhonny Rivera")
+    println("Álbumes: " + albumes.take(5).joinToString { "${it.nombre} de ${it.de} (${it.canciones})" })
+    assertTrue(albumes.isNotEmpty())
+    val delAlbum = d.deLista(albumes.first().url)
+    println("Del álbum ${albumes.first().nombre}: ${delAlbum.size} · " + delAlbum.take(3).joinToString { it.titulo })
+    assertTrue(delAlbum.isNotEmpty())
+    val listas = d.listasDeLaGente("cumbia")
+    println("Listas de cumbia: " + listas.take(4).joinToString { "${it.nombre} de ${it.de} (${it.canciones})" })
+    assertTrue(listas.isNotEmpty())
+  }
 }
