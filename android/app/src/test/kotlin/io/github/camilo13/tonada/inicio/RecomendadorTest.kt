@@ -122,6 +122,29 @@ class RecomendadorTest {
         favoritas = emptyList(),
       )
     assertEquals(listOf("Diomedes Díaz", "Rossy War"), artistasTuyos(t))
+    // Las de WhatsApp sin etiqueta no son de ningún artista.
+    val sinEtiqueta = (1..5).map { cancion("w$it", "Audio $it", "Artista desconocido") }
+    assertEquals(listOf("Rossy War"), artistasTuyos(Tuyas(sinEtiqueta + t.canciones.take(2), emptyList(), emptyList())))
+  }
+
+  @Test
+  fun `sin artista la mezcla lleva el nombre de la cancion y se busca sin el artista`() {
+    val c = cancion("w", "Muchachita", "Artista desconocido", veces = 3)
+    val s = semillas(listOf(c, cancion("x", "Otra", "Artista desconocido", veces = 2)), emptyList(), emptyList())
+    assertEquals(2, s.size)
+    assertEquals("Muchachita", nombreDeMezcla(s.first()))
+    assertEquals("Muchachita", consultaDe(c))
+  }
+
+  @Test
+  fun `dos copias que dan el mismo video hacen una sola mezcla`() = runBlocking {
+    val a = cancion("1", "Celos", "Los Fantasmas del Caribe", veces = 9)
+    val b = cancion("2", "Celos", "Fantasmas del Caribe", veces = 8)
+    val tabla = Tabla()
+    tabla.guardar(EnYouTube("1", "celos", 1L))
+    tabla.guardar(EnYouTube("2", "celos", 1L))
+    val p = Recomendador(Falsas(), tabla, reloj = { 5_000L }, respiro = {}).traer(Tuyas(listOf(a, b), listOf(a, b), emptyList()))
+    assertEquals(listOf("celos"), p.mezclas.map { it.video })
   }
 
   @Test

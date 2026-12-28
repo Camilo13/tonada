@@ -6,6 +6,8 @@ import io.github.camilo13.tonada.youtube.BuscadorEnLinea
 import io.github.camilo13.tonada.youtube.Descubrir
 import io.github.camilo13.tonada.youtube.EnInternet
 import io.github.camilo13.tonada.youtube.ListaEnInternet
+import io.github.camilo13.tonada.youtube.Motivo
+import io.github.camilo13.tonada.youtube.NoSePudo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 
@@ -22,7 +24,13 @@ data class PaginaDeArtista(val artista: ArtistaEnInternet?, val canciones: List<
  * Lo de las páginas de Explorar. Cada página se guarda en la memoria un día: volver a ella no le
  * pide nada a YouTube. Cada una son 1 a 3 búsquedas. Lanzan NoSePudo.
  */
-class Explorar(private val buscador: BuscadorEnLinea, private val descubrir: Descubrir, private val reloj: () -> Long = System::currentTimeMillis) {
+class Explorar(
+  private val buscador: BuscadorEnLinea,
+  private val descubrir: Descubrir,
+  /** Si YouTube pidió una pausa (la guardia): entonces no se le pide nada. */
+  private val enPausa: () -> Boolean = { false },
+  private val reloj: () -> Long = System::currentTimeMillis,
+) {
   private class Guardado(val valor: Any, val cuando: Long)
 
   private val memoria =
@@ -40,6 +48,7 @@ class Explorar(private val buscador: BuscadorEnLinea, private val descubrir: Des
   private suspend fun <T : Any> recordado(llave: String, traer: () -> T): T {
     @Suppress("UNCHECKED_CAST")
     (yaTraido(llave) as T?)?.let { return it }
+    if (enPausa()) throw NoSePudo(Motivo.ROBOT)
     val valor = runInterruptible(Dispatchers.IO) { traer() }
     synchronized(memoria) { memoria[llave] = Guardado(valor, reloj()) }
     return valor
@@ -59,7 +68,8 @@ class Explorar(private val buscador: BuscadorEnLinea, private val descubrir: Des
 
   /** Solo las canciones (para Sorpréndeme): una búsqueda, o ninguna si ya se abrió esa página hoy. */
   suspend fun canciones(r: Rincon): List<EnInternet> =
-    (yaTraido(llaveDeRincon(r)) as? PaginaDeRincon)?.canciones ?: runInterruptible(Dispatchers.IO) { buscador.buscar(r.consulta).canciones }
+    (yaTraido(llaveDeRincon(r)) as? PaginaDeRincon)?.canciones
+      ?: if (enPausa()) throw NoSePudo(Motivo.ROBOT) else runInterruptible(Dispatchers.IO) { buscador.buscar(r.consulta).canciones }
 
   private var antes = emptyList<String>()
 

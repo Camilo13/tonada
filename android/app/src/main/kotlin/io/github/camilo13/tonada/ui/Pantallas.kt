@@ -97,7 +97,9 @@ import io.github.camilo13.tonada.reglas.nombreDeVideo
 import io.github.camilo13.tonada.reglas.plural
 import io.github.camilo13.tonada.reglas.textoNoSeBusco
 import io.github.camilo13.tonada.reproductor.comoItem
+import io.github.camilo13.tonada.youtube.Motivo
 import io.github.camilo13.tonada.youtube.NoSePudo
+import kotlin.coroutines.cancellation.CancellationException
 import io.github.camilo13.tonada.youtube.TipoDeBusqueda
 import io.github.camilo13.tonada.youtube.hayRed
 import java.util.Calendar
@@ -172,6 +174,12 @@ fun PantallaInicio(vista: Vista, sinRestriccion: Boolean, margen: PaddingValues)
       } catch (e: NoSePudo) {
         sorpresa = EstadoSorpresa.Nada
         acciones.decir(textoNoSeBusco(e.motivo), 5_000)
+      } catch (e: CancellationException) {
+        throw e
+      } catch (_: RuntimeException) {
+        // NewPipe puede romperse de formas raras cuando YouTube cambia.
+        sorpresa = EstadoSorpresa.Nada
+        acciones.decir(textoNoSeBusco(Motivo.CAMBIO), 5_000)
       }
     }
   }

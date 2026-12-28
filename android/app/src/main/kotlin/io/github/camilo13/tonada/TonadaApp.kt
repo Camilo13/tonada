@@ -87,7 +87,7 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
   val descubrir by lazy { Descubrir() }
 
   /** Las páginas de Explorar, guardadas un día en la memoria. */
-  val explorar by lazy { Explorar(buscador, descubrir) }
+  val explorar by lazy { Explorar(buscador, descubrir, enPausa = { guardia.pausaHasta() != null }) }
 
   /** «Para ti» en el Inicio: lo de la última vez al abrir, y se renueva con Wi-Fi cada 12 horas. */
   val inicioEnLinea by lazy {
