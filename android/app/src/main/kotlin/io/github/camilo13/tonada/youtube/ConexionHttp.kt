@@ -74,9 +74,27 @@ class ConexionHttp : Downloader() {
   /**
    * Un pedazo de un archivo: [desde] y [hasta] incluidos. YouTube baja lento los archivos de
    * una sola vez, así que el audio se pide por trozos, como hacen NewPipe y yt-dlp.
+   *
+   * El servidor del audio casi siempre manda a otro (una o dos veces) antes de responder, y en un
+   * Wi-Fi que pierde paquetes cada salto cuesta un segundo o más. Por eso se recuerda a cuál se
+   * llegó y los pedazos siguientes van directo. Si ese ya no lo acepta, se vuelve una vez a la
+   * dirección de YouTube; si se cortó la red, la próxima vez también.
    */
   fun trozo(url: String, desde: Long, hasta: Long): Pedazo {
-    val conexion = abrir(url, "GET", mapOf("Range" to listOf("bytes=$desde-$hasta")))
+    val directa = desvios.donde(url) ?: return trozoEn(url, url, desde, hasta)
+    try {
+      return trozoEn(directa, url, desde, hasta)
+    } catch (e: CodigoHttp) {
+      desvios.olvidar(url)
+    } catch (e: IOException) {
+      desvios.olvidar(url)
+      throw e
+    }
+    return trozoEn(url, url, desde, hasta)
+  }
+
+  private fun trozoEn(direccion: String, original: String, desde: Long, hasta: Long): Pedazo {
+    val conexion = abrir(direccion, "GET", mapOf("Range" to listOf("bytes=$desde-$hasta")))
     val codigo = conexion.responseCode
     // Un 200 a un pedido desde la mitad manda el archivo desde el principio: se tomaría como si
     // empezara en [desde] y el audio saldría revuelto.
@@ -84,6 +102,8 @@ class ConexionHttp : Downloader() {
       conexion.disconnect()
       throw CodigoHttp(codigo)
     }
+    val llegada = conexion.url.toString()
+    if (llegada != direccion) desvios.recordar(original, llegada)
     return try {
       Pedazo(conexion)
     } catch (e: IOException) {
@@ -168,6 +188,9 @@ class ConexionHttp : Downloader() {
   private companion object {
     const val ESPERA_MS = 30_000
     const val INTENTOS = 3
+
+    /** Para todas las conexiones: el reproductor y la bajada piden lo mismo. */
+    val desvios = Desvios()
 
     /** El mismo navegador que dice ser NewPipe cuando la librería no pide otro. */
     const val AGENTE = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
