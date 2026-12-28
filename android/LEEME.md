@@ -84,6 +84,18 @@ vez o con el play de los audífonos aunque la app esté cerrada.
   porque el muxer de Android no guarda etiquetas ni carátula, y solo escribe Ogg desde Android 10.
   La carátula es la imagen grande de YouTube, cuadrada y de 720 como mucho; en las de 4:3 se
   quitan antes las franjas negras, si las hay.
+- Si el video **solo trae AAC** (pasa con algunas canciones de YouTube Music, como «Destino
+  Final»), `importar/EscritorM4a.kt` escribe un `.m4a` igual, sin volver a codificar: `ftyp`,
+  `moov` con la tabla de tramas (`stsz`, `stts`, `co64`) y las etiquetas de iTunes (©nam, ©ART y
+  `covr`), y `mdat`. `DesdeYouTube.pasarAM4a` lee el audio dos veces: la primera mide cada trama,
+  la segunda la escribe. Hasta la 2.7 eso salía como «YouTube cambió algo».
+- Una **lista o un álbum** compartido (`list=` sin `v=`, `listaDeYouTube` en `reglas/YouTube.kt`)
+  no se baja: `Evento.AbrirListaDeYouTube` abre su página (`PantallaListaDeInternet` sin nombre),
+  que lee `listaCompartida` en `youtube/Descubrir.kt` con `PlaylistInfo` (100 por página, hasta
+  300). Los álbumes (`OLAK5uy_…`) se llaman como el disco y el artista sale del canal o del que
+  más se repite. *Las que no tengo* usa `Importador.guardarEnLista`: las que ya tienes (o su otra
+  versión) entran a la lista sin bajarse (`usar` en la fila, que ahora también se guarda para las
+  de YouTube). Una privada responde `ContentNotAvailableException` y la página lo explica.
 - El nombre: «Artista - Título.opus» en `Música/Tonada`. Se le quita al título «(Video
   Oficial)», «[Letra]» y lo parecido, y al canal «- Topic», «VEVO», «Oficial»
   (`nombreDeVideo`). Si ya la tienes, pregunta antes (ver abajo). El `.opus` lleva `PURL` con
@@ -98,7 +110,8 @@ vez o con el play de los audífonos aunque la app esté cerrada.
 - Avisos: «Agregada a tu música» (con *Escuchar*), sin internet (con *Reintentar*), video privado o con edad, YouTube pidiendo comprobar que no es un
   robot, y «YouTube cambió algo»: ese último es el que sale cuando hay que **subir
   NewPipeExtractor** en `libs.versions.toml` y sacar una versión nueva.
-- Pruebas: `reglas/YouTubeTest.kt` y `importar/EscritorOpusTest.kt` corren siempre.
+- Pruebas: `reglas/YouTubeTest.kt`, `importar/EscritorOpusTest.kt` e `importar/EscritorM4aTest.kt`
+  corren siempre (la de M4A también pasa lo escrito por `ffprobe` y `ffmpeg` si están).
   `youtube/YouTubeEnVivoTest.kt` habla con YouTube de verdad, solo si se pide:
 
   ```bash
@@ -108,6 +121,22 @@ vez o con el play de los audífonos aunque la app esté cerrada.
 - Para R8, `proguard-rules.pro` guarda Rhino (el que corre el JavaScript de YouTube) y lo que
   NewPipeExtractor busca por nombre.
 - NewPipeExtractor es GPL-3.0: por eso Tonada también lo es (`LICENSE` en la raíz).
+
+## Compartir desde Spotify
+
+- De Spotify no se baja nada. `reglas/Spotify.kt` reconoce el enlace (`open.spotify.com/track`,
+  `album`, `playlist`, y el corto `spotify.link`, que se sigue hasta el largo) y
+  `youtube/Spotify.kt` (`LectorDeSpotify`) lee sin cuenta la página pública de Spotify: el
+  nombre, los artistas, la duración y la carátula de cada canción (hasta 100 de una lista).
+- Una canción: si ya la tienes avisa sin buscar; si no, `youtube/SpotifyEnYouTube.kt` busca
+  «artista nombre» en YouTube Music y `laDeYouTube` se queda con la que se llama igual y dura lo
+  mismo (±3 s). Se guarda con el nombre y el artista de Spotify. Lo encontrado se recuerda.
+- Un álbum o una lista abre su página (`ui/PaginasEnInternet.kt`): cada canción se busca cuando le
+  toca sonar; marca «Ya la tienes» o «Tienes otra versión» (`otraVersion`: el mismo nombre y
+  artista aunque dure distinto, hasta 2 minutos, como la del video que bajó Snaptube); *Las que no tengo* guarda las demás y
+  arma una lista con el mismo nombre y orden, donde las que tienes entran sin bajarse.
+- Pruebas: `reglas/SpotifyTest.kt` y `youtube/SpotifyTest.kt` siempre; `youtube/SpotifyEnVivoTest.kt`
+  con `TONADA_EN_VIVO=1`.
 
 ## Buscar en internet
 
@@ -189,6 +218,16 @@ El plan completo está en `PLAN-BUSCAR-EN-INTERNET.md`; esto es la Etapa A (busc
   formato y kbps, tamaño, álbum, carpeta y archivo; *Ver el video* si el `.opus` tiene `PURL`
   (`importar/LectorOpus.kt` lee las etiquetas del Ogg); y «También la tienes»: las otras copias
   (`copiasDe`, con la misma regla que «Ya tienes»), de la más vieja a la más nueva.
+- **Video** en el reproductor grande (`BotonVideo` en `ui/Reproductor.kt`, `ui/VerElVideo.kt`):
+  pausa y abre la app de YouTube. Si la canción tiene su video (en línea, o un `.opus` con `PURL`)
+  y no es de un canal «Topic» (`VideoDeLaCancion.soloTieneAudio`, con el oEmbed de YouTube, que
+  no cuenta como lectura), abre ese en el mismo segundo. Si es solo audio o es tuya sin enlace,
+  busca en `VIDEOS` «artista nombre» y `elVideo` (`reglas/Video.kt`) elige: nada de «Topic»,
+  karaoke, cover, remix y lo parecido (salvo que la canción lo sea), el mismo nombre y artista y
+  ±120 s; primero los del canal del artista o su VEVO, luego el video de verdad antes que el de
+  la letra o uno en vivo, luego el que dura más parecido. El segundo se respeta solo si dura lo
+  mismo (±3 s). Si no encuentra, abre la búsqueda; sin internet y sin enlace, lo avisa. Pruebas:
+  `reglas/VideoTest.kt`, y en vivo `youtube/VideoYListasEnVivoTest.kt`.
 - *Eliminar* en el ⋮ (`ui/Eliminar.kt`, `datos/Papelera.kt`): pregunta antes, copia el archivo a
   `files/papelera/<id>/` con sus datos y después borra el original. Si es de Tonada lo borra
   directo; si es de otra app, Android 11 o más nuevo muestra su ventana de permiso
