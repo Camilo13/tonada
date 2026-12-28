@@ -5,19 +5,27 @@ import android.content.Context
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
 import io.github.camilo13.tonada.actualizar.Actualizador
 import io.github.camilo13.tonada.avisos.Avisos
 import io.github.camilo13.tonada.datos.BaseTonada
+import io.github.camilo13.tonada.datos.EnYouTube
 import io.github.camilo13.tonada.datos.Biblioteca
 import io.github.camilo13.tonada.datos.Papelera
 import io.github.camilo13.tonada.datos.Preferencias
 import io.github.camilo13.tonada.datos.Versiones
 import io.github.camilo13.tonada.importar.Importador
+import io.github.camilo13.tonada.inicio.Explorar
+import io.github.camilo13.tonada.inicio.FuentesDeYouTube
+import io.github.camilo13.tonada.inicio.IdsDeYouTube
+import io.github.camilo13.tonada.inicio.InicioEnLinea
+import io.github.camilo13.tonada.inicio.Recomendador
 import io.github.camilo13.tonada.reglas.Acento
 import io.github.camilo13.tonada.ui.CaratulaFetcher
 import io.github.camilo13.tonada.ui.ImagenDeInternetFetcher
 import io.github.camilo13.tonada.youtube.BuscadorEnLinea
 import io.github.camilo13.tonada.youtube.CacheEnLinea
+import io.github.camilo13.tonada.youtube.Descubrir
 import io.github.camilo13.tonada.youtube.DireccionesDeAudio
 import io.github.camilo13.tonada.youtube.Guardia
 import io.github.camilo13.tonada.youtube.LectorDeYouTube
@@ -26,6 +34,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import okio.Path.Companion.toOkioPath
 
 /**
  * El contenedor de dependencias, hecho a mano: hay una sola base, una sola biblioteca, unas
@@ -74,14 +83,34 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
   /** Lo que se lee de YouTube para escuchar en línea o bajar: una sola vez por canción, mientras sirve. */
   val direcciones by lazy { DireccionesDeAudio(LectorDeYouTube()::leer, guardia, File(cacheDir, "lecturas")) }
 
+  /** Mezclas, artistas, álbumes y listas de YouTube Music, para el Inicio y Explorar. */
+  val descubrir by lazy { Descubrir() }
+
+  /** Las páginas de Explorar, guardadas un día en la memoria. */
+  val explorar by lazy { Explorar(buscador, descubrir) }
+
+  /** «Para ti» en el Inicio: lo de la última vez al abrir, y se renueva con Wi-Fi cada 12 horas. */
+  val inicioEnLinea by lazy {
+    val tabla = base.enYouTube()
+    val ids =
+      object : IdsDeYouTube {
+        override suspend fun de(cancionId: String) = tabla.de(cancionId)
+
+        override suspend fun guardar(e: EnYouTube) = tabla.guardar(e)
+      }
+    InicioEnLinea(File(filesDir, "inicio.json"), Recomendador(FuentesDeYouTube(buscador, descubrir), ids), alcance, enPausa = { guardia.pausaHasta() != null })
+  }
+
   /** Lo que sonó en línea, guardado un tiempo (hasta 150 MB): volver a oírlo no gasta internet. */
   val cacheEnLinea by lazy { CacheEnLinea(this) }
   val actualizador by lazy { Actualizador(this, Versiones(), preferencias, avisos) }
 
   // Las carátulas de tu música salen de los archivos del celular. De internet solo se bajan las
-  // de lo que buscas en «En internet», y solo de los servidores de imágenes de YouTube.
+  // de Buscar, el Inicio y Explorar, y solo de los servidores de imágenes de YouTube; se guardan
+  // hasta 30 MB.
   override fun newImageLoader(context: PlatformContext): ImageLoader =
     ImageLoader.Builder(context)
+      .diskCache { DiskCache.Builder().directory(File(cacheDir, "caratulas").toOkioPath()).maxSizeBytes(CARATULAS_BYTES).build() }
       .components {
         add(CaratulaFetcher.Llave())
         add(CaratulaFetcher.Factory())
@@ -90,6 +119,8 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
       }
       .build()
 }
+
+private const val CARATULAS_BYTES = 30L * 1024 * 1024
 
 val Context.contenedor: TonadaApp
   get() = applicationContext as TonadaApp

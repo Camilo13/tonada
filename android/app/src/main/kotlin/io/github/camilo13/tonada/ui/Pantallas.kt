@@ -40,12 +40,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -77,6 +79,12 @@ import io.github.camilo13.tonada.datos.Resultados
 import io.github.camilo13.tonada.datos.Vista
 import io.github.camilo13.tonada.datos.buscar
 import io.github.camilo13.tonada.datos.parecida
+import io.github.camilo13.tonada.inicio.GENEROS
+import io.github.camilo13.tonada.inicio.MOMENTOS
+import io.github.camilo13.tonada.inicio.Tuyas
+import io.github.camilo13.tonada.inicio.artistasTuyos
+import io.github.camilo13.tonada.inicio.puedeRenovarAMano
+import io.github.camilo13.tonada.inicio.textoNoSeRenovo
 import io.github.camilo13.tonada.reglas.AlEscuchar
 import io.github.camilo13.tonada.reglas.EstadoEnInternet
 import io.github.camilo13.tonada.reglas.TEXTO_SOLO_CON_WIFI
@@ -87,7 +95,9 @@ import io.github.camilo13.tonada.reglas.formatoTamano
 import io.github.camilo13.tonada.reglas.letraDe
 import io.github.camilo13.tonada.reglas.nombreDeVideo
 import io.github.camilo13.tonada.reglas.plural
+import io.github.camilo13.tonada.reglas.textoNoSeBusco
 import io.github.camilo13.tonada.reproductor.comoItem
+import io.github.camilo13.tonada.youtube.NoSePudo
 import io.github.camilo13.tonada.youtube.TipoDeBusqueda
 import io.github.camilo13.tonada.youtube.hayRed
 import java.util.Calendar
@@ -120,64 +130,137 @@ private fun saludo(): String {
 
 // ---------- Inicio ----------
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PantallaInicio(vista: Vista, sinRestriccion: Boolean, margen: PaddingValues) {
   val acciones = LocalAcciones.current
   val nav = acciones.navegador
-  LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = margen) {
-    item(key = "cabecera") {
-      Cabecera(saludo()) { IconButton(onClick = { nav.ir(Ruta.Ajustes) }) { Icon(Iconos.ajustes, "Ajustes") } }
+  val estado = LocalEstado.current
+  val contenedor = LocalContext.current.contenedor
+  val inicio = contenedor.inicioEnLinea
+  val alcance = rememberCoroutineScope()
+  val red = rememberRed()
+  // null hasta leer los ajustes: así no se renueva por un instante con el valor de entrada.
+  val ajustesLeidos by contenedor.preferencias.ajustesEnLinea.collectAsStateWithLifecycle(null)
+  val ajustesEnLinea = ajustesLeidos ?: AjustesEnLinea()
+  val paraTi by inicio.paraTi.collectAsStateWithLifecycle()
+  val renovando by inicio.renovando.collectAsStateWithLifecycle()
+  val sonar = rememberSonarEnLinea(red)
+  val tuyas = remember(vista) { Tuyas(vista.canciones, vista.masEscuchadas, vista.favoritas) }
+  // Lo de internet se ve con Wi-Fi, o con datos si se deja escuchar en línea con datos; y no se
+  // ve si en Ajustes se apagó «Mezclas y Explorar en el Inicio».
+  val prendido = ajustesLeidos?.inicio == true
+  val conInternet = prendido && red.hayInternet && (!red.conDatos || ajustesEnLinea.conDatos)
+  LaunchedEffect(red.hayInternet, red.conDatos, vista.canciones.isEmpty(), prendido) {
+    if (prendido && red.hayInternet && vista.canciones.isNotEmpty()) inicio.siToca(conWifi = !red.conDatos) { tuyas }
+  }
+  val p = paraTi?.takeIf { conInternet }
+  val filasNoTienes = rememberFilas(p?.noTienes.orEmpty(), vista.canciones)
+  val bajada by contenedor.importador.bajada.collectAsStateWithLifecycle()
+  var todasNoTienes by rememberSaveable { mutableStateOf(false) }
+  var sorpresa by remember { mutableStateOf<EstadoSorpresa>(EstadoSorpresa.Nada) }
+  val tusArtistas = remember(vista) { artistasTuyos(tuyas).take(10) }
+  val paraSorprender = remember(tusArtistas, p) { tusArtistas + p?.parecidos.orEmpty().map { it.artista.nombre } }
+  fun sorprender() {
+    val r = contenedor.explorar.sorprender(paraSorprender)
+    sorpresa = EstadoSorpresa.Buscando(r.nombre)
+    alcance.launch {
+      try {
+        val canciones = contenedor.explorar.canciones(r)
+        sorpresa = EstadoSorpresa.Salio(r.nombre)
+        sonar.sonar(conLasTuyas(canciones.shuffled(), vista.canciones), 0, "Sorpréndeme: salió ${r.nombre}")
+      } catch (e: NoSePudo) {
+        sorpresa = EstadoSorpresa.Nada
+        acciones.decir(textoNoSeBusco(e.motivo), 5_000)
+      }
     }
-    if (!sinRestriccion) item(key = "bateria") { AvisoBateria() }
-    if (vista.canciones.isEmpty()) {
-      item(key = "bienvenida") {
-        Vacio(
-          Iconos.nota,
-          "Tu música, siempre contigo",
-          "Aquí aparecen las canciones que ya tienes en el celular: las de WhatsApp, Bluetooth, Descargas o la tarjeta. Cuando llegue alguna, se verá sola.",
+  }
+  PullToRefreshBox(
+    isRefreshing = renovando,
+    onRefresh = {
+      when {
+        !prendido -> acciones.decir("Las mezclas del Inicio están apagadas en Ajustes.", 5_000, "Ajustes") { nav.ir(Ruta.Ajustes) }
+        !red.hayInternet -> acciones.decir("Sin internet: aquí está lo de tu celular.")
+        !puedeRenovarAMano(red.hayInternet, red.conDatos, ajustesEnLinea.conDatos) -> acciones.decir(TEXTO_SOLO_CON_WIFI, 6_000, "Ajustes") { nav.ir(Ruta.Ajustes) }
+        // Termina por detrás: el aviso se da en el hilo de la pantalla.
+        else -> inicio.renovar(tuyas) { motivo -> if (motivo != null) alcance.launch { acciones.decir(textoNoSeRenovo(motivo), 5_000) } }
+      }
+    },
+    modifier = Modifier.fillMaxSize().statusBarsPadding(),
+  ) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = margen) {
+      item(key = "cabecera") {
+        Cabecera(saludo()) { IconButton(onClick = { nav.ir(Ruta.Ajustes) }) { Icon(Iconos.ajustes, "Ajustes") } }
+      }
+      if (!sinRestriccion) item(key = "bateria") { AvisoBateria() }
+      if (!red.hayInternet) item(key = "sin-internet") { LineaSinInternet("Sin internet: aquí está lo de tu celular") }
+      else if (prendido && !conInternet) item(key = "solo-wifi") { LineaSinInternet("Con datos móviles, lo de internet queda para el Wi-Fi", alTocar = { nav.ir(Ruta.Ajustes) }) }
+      if (vista.canciones.isEmpty()) {
+        item(key = "bienvenida") {
+          Vacio(
+            Iconos.nota,
+            "Tu música, siempre contigo",
+            "Aquí aparecen las canciones que ya tienes en el celular: las de WhatsApp, Bluetooth, Descargas o la tarjeta. Cuando llegue alguna, se verá sola.",
+          )
+        }
+        if (conInternet) explorar(sorpresa, ::sorprender, emptyList()) { (GENEROS + MOMENTOS).map { it.nombre }.randomOrNull() }
+        return@LazyColumn
+      }
+      item(key = "accesos") { Accesos(vista) }
+      if (conInternet && paraTi == null && renovando) item(key = "armando") { Cargando("Armando tus mezclas…") }
+      if (p != null) {
+        paraTiArriba(
+          p,
+          filasNoTienes,
+          todasNoTienes,
+          verTodas = { todasNoTienes = true },
+          suena = estado.idActual,
+          fraccion = { bajada?.fraccion },
+          alTocarNoTienes = { i -> sonar.sonar(filasNoTienes.map { it.cancion to it.tuya }, i, "Canciones que no tienes") },
+          alBoton = { f -> alBotonDeInternet(contenedor.importador, f) },
         )
       }
-      return@LazyColumn
-    }
-    item(key = "accesos") { Accesos(vista) }
-    item(key = "nuevas") {
-      val nuevas = vista.canciones.take(12)
-      Seccion("Agregadas hace poco", verTodas = { nav.abrirBiblioteca(Pestana.RECIENTES) }) {
-        Carrusel(nuevas, { it.id }) { c ->
-          Tarjeta(c.titulo, c.artista, { acciones.reproducir(nuevas, nuevas.indexOf(c), "Agregadas hace poco") }) { Portada(c, it, RoundedCornerShape(8.dp)) }
+      item(key = "nuevas") {
+        val nuevas = vista.canciones.take(12)
+        Seccion("Agregadas hace poco", verTodas = { nav.abrirBiblioteca(Pestana.RECIENTES) }) {
+          Carrusel(nuevas, { it.id }) { c ->
+            Tarjeta(c.titulo, c.artista, { acciones.reproducir(nuevas, nuevas.indexOf(c), "Agregadas hace poco") }) { Portada(c, it, RoundedCornerShape(8.dp)) }
+          }
         }
       }
-    }
-    val artistas = vista.artistas.sortedByDescending { it.canciones.size }.take(12)
-    if (artistas.size > 1) {
-      item(key = "artistas") {
-        Seccion("Tus artistas", verTodas = { nav.abrirBiblioteca(Pestana.ARTISTAS) }, textoVerTodas = "Ver todos") {
-          Carrusel(artistas, { it.nombre }) { a ->
-            Tarjeta(a.nombre, plural(a.canciones.size, "canción", "canciones"), { nav.ir(Ruta.Artista(a.nombre)) }, redonda = true) {
-              Portada(a.muestra, it, CircleShape)
+      val artistas = vista.artistas.sortedByDescending { it.canciones.size }.take(12)
+      if (artistas.size > 1) {
+        item(key = "artistas") {
+          Seccion("Tus artistas", verTodas = { nav.abrirBiblioteca(Pestana.ARTISTAS) }, textoVerTodas = "Ver todos") {
+            Carrusel(artistas, { it.nombre }) { a ->
+              Tarjeta(a.nombre, plural(a.canciones.size, "canción", "canciones"), { nav.ir(Ruta.Artista(a.nombre)) }, redonda = true) {
+                Portada(a.muestra, it, CircleShape)
+              }
             }
           }
         }
       }
-    }
-    if (vista.recientes.size > 3) {
-      item(key = "volver") {
-        val pocas = vista.recientes.take(12)
-        Seccion("Volver a escuchar") {
-          Carrusel(pocas, { it.id }) { c ->
-            Tarjeta(c.titulo, c.artista, { acciones.reproducir(pocas, pocas.indexOf(c), "Escuchadas hace poco") }) { Portada(c, it, RoundedCornerShape(8.dp)) }
+      if (p != null) paraTiAbajo(p)
+      if (vista.recientes.size > 3) {
+        item(key = "volver") {
+          val pocas = vista.recientes.take(12)
+          Seccion("Volver a escuchar") {
+            Carrusel(pocas, { it.id }) { c ->
+              Tarjeta(c.titulo, c.artista, { acciones.reproducir(pocas, pocas.indexOf(c), "Escuchadas hace poco") }) { Portada(c, it, RoundedCornerShape(8.dp)) }
+            }
           }
         }
       }
-    }
-    item(key = "pie") {
-      Text(
-        "${plural(vista.canciones.size, "canción", "canciones")} en el celular · ${formatoTamano(vista.tamanoTotal)}",
-        color = MaterialTheme.colorScheme.outline,
-        fontSize = 14.sp,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
-      )
+      if (conInternet) explorar(sorpresa, ::sorprender, tusArtistas) { paraSorprender.randomOrNull() }
+      item(key = "pie") {
+        Text(
+          "${plural(vista.canciones.size, "canción", "canciones")} en el celular · ${formatoTamano(vista.tamanoTotal)}",
+          color = MaterialTheme.colorScheme.outline,
+          fontSize = 14.sp,
+          textAlign = TextAlign.Center,
+          modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+        )
+      }
     }
   }
 }
@@ -312,6 +395,9 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
               artistas.forEach { a -> SuggestionChip(onClick = { nav.ir(Ruta.Artista(a.nombre)) }, label = { Text(a.nombre) }) }
             }
           }
+        }
+        if (hayInternet) {
+          item(key = "generos") { Seccion("Géneros") { Baldosas(GENEROS) { nav.ir(Ruta.Rincon(it.nombre, it.consulta)) } } }
         }
       }
       r.vacio && conInternet ->
