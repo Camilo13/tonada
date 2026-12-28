@@ -22,6 +22,12 @@ web instalable (PWA). Ninguna manda tus canciones a ningún servidor.
   (Opus), con el nombre, el artista y la imagen del video como carátula (ver *Cuidado*).
   Los mixes guardados como video (MP4) también entran: se escucha solo el sonido, pero
   ocupan lo mismo que el video.
+  Y desde la **app de Spotify**: una canción se busca en YouTube Music (la que se llama igual y
+  dura lo mismo) y se guarda con el nombre y el artista de Spotify; si ya la tienes, te avisa
+  sin buscar nada. Un álbum o una lista abre su página en Tonada: suena desde ahí (cada canción
+  se busca cuando le toca), y *Las que no tengo* las guarda todas y arma una lista con el mismo
+  nombre y orden. Spotify muestra hasta 100 canciones de cada lista; los «Me gusta» no se
+  comparten, pero la página explica cómo pasarlos a una lista.
   3. *Desde un enlace* directo a un archivo de audio.
   4. *Música libre*: busca y descarga música que los mismos artistas regalan
      (Jamendo, Free Music Archive y sellos netlabel, guardados en archive.org).
@@ -95,8 +101,12 @@ ni aparece en el menú *Compartir* de otras apps.
 - **YouTube:** la APK guarda la canción de un video que compartas desde la app de YouTube, pero
   las reglas de YouTube no permiten bajar sus videos: úsalo solo con lo que tengas derecho a
   guardar. Cuando YouTube cambia algo por dentro deja de funcionar hasta que salga una versión
-  nueva de Tonada. De Spotify no se puede: cifra sus canciones. Lo que ya tengas como archivo en
-  el celular sí se agrega.
+  nueva de Tonada.
+- **Spotify (APK):** de Spotify no se baja nada (cifra sus canciones). Lo que compartes de ahí
+  lo lee Tonada en la página pública de Spotify, sin cuenta: el nombre, los artistas y la duración
+  de cada canción, y la carátula. Después busca en YouTube Music el artista y el nombre de cada
+  una, solo cuando la vas a escuchar o guardar, y recuerda cuál encontró para no buscarla otra
+  vez. A Spotify no le llega nada tuyo fuera del enlace que compartiste.
 - **Inicio con internet (APK):** para armar *Tus mezclas*, Tonada busca en YouTube Music, sin
   cuenta, el artista y el nombre de algunas de tus canciones (las que más escuchas, tus ♥ y alguna
   nueva) y de tus artistas. No manda nada más: ni tus archivos ni tus listas. Lo que trae se guarda

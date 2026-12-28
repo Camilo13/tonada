@@ -16,7 +16,10 @@ import io.github.camilo13.tonada.reglas.Modo
 import io.github.camilo13.tonada.reglas.avisoAgregadas
 import io.github.camilo13.tonada.reproductor.Comandos
 import io.github.camilo13.tonada.reproductor.comoItem
+import io.github.camilo13.tonada.youtube.NoSePudo
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -154,6 +157,62 @@ class Acciones(
     c.play()
   }
 
+  @Volatile private var armando: Job? = null
+
+  /**
+   * Lo de una lista de Spotify: cada canción hay que buscarla en YouTube Music, así que suena la
+   * primera que se encuentra y las demás se van buscando mientras suena, siempre [POR_DELANTE] por
+   * delante y no las 100 de una vez. Si ponen otra cosa a sonar, se deja de buscar. [pasos] da cada
+   * canción lista para la cola, o null si no se encontró.
+   */
+  fun sonarArmando(pasos: List<suspend () -> MediaItem?>, origen: String, alFallar: (NoSePudo) -> Unit) {
+    armando?.cancel()
+    armando =
+      alcance.launch {
+        var i = 0
+        var primero: String? = null
+        try {
+          while (i < pasos.size && primero == null) {
+            val item = pasos[i++]() ?: continue
+            reproducirItems(listOf(item), 0, origen)
+            primero = item.mediaId
+          }
+          if (primero == null) {
+            decir(NINGUNA_EN_YOUTUBE, 6_000)
+            return@launch
+          }
+          while (i < pasos.size) {
+            val faltan = faltanPorSonar(origen, primero) ?: return@launch
+            if (faltan >= POR_DELANTE) {
+              delay(2_000)
+              continue
+            }
+            val item = pasos[i++]() ?: continue
+            if (!seguirCon(item, origen, primero)) return@launch
+          }
+        } catch (e: NoSePudo) {
+          alFallar(e)
+        }
+      }
+  }
+
+  /** Si lo que suena es todavía lo que empezó [sonarArmando] (el mismo origen y la misma primera). */
+  private fun esLaMisma(c: MediaController, origen: String, primero: String) =
+    c.mediaItemCount > 0 && c.playlistMetadata.title?.toString() == origen && c.getMediaItemAt(0).mediaId == primero
+
+  private fun faltanPorSonar(origen: String, primero: String): Int? {
+    val c = controlador() ?: return null
+    if (!esLaMisma(c, origen, primero)) return null
+    return c.mediaItemCount - 1 - c.currentMediaItemIndex
+  }
+
+  private fun seguirCon(item: MediaItem, origen: String, primero: String): Boolean {
+    val c = controlador() ?: return false
+    if (!esLaMisma(c, origen, primero)) return false
+    c.addMediaItem(item)
+    return true
+  }
+
   /**
    * El botón de mezclar: si ya suena esto mismo en aleatorio, lo pasa a en orden; si no, pone
    * a sonar todo esto mezclado, empezando por una al azar.
@@ -246,3 +305,8 @@ class Acciones(
 }
 
 val LocalAcciones = staticCompositionLocalOf<Acciones> { error("Sin acciones") }
+
+/** Las que se buscan en YouTube Music antes de que les toque sonar. */
+private const val POR_DELANTE = 2
+
+private const val NINGUNA_EN_YOUTUBE = "No encontré esas canciones en YouTube Music."

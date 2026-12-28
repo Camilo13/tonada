@@ -66,7 +66,7 @@ fun enLineaRevisada(video: String, titulo: CharSequence?, artista: CharSequence?
     titulo = nombre,
     artista = artista?.toString()?.trim()?.recortado(MAXIMO_TEXTO)?.takeIf { it.isNotEmpty() },
     duracionMs = (duracionMs ?: 0L).coerceIn(0L, COMO_MUCHO_MS),
-    imagen = imagen?.takeIf { it.length <= MAXIMO_DIRECCION && esImagenDeYouTube(it) },
+    imagen = imagen?.takeIf { it.length <= MAXIMO_DIRECCION && esImagenDeInternet(it) },
   )
 }
 

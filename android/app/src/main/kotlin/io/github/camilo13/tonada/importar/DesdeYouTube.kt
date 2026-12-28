@@ -12,6 +12,7 @@ import androidx.core.graphics.get
 import androidx.core.graphics.scale
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.parecida
+import io.github.camilo13.tonada.reglas.DesdeNombre
 import io.github.camilo13.tonada.reglas.CONEXION_LENTA_SIGO
 import io.github.camilo13.tonada.reglas.ESPERANDO_TURNO
 import io.github.camilo13.tonada.reglas.Formato
@@ -60,8 +61,14 @@ internal sealed interface Resultado {
   /** Ya hay una con el mismo audio: se pregunta antes de bajarla. [titulo] es el del video. */
   data class Tenia(val cancion: Cancion, val titulo: String) : Resultado
 
-  /** [sigueEnPausa]: YouTube pidió otra pausa después de esperar dos; ahí se deja. */
-  data class Fallo(val motivo: Motivo, val titulo: String?, val sigueEnPausa: Boolean = false) : Resultado
+  /**
+   * [sigueEnPausa]: YouTube pidió otra pausa después de esperar dos; ahí se deja. [deSpotify]: lo
+   * que falló fue leer la canción en Spotify, no YouTube.
+   */
+  data class Fallo(val motivo: Motivo, val titulo: String?, val sigueEnPausa: Boolean = false, val deSpotify: Boolean = false) : Resultado
+
+  /** La canción de Spotify no está en YouTube Music (ninguna se llama igual y dura lo mismo). */
+  data class NoEsta(val titulo: String) : Resultado
 
   data object SinEspacio : Resultado
 }
@@ -98,10 +105,10 @@ internal class DesdeYouTube(
    * Si YouTube pide una pausa, se espera a que termine y se sigue sola (hasta dos pausas: la de 10
    * y la de 30 minutos). La tarjeta dice a qué hora.
    */
-  suspend fun guardar(id: String, conocidas: List<Cancion>, forzar: Boolean): Resultado {
+  suspend fun guardar(id: String, conocidas: List<Cancion>, forzar: Boolean, nombre: DesdeNombre? = null): Resultado {
     var pausas = 0
     while (true) {
-      val r = intentar(id, conocidas, forzar)
+      val r = intentar(id, conocidas, forzar, nombre)
       val hasta = direcciones.guardia.pausaHasta()
       if (r !is Resultado.Fallo || r.motivo != Motivo.ROBOT || hasta == null) return r
       if (++pausas > PAUSAS) return Resultado.Fallo(Motivo.ROBOT, r.titulo, sigueEnPausa = true)
@@ -111,9 +118,30 @@ internal class DesdeYouTube(
     }
   }
 
+  /**
+   * Lo que se le pide a YouTube con [pedir] (buscar la de Spotify): si YouTube pidió una pausa, se
+   * espera como en [guardar], hasta dos, en vez de fallar enseguida.
+   *
+   * @throws NoSePudo lo de [pedir], si no es una pausa o si ya fueron dos.
+   */
+  suspend fun <T> esperandoLasPausas(titulo: String?, pedir: suspend () -> T): T {
+    var pausas = 0
+    while (true) {
+      try {
+        return pedir()
+      } catch (e: NoSePudo) {
+        val hasta = direcciones.guardia.pausaHasta()
+        if (e.motivo != Motivo.ROBOT || hasta == null || ++pausas > PAUSAS) throw e
+        avance(Bajada(textoEnPausa(titulo, hora(hasta)), null))
+        delay(hasta - System.currentTimeMillis() + 3_000)
+      }
+    }
+  }
+
   private fun hora(ms: Long): String = DateFormat.getTimeFormat(contexto).format(Date(ms))
 
-  private suspend fun intentar(id: String, conocidas: List<Cancion>, forzar: Boolean): Resultado {
+  /** [nombre]: el que trae Spotify, si la canción llegó de ahí; si no, el que dice el video. */
+  private suspend fun intentar(id: String, conocidas: List<Cancion>, forzar: Boolean, nombre: DesdeNombre?): Resultado {
     avance(Bajada(textoBajando(null, null), null))
     val video =
       try {
@@ -122,7 +150,7 @@ internal class DesdeYouTube(
         Log.w(TAG, "No se pudo leer el video: ${e.motivo} ${e.cause?.javaClass?.simpleName}")
         return Resultado.Fallo(e.motivo, null)
       }
-    val (titulo, artista) = nombreDeVideo(video.titulo, video.canal)
+    val (titulo, artista) = nombre ?: nombreDeVideo(video.titulo, video.canal)
     val destino = nombreParaGuardar(if (artista != null) "$artista - $titulo" else titulo, Formato.OPUS)
     // En toda la música, no solo en Música/Tonada: la de Snaptube se llama distinto.
     if (!forzar) parecida(conocidas, titulo, video.duracionMs)?.let { return Resultado.Tenia(it, titulo) }

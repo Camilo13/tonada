@@ -63,8 +63,9 @@
         <data android:mimeType="application/ogg" />
         <data android:mimeType="application/octet-stream" />
       </intent-filter>
-      <!-- Compartir → Tonada desde la app de YouTube: llega el enlace del video como texto y se
-           guarda su canción. Lo que no sea un enlace de YouTube se descarta con un aviso. -->
+      <!-- Compartir → Tonada desde la app de YouTube o la de Spotify: llega el enlace como texto
+           y se guarda la canción (un álbum o una lista de Spotify abre su página). Lo que no sea
+           un enlace de YouTube ni de Spotify se descarta con un aviso. -->
       <intent-filter>
         <action android:name="android.intent.action.SEND" />
         <category android:name="android.intent.category.DEFAULT" />

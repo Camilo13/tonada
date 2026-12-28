@@ -145,7 +145,6 @@ fun textoBajando(titulo: String?, porcentaje: Int?): String =
 fun porcentaje(bajados: Long, total: Long?): Int? =
   if (total == null || total <= 0) null else ((bajados * 100) / total).toInt().coerceIn(0, 100)
 
-const val NO_ES_DE_YOUTUBE = "Ese enlace no es de un video de YouTube."
 const val VIDEO_QUE_NO_SE_PUEDE = "Ese video no se puede bajar: es en vivo, privado, para niños o tiene restricciones."
 const val YOUTUBE_PIDE_COMPROBAR = "YouTube pidió comprobar que no eres un robot. Prueba otra vez más tarde."
 

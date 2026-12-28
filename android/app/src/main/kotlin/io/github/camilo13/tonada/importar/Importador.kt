@@ -23,33 +23,49 @@ import io.github.camilo13.tonada.datos.Biblioteca
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.Preferencias
 import io.github.camilo13.tonada.datos.nombreYArtista
+import io.github.camilo13.tonada.datos.parecida
 import io.github.camilo13.tonada.datos.puedeLeerMusica
 import io.github.camilo13.tonada.datos.yaLaConvirtio
 import io.github.camilo13.tonada.datos.yaLaTiene
 import io.github.camilo13.tonada.reglas.BYTES_PARA_RECONOCER
 import io.github.camilo13.tonada.reglas.Caja
 import io.github.camilo13.tonada.reglas.Contenido
+import io.github.camilo13.tonada.reglas.DesdeNombre
 import io.github.camilo13.tonada.reglas.EnFila
+import io.github.camilo13.tonada.reglas.EnlaceDeSpotify
 import io.github.camilo13.tonada.reglas.Formato
 import io.github.camilo13.tonada.reglas.Llegada
-import io.github.camilo13.tonada.reglas.NO_ES_DE_YOUTUBE
+import io.github.camilo13.tonada.reglas.NO_ES_UN_ENLACE
 import io.github.camilo13.tonada.reglas.NO_HAY_ESPACIO
 import io.github.camilo13.tonada.reglas.SE_CANCELO
 import io.github.camilo13.tonada.reglas.SIN_PERMISO_PARA_GUARDAR
+import io.github.camilo13.tonada.reglas.SPOTIFY_CAMBIO
+import io.github.camilo13.tonada.reglas.SPOTIFY_NO_LA_TIENE
+import io.github.camilo13.tonada.reglas.TipoDeSpotify
 import io.github.camilo13.tonada.reglas.VIDEO_QUE_NO_SE_PUEDE
 import io.github.camilo13.tonada.reglas.YOUTUBE_CAMBIO
 import io.github.camilo13.tonada.reglas.YOUTUBE_PIDE_COMPROBAR
 import io.github.camilo13.tonada.reglas.YOUTUBE_SIGUE_EN_PAUSA
 import io.github.camilo13.tonada.reglas.avisoDeLlegada
+import io.github.camilo13.tonada.reglas.buscandoEnYouTube
+import io.github.camilo13.tonada.reglas.cancionDeSpotify
+import io.github.camilo13.tonada.reglas.enlaceCortoDeSpotify
+import io.github.camilo13.tonada.reglas.enlaceDeCancionDeSpotify
+import io.github.camilo13.tonada.reglas.enlaceDeSpotify
 import io.github.camilo13.tonada.reglas.enlaceDeVideo
+import io.github.camilo13.tonada.reglas.idDeSpotify
 import io.github.camilo13.tonada.reglas.idDeVideo
 import io.github.camilo13.tonada.reglas.muyLenta
+import io.github.camilo13.tonada.reglas.noLaEncontre
 import io.github.camilo13.tonada.reglas.nombreParaGuardar
 import io.github.camilo13.tonada.reglas.reconocer
 import io.github.camilo13.tonada.reglas.sinInternet
 import io.github.camilo13.tonada.reglas.textoBajando
 import io.github.camilo13.tonada.reglas.textoGuardando
+import io.github.camilo13.tonada.reglas.tituloParaBuscar
+import io.github.camilo13.tonada.youtube.CancionDeSpotify
 import io.github.camilo13.tonada.youtube.Motivo
+import io.github.camilo13.tonada.youtube.NoSePudo
 import io.github.camilo13.tonada.youtube.ServicioDeBajada
 import java.io.File
 import java.io.IOException
@@ -70,6 +86,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
@@ -106,6 +123,9 @@ sealed interface Evento {
 
   /** Tocaron «Escuchar» en la notificación: suena enseguida, con el reproductor grande. */
   data class Escuchar(val cancion: Cancion) : Evento
+
+  /** Compartieron un álbum o una lista de Spotify: se abre su página. */
+  data class AbrirDeSpotify(val enlace: EnlaceDeSpotify) : Evento
 }
 
 /**
@@ -156,13 +176,36 @@ class Importador(
    * ⬇ en Buscar: a la fila, y baja cuando le toque. Si ya estaba en la fila, no pasa nada. Con
    * [forzar] se baja aunque ya la tengan (dijeron «Bajarla igual»).
    */
-  fun guardarDeInternet(id: String, titulo: String, forzar: Boolean = false) {
+  fun guardarDeInternet(id: String, titulo: String, forzar: Boolean = false) = aLaFila(EnFila(id, titulo), forzar)
+
+  /**
+   * ⬇ o «Guardar las que no tengo» en una página de Spotify: a la fila, y cada una se busca en
+   * YouTube Music cuando le toca. Con [lista], cada una va quedando en esa lista de Tonada en el
+   * orden de Spotify (las que ya tienes también, cuando llega su turno).
+   */
+  fun guardarDeSpotify(canciones: List<CancionDeSpotify>, lista: String? = null) {
+    for (c in canciones) aLaFila(EnFila(idDeSpotify(c.id), c.titulo, c, lista), forzar = false)
+  }
+
+  /** «Reintentar» de una que se pidió desde una página: vuelve a la fila como estaba. */
+  fun volverALaFila(f: EnFila) = aLaFila(f, forzar = false)
+
+  private fun aLaFila(f: EnFila, forzar: Boolean) {
     synchronized(filaAhora) {
-      if (filaAhora.value.any { it.id == id }) return
-      filaAhora.value = filaAhora.value + EnFila(id, titulo)
+      val antes = filaAhora.value.firstOrNull { it.id == f.id }
+      if (antes != null) {
+        // Ya esperaba (con su ⬇) y ahora es de «Guardar las que no tengo»: que vaya también a la lista.
+        if (f.lista != null && antes.lista == null) {
+          filaAhora.value = filaAhora.value.map { if (it.id == f.id) it.copy(lista = f.lista) else it }
+          recordarFila()
+        }
+        return
+      }
+      filaAhora.value = filaAhora.value + f
     }
     recordarFila()
-    recibir(Pedido(emptyList(), abrir = false, texto = enlaceDeVideo(id), forzar = forzar, desdeBuscar = true))
+    val texto = cancionDeSpotify(f.id)?.let(::enlaceDeCancionDeSpotify) ?: enlaceDeVideo(f.id)
+    recibir(Pedido(emptyList(), abrir = false, texto = texto, forzar = forzar, desdeBuscar = true))
   }
 
   /** Tocaron la que baja (se cancela) o una que espera (sale de la fila sin bajar). */
@@ -191,7 +234,7 @@ class Importador(
   /** Al abrir: lo que quedó en la fila (HiOS cerró Tonada a la mitad) vuelve a bajar. Una vez por proceso. */
   fun reanudarFila() {
     if (!reanudada.compareAndSet(false, true)) return
-    alcance.launch(Dispatchers.IO) { preferencias.leerFila().forEach { guardarDeInternet(it.id, it.titulo) } }
+    alcance.launch(Dispatchers.IO) { preferencias.leerFila().forEach { aLaFila(it, forzar = false) } }
   }
 
   /** «Bajarla igual» o «No» en la tarjeta. */
@@ -201,7 +244,13 @@ class Importador(
     avisos.quitarPregunta()
     if (!bajar) return
     val id = idDeVideo(p.enlace)
-    if (p.deBuscar && id != null) guardarDeInternet(id, p.titulo, forzar = true) else recibir(Pedido(emptyList(), abrir = false, texto = p.enlace, forzar = true))
+    val deSpotify = enlaceDeSpotify(p.enlace)?.takeIf { it.tipo == TipoDeSpotify.CANCION }
+    when {
+      p.deBuscar && id != null -> guardarDeInternet(id, p.titulo, forzar = true)
+      // De una página de Spotify: vuelve a la fila y se lee otra vez en Spotify.
+      p.deBuscar && deSpotify != null -> aLaFila(EnFila(idDeSpotify(deSpotify.id), p.titulo), forzar = true)
+      else -> recibir(Pedido(emptyList(), abrir = false, texto = p.enlace, forzar = true))
+    }
   }
 
   /**
@@ -311,17 +360,49 @@ class Importador(
   }
 
   /**
-   * Un enlace compartido (de la app de YouTube) o una canción de Buscar ([desdeBuscar]): se baja
-   * la canción y se guarda como las demás.
+   * Un enlace compartido (de la app de YouTube o de Spotify) o una canción de Buscar o de una
+   * página ([desdeBuscar]): se baja la canción y se guarda como las demás. Un álbum o una lista de
+   * Spotify se abre en su página.
    */
   private suspend fun procesarEnlace(texto: String, forzar: Boolean, desdeBuscar: Boolean) {
-    val id = idDeVideo(texto)
-    if (id == null) {
-      canal.trySend(Evento.Listo(NO_ES_DE_YOUTUBE, 8_000, null, false))
+    val video = idDeVideo(texto)
+    if (video != null) {
+      bajar(texto, video, video, null, forzar, desdeBuscar)
       return
     }
+    val enlace =
+      enlaceDeSpotify(texto)
+        ?: enlaceCortoDeSpotify(texto)?.let { corto ->
+          try {
+            runInterruptible(Dispatchers.IO) { contexto.contenedor.spotify.seguir(corto) }
+          } catch (e: NoSePudo) {
+            val aviso =
+              when (e.motivo) {
+                Motivo.SIN_INTERNET -> sinInternet(null)
+                Motivo.LENTA -> muyLenta(null)
+                Motivo.NO_SE_PUEDE -> SPOTIFY_NO_LA_TIENE
+                Motivo.ROBOT,
+                Motivo.CAMBIO -> SPOTIFY_CAMBIO
+              }
+            val otraVez = texto.takeIf { e.motivo == Motivo.SIN_INTERNET || e.motivo == Motivo.LENTA }
+            canal.trySend(Evento.Listo(aviso, 12_000, null, false, reintentar = otraVez))
+            return
+          }
+        }
+    when {
+      enlace == null -> canal.trySend(Evento.Listo(NO_ES_UN_ENLACE, 8_000, null, false))
+      enlace.tipo == TipoDeSpotify.CANCION -> bajar(texto, idDeSpotify(enlace.id), null, enlace.id, forzar, desdeBuscar)
+      else -> canal.trySend(Evento.AbrirDeSpotify(enlace))
+    }
+  }
+
+  /**
+   * Baja un video ([video]) o una canción de Spotify ([spotify]), que antes se busca en YouTube
+   * Music. [llave] es como va en la fila y en las pantallas: el video, o «sp:» y el de Spotify.
+   */
+  private suspend fun bajar(texto: String, llave: String, video: String?, spotify: String?, forzar: Boolean, desdeBuscar: Boolean) {
     // La quitaron de la fila mientras esperaba su turno.
-    val enFila = filaAhora.value.firstOrNull { it.id == id }
+    val enFila = filaAhora.value.firstOrNull { it.id == llave }
     if (desdeBuscar && enFila == null) return
     // Compartieron otro: la pregunta de antes ya no aplica. Lo de la fila no la quita.
     if (!desdeBuscar) {
@@ -329,7 +410,7 @@ class Importador(
       avisos.quitarPregunta()
     }
     bajadaAhora.value = Bajada(textoBajando(null, null), null)
-    bajandoAhora.value = id
+    bajandoAhora.value = llave
     trabajoDeYouTube = currentCoroutineContext()[Job]
     canal.trySend(Evento.Bajando(irAlInicio = !desdeBuscar))
     // Para que siga aunque salgan de Tonada y Android la mande al fondo.
@@ -343,13 +424,15 @@ class Importador(
         } else {
           emptyList()
         }
-      val r = youtube.guardar(id, conocidas, forzar)
+      val r = if (video != null) youtube.guardar(video, conocidas, forzar) else deSpotify(spotify ?: return, enFila, conocidas, forzar)
       // Si tocaron «Cancelar», la falla es por eso y no por el internet: gana el «no se guardó».
       if (r is Resultado.Fallo) currentCoroutineContext().ensureActive()
+      // Pudo pasar a una lista mientras bajaba.
+      val lista = filaAhora.value.firstOrNull { it.id == llave }?.lista ?: enFila?.lista
       val evento: Evento? =
         when (r) {
           is Resultado.Guardada -> {
-            guardadasAhora.value = guardadasAhora.value + id
+            guardadasAhora.value = guardadasAhora.value + llave
             val nueva =
               if (leer) {
                 biblioteca.sincronizar()
@@ -357,14 +440,17 @@ class Importador(
               } else {
                 null
               }
+            if (lista != null && nueva != null) agregarALista(lista, nueva)
             val aviso = avisoDeLlegada(listOf(Llegada.Nueva(nueva?.titulo ?: r.titulo)))
             Evento.Listo(aviso.texto, aviso.ms, nueva, false)
           }
           is Resultado.Tenia -> {
-            preguntaAhora.value = Pregunta(texto, r.titulo, r.cancion, deBuscar = desdeBuscar)
+            // Las de «Guardar las que no tengo» que ya estaban solo van a la lista, sin preguntar.
+            if (lista != null) agregarALista(lista, r.cancion) else preguntaAhora.value = Pregunta(texto, r.titulo, r.cancion, deBuscar = desdeBuscar)
             null
           }
           Resultado.SinEspacio -> Evento.Listo(NO_HAY_ESPACIO, 8_000, null, false)
+          is Resultado.NoEsta -> Evento.Listo(noLaEncontre(r.titulo), 10_000, null, false)
           is Resultado.Fallo ->
             when (r.motivo) {
               Motivo.SIN_INTERNET,
@@ -376,16 +462,16 @@ class Importador(
                   Evento.Listo(aviso, 12_000, null, false, reintentar = texto)
                 }
               }
-              Motivo.NO_SE_PUEDE -> Evento.Listo(VIDEO_QUE_NO_SE_PUEDE, 10_000, null, false)
+              Motivo.NO_SE_PUEDE -> Evento.Listo(if (r.deSpotify) SPOTIFY_NO_LA_TIENE else VIDEO_QUE_NO_SE_PUEDE, 10_000, null, false)
               // Sin «Reintentar»: reintentar es lo que alarga la pausa.
               Motivo.ROBOT -> Evento.Listo(if (r.sigueEnPausa) YOUTUBE_SIGUE_EN_PAUSA else YOUTUBE_PIDE_COMPROBAR, 10_000, null, false)
-              Motivo.CAMBIO -> Evento.Listo(YOUTUBE_CAMBIO, 12_000, null, false)
+              Motivo.CAMBIO -> Evento.Listo(if (r.deSpotify) SPOTIFY_CAMBIO else YOUTUBE_CAMBIO, 12_000, null, false)
             }
         }
       evento?.let { canal.trySend(it) }
       // Si ya no se ve Tonada, también con notificación (si se ve, Avisos no la pone).
       when {
-        r is Resultado.Tenia -> preguntaAhora.value?.let(avisos::yaLaTienes)
+        r is Resultado.Tenia && lista == null -> preguntaAhora.value?.let(avisos::yaLaTienes)
         r is Resultado.Guardada && evento is Evento.Listo -> avisos.agregada(evento.texto, evento.cancion?.id)
         evento is Evento.Listo -> avisos.noSePudo(evento.texto)
       }
@@ -402,8 +488,43 @@ class Importador(
       trabajoDeYouTube = null
       bajadaAhora.value = null
       bajandoAhora.value = null
-      if (desdeBuscar) sacarDeFila(id)
+      if (desdeBuscar) sacarDeFila(llave)
     }
+  }
+
+  /** Si borraron la lista mientras bajaban, la canción queda igual en tu música. */
+  private suspend fun agregarALista(lista: String, c: Cancion) {
+    try {
+      biblioteca.agregarALista(lista, listOf(c.id))
+    } catch (e: RuntimeException) {
+      Log.w(TAG, "No se pudo agregar a la lista: ${e.javaClass.simpleName}")
+    }
+  }
+
+  /**
+   * Una canción de Spotify: su nombre, artista y duración (de la fila, o de la página de Spotify si
+   * llegó compartida), si ya la tienes, la misma en YouTube Music y la bajada de esa.
+   */
+  private suspend fun deSpotify(id: String, enFila: EnFila?, conocidas: List<Cancion>, forzar: Boolean): Resultado {
+    val c =
+      enFila?.spotify?.takeIf { it.duracionMs > 0 }
+        ?: try {
+          runInterruptible(Dispatchers.IO) { contexto.contenedor.spotify.leer(EnlaceDeSpotify(TipoDeSpotify.CANCION, id)) }.canciones.first()
+        } catch (e: NoSePudo) {
+          return Resultado.Fallo(e.motivo, null, deSpotify = true)
+        }
+    // En toda la música, como con los videos: antes de gastar una búsqueda en YouTube.
+    if (!forzar) parecida(conocidas, tituloParaBuscar(c.titulo), c.duracionMs)?.let { return Resultado.Tenia(it, c.titulo) }
+    bajadaAhora.value = Bajada(buscandoEnYouTube(c.titulo), null)
+    val e =
+      try {
+        youtube.esperandoLasPausas(c.titulo) { contexto.contenedor.spotifyEnYouTube.video(c) }
+      } catch (x: NoSePudo) {
+        return Resultado.Fallo(x.motivo, c.titulo, sigueEnPausa = x.motivo == Motivo.ROBOT && contexto.contenedor.guardia.pausaHasta() != null)
+      } ?: return Resultado.NoEsta(c.titulo)
+    val r = youtube.guardar(e.id, conocidas, forzar, DesdeNombre(c.titulo, c.artista))
+    if (r is Resultado.Guardada) guardadasAhora.value = guardadasAhora.value + e.id
+    return r
   }
 
   private suspend fun guardar(uri: Uri, conocidas: List<Cancion>): Paso {

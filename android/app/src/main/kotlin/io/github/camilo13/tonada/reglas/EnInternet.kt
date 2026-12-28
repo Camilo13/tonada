@@ -1,5 +1,6 @@
 package io.github.camilo13.tonada.reglas
 
+import io.github.camilo13.tonada.youtube.CancionDeSpotify
 import io.github.camilo13.tonada.youtube.Motivo
 
 /*
@@ -54,25 +55,55 @@ fun estadoEnInternet(id: String, tieneCopia: Boolean, guardadas: Set<String>, ba
     else -> EstadoEnInternet.PARA_GUARDAR
   }
 
-/** Una canción de Buscar que espera su turno para bajar: [id] del video y su nombre. */
-data class EnFila(val id: String, val titulo: String)
+/**
+ * Una canción que espera su turno para bajar: [id] del video y su nombre. Las de Spotify llevan
+ * «sp:» y su id, lo que hace falta para buscarlas en YouTube ([spotify]) y, si se pidió
+ * «Guardar las que no tengo», la [lista] de Tonada donde van quedando en orden.
+ */
+data class EnFila(val id: String, val titulo: String, val spotify: CancionDeSpotify? = null, val lista: String? = null)
 
-/** La fila, como se guarda con los ajustes: una por línea, el id y el nombre separados por un tab. */
+private val SEPARADORES = Regex("[\\t\\r\\n\\u001F]+")
+
+/** Entre los artistas de una de Spotify, en la fila guardada. */
+private const val ENTRE_ARTISTAS = '\u001F'
+
+private fun limpio(t: String) = t.replace(SEPARADORES, " ").trim()
+
+/**
+ * La fila, como se guarda con los ajustes: una por línea, el id y el nombre separados por un tab.
+ * Las de Spotify agregan sus artistas, su duración y la lista.
+ */
 fun filaComoTexto(fila: List<EnFila>): String =
-  fila.joinToString("\n") { "${it.id}\t${it.titulo.replace(Regex("[\\t\\r\\n]+"), " ")}" }
+  fila.joinToString("\n") { f ->
+    val base = "${f.id}\t${limpio(f.titulo)}"
+    val s = f.spotify ?: return@joinToString base
+    "$base\t${s.artistas.joinToString(ENTRE_ARTISTAS.toString(), transform = ::limpio)}\t${s.duracionMs}\t${f.lista?.let(::limpio).orEmpty()}"
+  }
 
 /** Lo que [filaComoTexto] guardó. Lo que no tenga la forma de siempre se descarta. */
 fun filaDeTexto(texto: String?): List<EnFila> =
   texto.orEmpty().lines().mapNotNull { linea ->
-    val id = linea.substringBefore('\t', "")
-    val titulo = linea.substringAfter('\t', "").trim()
-    if (idDeVideo(enlaceDeVideo(id)) == id && titulo.isNotEmpty()) EnFila(id, titulo) else null
+    val partes = linea.split('\t')
+    val id = partes[0]
+    val titulo = partes.getOrNull(1)?.trim().orEmpty()
+    if (titulo.isEmpty()) return@mapNotNull null
+    val deSpotify = cancionDeSpotify(id)
+    when {
+      idDeVideo(enlaceDeVideo(id)) == id -> EnFila(id, titulo)
+      deSpotify != null -> {
+        val artistas = partes.getOrNull(2).orEmpty().split(ENTRE_ARTISTAS).map { it.trim() }.filter { it.isNotEmpty() }
+        val duracion = partes.getOrNull(3)?.toLongOrNull() ?: 0
+        EnFila(id, titulo, CancionDeSpotify(deSpotify, titulo, artistas, duracion), partes.getOrNull(4)?.trim()?.ifEmpty { null })
+      }
+      else -> null
+    }
   }.distinctBy { it.id }
 
-private val HOSTS_DE_IMAGENES = listOf("ytimg.com", "googleusercontent.com", "ggpht.com")
+/** Los de YouTube y, para lo que llega de Spotify, los de sus carátulas. */
+private val HOSTS_DE_IMAGENES = listOf("ytimg.com", "googleusercontent.com", "ggpht.com", "scdn.co", "spotifycdn.com")
 
-/** Tonada solo baja imágenes de los servidores de YouTube, y solo por https. */
-fun esImagenDeYouTube(url: String): Boolean {
+/** Tonada solo baja imágenes de los servidores de YouTube (y de las carátulas de Spotify), y solo por https. */
+fun esImagenDeInternet(url: String): Boolean {
   val direccion = runCatching { java.net.URI(url) }.getOrNull() ?: return false
   val host = direccion.host?.lowercase() ?: return false
   return direccion.scheme == "https" && HOSTS_DE_IMAGENES.any { host == it || host.endsWith(".$it") }
