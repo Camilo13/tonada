@@ -21,6 +21,7 @@ import io.github.camilo13.tonada.inicio.IdsDeYouTube
 import io.github.camilo13.tonada.inicio.InicioEnLinea
 import io.github.camilo13.tonada.inicio.Recomendador
 import io.github.camilo13.tonada.reglas.Acento
+import io.github.camilo13.tonada.reproductor.ColaQueCrece
 import io.github.camilo13.tonada.ui.CaratulaFetcher
 import io.github.camilo13.tonada.ui.ImagenDeInternetFetcher
 import io.github.camilo13.tonada.youtube.BuscadorEnLinea
@@ -108,6 +109,9 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
 
   /** Lo que llega compartido desde Spotify: su página pública, sin cuenta. */
   val spotify by lazy { LectorDeSpotify() }
+
+  /** Lo de una lista de Spotify que suena: la cola crece mientras suena, aunque se apague la pantalla. */
+  val colaQueCrece by lazy { ColaQueCrece(this, alcance) }
 
   /** Cada canción de Spotify en YouTube Music, buscada una vez y recordada. */
   val spotifyEnYouTube by lazy { SpotifyEnYouTube({ buscador.buscar(it).canciones }, idsDeYouTube, enPausa = { guardia.pausaHasta() != null }) }
