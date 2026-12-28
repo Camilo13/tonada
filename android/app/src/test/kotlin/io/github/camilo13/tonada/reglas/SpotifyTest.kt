@@ -93,5 +93,10 @@ class SpotifyTest {
     assertEquals("h", laDeYouTube(remaster, listOf(EnInternet("h", "Hungry Like the Wolf", "Duran Duran", 221_000, null)))?.id)
     // Un video con el artista en el título también sirve.
     assertEquals("i", laDeYouTube(c, listOf(EnInternet("i", "Rick Astley - Never Gonna Give You Up (Official Video)", "Rick Astley", 212_000, null)))?.id)
+    // Dos en vivo del mismo artista no son la misma solo por terminar en «Live».
+    val enVivo = CancionDeSpotify(id, "Me Voy - Live", listOf("Aventura"), 265_000)
+    assertNull(laDeYouTube(enVivo, listOf(EnInternet("j", "José - Live", "Aventura", 266_000, null), EnInternet("k", "Inmortal - Live", "Aventura", 270_000, null))))
+    assertEquals("l", laDeYouTube(enVivo, listOf(EnInternet("j", "José - Live", "Aventura", 266_000, null), EnInternet("l", "Me Voy (En Vivo)", "Aventura", 266_000, null)))?.id)
+    assertEquals("m", laDeYouTube(enVivo, listOf(EnInternet("m", "Aventura - Me Voy (Live)", "Aventura", 264_000, null)))?.id)
   }
 }
