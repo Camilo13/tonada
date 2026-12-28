@@ -143,7 +143,7 @@ versión nueva, no por cada cambio.
    en la bandeja de la web y abre `/web/`. Si cambia el esquema de `web/js/db.js`, cambia también
    su copia en este archivo.
 2. **La versión web** está en `web/`. Al cambiarla, sube `VERSION` en `web/sw.js` (por ejemplo
-   a `tonada-web-v12`). Si cambia el número que muestra *Ajustes*, cámbialo en
+   a `tonada-web-v13`). Si cambia el número que muestra *Ajustes*, cámbialo en
    `web/js/vistas.js` («Versión 1.5»). Al llegar a `main`, GitHub Pages la publica en un par
    de minutos y la web avisa «Hay una versión nueva».
 3. La APK es otra cosa: la app de Android de `android/`, con su propio número de versión
@@ -184,7 +184,7 @@ Y abre en Chrome `http://localhost:8090` (la página de la app) o `http://localh
 | `web/js/importar.js`, `web/js/etiquetas.js` | Agregar archivos y leer nombre, artista y carátula |
 | `web/js/descargas.js`, `web/js/archive.js` | Descargas reanudables y música libre |
 | `web/sw.js`, `manifest.webmanifest` | Que la versión web funcione sin internet y se instale |
-| `icons/` | Logo (`logo-1024.png` es el original), íconos y `letras.svg`, el nombre «Tonada» en trazo (letra Cantarell ExtraBold) |
+| `icons/` | `logo.svg`, el logo plano de la app de Android (los mismos trazos de `ui/Logo.kt`); `letras.svg`, el nombre «Tonada» en trazo (letra Cantarell ExtraBold); y los íconos y la portada en PNG, hechos de esos dos con `rsvg-convert`: negro sobre blanco, como el ícono de la app |
 | `android/` | La app de Android (Kotlin + Jetpack Compose); se explica en `android/LEEME.md` |
 | `.github/workflows/apk.yml` | Probar, construir y firmar la APK en GitHub |
 | `LICENSE` | La licencia: GNU GPL versión 3 |

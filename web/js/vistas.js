@@ -46,12 +46,12 @@ function saludo() {
   return 'Buenas noches';
 }
 
-// El logo con el nombre «Tonada» (el nombre es un dibujo: ver .letras en app.css).
+// El logo con el nombre «Tonada» (los dos son dibujos: ver .logo y .letras en app.css).
 const marca = (clase) =>
   h(
     'div',
     { class: `marca ${clase}` },
-    h('img', { src: '../icons/logo.webp', alt: '', width: '36', height: '36' }),
+    h('span', { class: 'logo', 'aria-hidden': 'true' }),
     h('span', { class: 'letras', role: 'img', 'aria-label': 'Tonada' }),
   );
 
@@ -166,7 +166,7 @@ function bienvenida() {
   return h(
     'section',
     { class: 'bienvenida' },
-    h('img', { class: 'bienvenida-logo', src: '../icons/logo.webp', alt: '', width: '148', height: '148' }),
+    h('span', { class: 'logo bienvenida-logo', 'aria-hidden': 'true' }),
     h('h2', {}, 'Tu música, siempre contigo'),
     h('p', {}, 'Tonada guarda las canciones dentro del celular. Suenan sin internet, sin cuentas y sin publicidad.'),
     h(
