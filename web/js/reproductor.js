@@ -530,7 +530,7 @@ export async function actualizarMetadatos() {
     navigator.mediaSession.metadata = null;
     return;
   }
-  let artwork = [{ src: new URL('icons/icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' }];
+  let artwork = [{ src: new URL('../icons/icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' }];
   if (c.tieneCaratula) {
     try {
       const fila = await db.obtener('caratulas', c.id);

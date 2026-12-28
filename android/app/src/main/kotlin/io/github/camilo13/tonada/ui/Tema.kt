@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.Density
 import io.github.camilo13.tonada.datos.Apariencia
 import io.github.camilo13.tonada.reglas.Acento
 
-/** Los colores de cada modo de la web (css/app.css: [data-tema='oscuro'] y [data-tema='sol']). */
+/** Los colores de cada modo de la web (web/css/app.css: [data-tema='oscuro'] y [data-tema='sol']). */
 private class Colores(
   val fondo: Color,
   val superficie: Color,

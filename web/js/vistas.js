@@ -51,7 +51,7 @@ const marca = (clase) =>
   h(
     'div',
     { class: `marca ${clase}` },
-    h('img', { src: 'icons/logo.webp', alt: '', width: '36', height: '36' }),
+    h('img', { src: '../icons/logo.webp', alt: '', width: '36', height: '36' }),
     h('span', { class: 'letras', role: 'img', 'aria-label': 'Tonada' }),
   );
 
@@ -166,7 +166,7 @@ function bienvenida() {
   return h(
     'section',
     { class: 'bienvenida' },
-    h('img', { class: 'bienvenida-logo', src: 'icons/logo.webp', alt: '', width: '148', height: '148' }),
+    h('img', { class: 'bienvenida-logo', src: '../icons/logo.webp', alt: '', width: '148', height: '148' }),
     h('h2', {}, 'Tu música, siempre contigo'),
     h('p', {}, 'Tonada guarda las canciones dentro del celular. Suenan sin internet, sin cuentas y sin publicidad.'),
     h(
@@ -1295,7 +1295,7 @@ export function ajustes() {
         marca('marca-acerca'),
         h('p', {}, 'Una tonada es una canción del campo. Esta app es tuya: no tiene publicidad, ni cuentas, ni rastreo. Las canciones viven en tu celular y nada sale de él, salvo cuando tú descargas música.'),
         h('p', {}, 'La música libre viene de Internet Archive (archive.org), con las licencias que eligieron sus autores.'),
-        h('p', { class: 'pie' }, 'Versión 1.4.5'),
+        h('p', { class: 'pie' }, 'Versión 1.5'),
       ),
     ),
   );

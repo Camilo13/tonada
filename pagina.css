@@ -1,0 +1,561 @@
+/* La página de Tonada para Android. Arriba de noche (los colores del logo), abajo de día (los del
+   modo sol de la app), que es como se lee al aire libre. Sin letras ni librerías de afuera: tiene
+   que abrir con una rayita de señal. */
+
+:root {
+  --noche: #0e1426;
+  --noche-alta: #18213b;
+  --luz: #eef2fb;
+  --tenue: #aeb8d2;
+  --cian: #1ee8f5;
+  --azul: #2f7bff;
+  --violeta: #8a3cf0;
+  --rosa: #f0709a;
+  --dia: #f4f5f7;
+  --tinta: #0c0e13;
+  --tinta-tenue: #3d4454;
+  --enlace-dia: #1c4fc0;
+  --letra: system-ui, 'Cantarell', 'Roboto', 'Segoe UI', 'Noto Sans', sans-serif;
+  --ancho: 68rem;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--noche);
+  color: var(--luz);
+  font-family: var(--letra);
+  font-size: 1.125rem;
+  line-height: 1.55;
+}
+
+img,
+svg {
+  display: block;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+figure {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--cian);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* Escondido sin display: none, que en algunos celulares deja los íconos sin dibujar. */
+.iconos {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.ico {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* En los <symbol>, lo «relleno» va pintado por dentro y sin borde, como en la app. */
+symbol .relleno {
+  fill: currentColor;
+  stroke: none;
+}
+
+.ancho {
+  width: min(100% - 2.5rem, var(--ancho));
+  margin-inline: auto;
+}
+
+/* ---------- De noche ---------- */
+
+.noche {
+  overflow-x: clip;
+  padding-block: 2.5rem 4.5rem;
+  background:
+    radial-gradient(60rem 40rem at 85% 18%, rgb(47 123 255 / 0.16), transparent 70%),
+    radial-gradient(40rem 30rem at 10% 90%, rgb(138 60 240 / 0.12), transparent 70%),
+    var(--noche);
+}
+
+.portada {
+  display: grid;
+  gap: 3rem;
+  align-items: center;
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.marca .letras {
+  height: 2.5rem;
+  width: auto;
+}
+
+h1 {
+  margin-top: 2rem;
+  font-size: clamp(2.375rem, 7.5vw, 3.75rem);
+  line-height: 1.06;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  max-width: 14ch;
+  text-wrap: balance;
+}
+
+.entrada {
+  margin-top: 1.25rem;
+  max-width: 34rem;
+  color: var(--tenue);
+  font-size: 1.25rem;
+}
+
+.descargar {
+  margin-top: 2rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.75rem;
+  padding: 0.9rem 1.6rem;
+  border-radius: 999px;
+  background: var(--cian);
+  color: #04121c;
+  font-size: 1.1875rem;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 0 0 0 rgb(30 232 245 / 0);
+  transition: box-shadow 160ms ease, transform 160ms ease;
+}
+
+.descargar:hover {
+  box-shadow: 0 0 0 6px rgb(30 232 245 / 0.22);
+}
+
+.descargar:active {
+  transform: scale(0.98);
+}
+
+.descargar:focus-visible {
+  outline-color: var(--luz);
+}
+
+.letra-chica {
+  margin-top: 0.875rem;
+  max-width: 30rem;
+  color: var(--tenue);
+  font-size: 0.9375rem;
+}
+
+/* El celular con los anillos del logo detrás. */
+.celular-con-ondas {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 26rem);
+  aspect-ratio: 1;
+  margin-inline: auto;
+}
+
+.ondas {
+  position: absolute;
+  inset: -8%;
+  width: 116%;
+  height: 116%;
+  overflow: visible;
+}
+
+.onda {
+  fill: none;
+  stroke: url(#degradado);
+  stroke-width: 3;
+  transform-origin: 300px 300px;
+}
+
+.onda-2 {
+  opacity: 0.7;
+}
+
+.onda-3 {
+  opacity: 0.45;
+}
+
+.onda-4 {
+  opacity: 0.25;
+}
+
+/* Lo único que se mueve: al abrir, el sonido sale del celular una vez. */
+@media (prefers-reduced-motion: no-preference) {
+  .onda {
+    animation: salir 1400ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  .onda-2 {
+    animation-delay: 120ms;
+  }
+
+  .onda-3 {
+    animation-delay: 240ms;
+  }
+
+  .onda-4 {
+    animation-delay: 360ms;
+  }
+
+  @keyframes salir {
+    from {
+      transform: scale(0.6);
+      opacity: 0;
+    }
+  }
+}
+
+.celular {
+  position: relative;
+  width: 62%;
+  aspect-ratio: 9 / 17;
+  padding: 0.55rem;
+  border-radius: 2rem;
+  background: #05070d;
+  box-shadow:
+    0 0 0 2px #2a3352,
+    0 30px 60px -20px rgb(0 0 0 / 0.7);
+}
+
+.pantalla {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.9rem 0.85rem 1rem;
+  border-radius: 1.5rem;
+  background: linear-gradient(180deg, #2c2a63 0%, #141a30 62%, #0f1115 100%);
+  font-size: 0.6875rem;
+  line-height: 1.3;
+  color: #f2f4f8;
+  overflow: hidden;
+}
+
+.pantalla .ico {
+  width: 1rem;
+  height: 1rem;
+}
+
+.cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #c9cfdf;
+  font-weight: 700;
+}
+
+/* La carátula: los anillos otra vez, como un disco. */
+.caratula {
+  aspect-ratio: 1;
+  border-radius: 0.6rem;
+  background:
+    radial-gradient(circle at 50% 50%, #1ee8f5 0 7%, transparent 7.5%),
+    repeating-radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.18) 0 1.5%, transparent 1.5% 9%),
+    linear-gradient(135deg, #2f7bff, #8a3cf0 55%, #f0709a);
+  box-shadow: 0 12px 24px -10px rgb(0 0 0 / 0.6);
+}
+
+.datos {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.2rem;
+}
+
+.cancion {
+  font-size: 0.875rem;
+  font-weight: 800;
+}
+
+.artista {
+  color: #aeb4c4;
+}
+
+.barra {
+  height: 0.25rem;
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 0.18);
+}
+
+.barra span {
+  display: block;
+  width: 37%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--cian);
+}
+
+.tiempos {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -0.35rem;
+  color: #aeb4c4;
+  font-size: 0.5625rem;
+}
+
+.controles {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.controles .grande {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.tocar {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  background: var(--cian);
+  color: #04121c;
+}
+
+.extras {
+  display: flex;
+  justify-content: space-between;
+  margin-top: auto;
+  color: #c9cfdf;
+  font-weight: 700;
+}
+
+.extras span {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* Lo que hace: una lista con los íconos de la app, sin tarjetas. */
+.titulo-seccion {
+  font-size: clamp(1.75rem, 4.5vw, 2.25rem);
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.noche .titulo-seccion {
+  margin-top: 5rem;
+}
+
+.lo-que-hace {
+  list-style: none;
+  padding: 0;
+  margin-top: 2rem;
+  display: grid;
+  gap: 2rem 3.5rem;
+}
+
+.lo-que-hace li {
+  display: flex;
+  gap: 1rem;
+  max-width: 34rem;
+}
+
+.lo-que-hace .ico {
+  width: 2rem;
+  height: 2rem;
+  margin-top: 0.1rem;
+  color: var(--cian);
+}
+
+.lo-que-hace li:nth-child(3n + 2) .ico {
+  color: #7fb0ff;
+}
+
+.lo-que-hace li:nth-child(3n) .ico {
+  color: #c9a8ff;
+}
+
+h3 {
+  font-size: 1.25rem;
+  line-height: 1.25;
+  font-weight: 800;
+}
+
+.lo-que-hace p {
+  margin-top: 0.35rem;
+  color: var(--tenue);
+}
+
+/* ---------- De día (el modo sol) ---------- */
+
+.dia {
+  padding-block: 4.5rem 2.5rem;
+  background: var(--dia);
+  color: var(--tinta);
+  /* La raya de colores del logo, donde amanece. */
+  border-top: 6px solid transparent;
+  border-image: linear-gradient(90deg, var(--cian), var(--azul) 38%, var(--violeta) 72%, var(--rosa)) 1;
+}
+
+.dia a {
+  color: var(--enlace-dia);
+  font-weight: 700;
+  text-underline-offset: 0.18em;
+}
+
+.dia :focus-visible {
+  outline-color: var(--enlace-dia);
+}
+
+.pasos {
+  list-style: none;
+  padding: 0;
+  margin-top: 2rem;
+  display: grid;
+  gap: 2rem;
+  counter-reset: paso;
+}
+
+.pasos li {
+  counter-increment: paso;
+  display: grid;
+  grid-template-columns: 3rem 1fr;
+  column-gap: 1rem;
+  max-width: 34rem;
+}
+
+.pasos li::before {
+  content: counter(paso);
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: var(--tinta);
+  color: var(--dia);
+  font-size: 1.375rem;
+  font-weight: 800;
+}
+
+.pasos p {
+  margin-top: 0.35rem;
+  color: var(--tinta-tenue);
+}
+
+.dia .titulo-seccion + .saber {
+  margin-top: 1.25rem;
+}
+
+.dia .pasos + .titulo-seccion {
+  margin-top: 4rem;
+}
+
+.saber {
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.75rem;
+  max-width: 40rem;
+  color: var(--tinta-tenue);
+}
+
+.saber li::marker {
+  color: var(--azul);
+}
+
+.web {
+  margin-top: 4rem;
+  padding-top: 2.5rem;
+  border-top: 1px solid #d5d9e2;
+  max-width: 40rem;
+}
+
+.web p {
+  margin-top: 0.75rem;
+  color: var(--tinta-tenue);
+}
+
+.dia .boton-web {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3rem;
+  margin-top: 1.25rem;
+  padding: 0.6rem 1.3rem;
+  border-radius: 999px;
+  border: 2px solid var(--tinta);
+  color: var(--tinta);
+  text-decoration: none;
+}
+
+.dia .boton-web:hover {
+  background: var(--tinta);
+  color: var(--dia);
+}
+
+.pie {
+  margin-top: 4rem;
+  display: grid;
+  gap: 0.35rem;
+  color: var(--tinta-tenue);
+  font-size: 0.9375rem;
+}
+
+/* ---------- Pantallas anchas ---------- */
+
+@media (min-width: 52rem) {
+  .noche {
+    padding-top: 3.5rem;
+  }
+
+  .portada {
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 2rem;
+  }
+
+  .lo-que-hace {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pasos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2.5rem;
+  }
+
+  .pasos li {
+    grid-template-columns: 1fr;
+    align-content: start;
+    row-gap: 1rem;
+  }
+
+  .pasos li::before {
+    grid-row: auto;
+  }
+}
