@@ -161,3 +161,20 @@ fun textoGuardando(cual: Int, cuantos: Int, abrir: Boolean): String =
     cuantos == 1 -> "Guardando el audio que compartiste…"
     else -> "Guardando audio compartido $cual de $cuantos…"
   }
+
+/**
+ * Cuánto dura cada trama de audio, en muestras, sacado de cuándo empieza cada una ([tiempos], en
+ * microsegundos, como los da Android). La última dura lo que la anterior. Con AAC casi siempre son
+ * 1024; así también sale bien si el archivo dice otra cosa.
+ */
+fun duracionesDeTramas(tiempos: List<Long>, frecuencia: Int): IntArray {
+  if (tiempos.isEmpty()) return IntArray(0)
+  fun muestras(us: Long) = Math.round(us * frecuencia / 1_000_000.0)
+  val duraciones = IntArray(tiempos.size)
+  for (i in 0 until tiempos.size - 1) duraciones[i] = (muestras(tiempos[i + 1]) - muestras(tiempos[i])).toInt().takeIf { it > 0 } ?: TRAMA_DE_AAC
+  duraciones[tiempos.size - 1] = if (tiempos.size > 1) duraciones[tiempos.size - 2] else TRAMA_DE_AAC
+  return duraciones
+}
+
+/** Las muestras de una trama de AAC. */
+const val TRAMA_DE_AAC = 1024

@@ -16,6 +16,7 @@ import io.github.camilo13.tonada.reglas.DesdeNombre
 import io.github.camilo13.tonada.reglas.CONEXION_LENTA_SIGO
 import io.github.camilo13.tonada.reglas.ESPERANDO_TURNO
 import io.github.camilo13.tonada.reglas.Formato
+import io.github.camilo13.tonada.reglas.duracionesDeTramas
 import io.github.camilo13.tonada.reglas.enlaceDeVideo
 import io.github.camilo13.tonada.reglas.nombreDeVideo
 import io.github.camilo13.tonada.reglas.nombreParaGuardar
@@ -151,18 +152,15 @@ internal class DesdeYouTube(
         return Resultado.Fallo(e.motivo, null)
       }
     val (titulo, artista) = nombre ?: nombreDeVideo(video.titulo, video.canal)
-    val destino = nombreParaGuardar(if (artista != null) "$artista - $titulo" else titulo, Formato.OPUS)
+    // Casi todos traen Opus; los que no, AAC, que se guarda en un .m4a.
+    val formato = if (video.audio.opus) Formato.OPUS else Formato.M4A
+    val destino = nombreParaGuardar(if (artista != null) "$artista - $titulo" else titulo, formato)
     // En toda la música, no solo en Música/Tonada: la de Snaptube se llama distinto.
     if (!forzar) parecida(conocidas, titulo, video.duracionMs)?.let { return Resultado.Tenia(it, titulo) }
     // El audio de paso y lo que queda guardado.
     if (!hayEspacio((video.audio.bytes ?: 0) * 2)) return Resultado.SinEspacio
-    if (!video.audio.opus) {
-      // Casi todos los videos traen Opus; los que no, no se guardan todavía.
-      Log.w(TAG, "El video no trae Opus")
-      return Resultado.Fallo(Motivo.CAMBIO, titulo)
-    }
     avance(Bajada(textoBajando(titulo, 0), 0f))
-    val temporal = File(contexto.cacheDir, "youtube-$id.webm")
+    val temporal = File(contexto.cacheDir, "youtube-$id.${if (formato == Formato.OPUS) "webm" else "m4a"}")
     try {
       bajando = id
       val trabajo = currentCoroutineContext()
@@ -171,16 +169,21 @@ internal class DesdeYouTube(
       currentCoroutineContext().ensureActive()
       avance(Bajada("Guardando «$titulo»…", null))
       val caratula = runInterruptible { lector.imagen(video) }?.let(::cuadrada)
-      // PURL: de qué video salió (como lo deja yt-dlp), para verlo en los detalles.
+      // PURL: de qué video salió (como lo deja yt-dlp), para verlo en los detalles. El .m4a no la lleva.
       val etiquetas = listOfNotNull("TITLE" to titulo, artista?.let { "ARTIST" to it }, "PURL" to enlaceDeVideo(id))
       val numero =
         try {
-          escribir(destino, Formato.OPUS) { pfd -> pasarAOpus(temporal, pfd, etiquetas, caratula) }
+          escribir(destino, formato) { pfd ->
+            if (formato == Formato.OPUS) pasarAOpus(temporal, pfd, etiquetas, caratula) else pasarAM4a(temporal, pfd, etiquetas, caratula, video.audio.kbps)
+          }
         } catch (e: IllegalStateException) {
-          Log.w(TAG, "No se pudo armar el .opus: ${e.message}")
+          Log.w(TAG, "No se pudo armar el .${formato.extension}: ${e.message}")
+          return Resultado.Fallo(Motivo.CAMBIO, titulo)
+        } catch (e: IllegalArgumentException) {
+          Log.w(TAG, "No se pudo armar el .${formato.extension}: ${e.message}")
           return Resultado.Fallo(Motivo.CAMBIO, titulo)
         } catch (e: IOException) {
-          Log.w(TAG, "No se pudo armar el .opus: ${e.javaClass.simpleName}")
+          Log.w(TAG, "No se pudo armar el .${formato.extension}: ${e.javaClass.simpleName}")
           return Resultado.Fallo(Motivo.CAMBIO, titulo)
         }
       return Resultado.Guardada(numero, titulo)
@@ -284,6 +287,63 @@ internal class DesdeYouTube(
           }
         }
       }
+    } finally {
+      extractor.release()
+    }
+  }
+
+  /**
+   * La pista de AAC del M4A de YouTube (que viene por fragmentos) a un .m4a de los de siempre, con
+   * las etiquetas. Se lee dos veces: la primera para medir cada trama, que el índice va adelante.
+   */
+  private fun pasarAM4a(origen: File, destino: ParcelFileDescriptor, etiquetas: List<Pair<String, String>>, caratula: ImagenDeCaratula?, kbps: Int) {
+    val tamanos = ArrayList<Int>(16_384)
+    val tiempos = ArrayList<Long>(16_384)
+    val (formato, pista) = abrirAac(origen) { extractor, buffer ->
+      while (true) {
+        buffer.clear()
+        val n = extractor.readSampleData(buffer, 0)
+        if (n < 0) break
+        tamanos += n
+        tiempos += extractor.sampleTime
+        extractor.advance()
+      }
+    }
+    check(tamanos.isNotEmpty()) { "No llegó audio" }
+    val frecuencia = formato.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+    val canales = formato.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+    val configuracion = formato.getByteBuffer("csd-0")?.let { b -> ByteArray(b.remaining()).also { b.duplicate().get(it) } } ?: throw IllegalStateException("Sin configuración")
+    val duraciones = duracionesDeTramas(tiempos, frecuencia)
+    FileOutputStream(destino.fileDescriptor).buffered(64 * 1024).use { salida ->
+      EscritorM4a(salida, configuracion, frecuencia, canales, tamanos.toIntArray(), duraciones, etiquetas, caratula, kbps).use { escritor ->
+        abrirAac(origen, pista) { extractor, buffer ->
+          while (true) {
+            buffer.clear()
+            val n = extractor.readSampleData(buffer, 0)
+            if (n < 0) break
+            val trama = ByteArray(n)
+            buffer.get(trama, 0, n)
+            escritor.escribir(trama)
+            extractor.advance()
+          }
+        }
+      }
+    }
+  }
+
+  /** Abre la pista de AAC de [origen] y la lee con [leer]; devuelve su formato y cuál es. */
+  private fun abrirAac(origen: File, ya: Int? = null, leer: (MediaExtractor, ByteBuffer) -> Unit): Pair<MediaFormat, Int> {
+    val extractor = MediaExtractor()
+    try {
+      extractor.setDataSource(origen.path)
+      val pista =
+        ya ?: (0 until extractor.trackCount).firstOrNull { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_AUDIO_AAC }
+          ?: throw IllegalStateException("No trae AAC")
+      val formato = extractor.getTrackFormat(pista)
+      extractor.selectTrack(pista)
+      val maximo = if (formato.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) formato.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE) else 0
+      leer(extractor, ByteBuffer.allocateDirect(maxOf(maximo, 64 * 1024)))
+      return formato to pista
     } finally {
       extractor.release()
     }
