@@ -77,6 +77,7 @@ import io.github.camilo13.tonada.reglas.idDeSpotify
 import io.github.camilo13.tonada.reglas.idEnLinea
 import io.github.camilo13.tonada.reglas.imagenGrande
 import io.github.camilo13.tonada.reglas.normalizar
+import io.github.camilo13.tonada.reglas.otraVersion
 import io.github.camilo13.tonada.reglas.plural
 import io.github.camilo13.tonada.reglas.textoNoSeBusco
 import io.github.camilo13.tonada.reglas.tituloParaBuscar
@@ -486,12 +487,13 @@ fun PantallaDeSpotify(vista: Vista, ruta: Ruta.DeSpotify, margen: PaddingValues)
   val enInternet = remember(canciones) { canciones.map { EnInternet(idDeSpotify(it.id), it.titulo, it.artista, it.duracionMs, it.imagen) } }
   val importador = contenedor.importador
   val bajada by importador.bajada.collectAsStateWithLifecycle()
-  val filas = rememberFilas(enInternet, vista.canciones, ::laTuyaDeSpotify)
+  val filas = rememberFilas(enInternet, vista.canciones, ::laTuyaDeSpotify) { tuyas, e -> porId[e.id]?.let { otraVersion(it, tuyas) } }
   val encontradas by contenedor.spotifyEnYouTube.encontradas.collectAsStateWithLifecycle()
   val tipo = if (enlace.tipo == TipoDeSpotify.ALBUM) "Álbum de Spotify" else "Lista de Spotify"
   val nombre = d?.nombre ?: tipo
   val origen = "$tipo «$nombre»"
-  val conLasTuyas = { filas.mapNotNull { f -> porId[f.cancion.id]?.let { it to f.tuya } } }
+  // De la que tienes en otra versión, suena la tuya.
+  val conLasTuyas = { filas.mapNotNull { f -> porId[f.cancion.id]?.let { it to (f.tuya ?: f.otra) } } }
   val buscar: suspend (CancionDeSpotify) -> EnInternet? = { contenedor.spotifyEnYouTube.video(it) }
   // Dos toques seguidos no hacen dos listas.
   var creandoLista by remember { mutableStateOf(false) }
@@ -508,7 +510,8 @@ fun PantallaDeSpotify(vista: Vista, ruta: Ruta.DeSpotify, margen: PaddingValues)
         ) {
           BotonEscuchar("Escuchar", canciones.isNotEmpty()) { sonar.sonarDeSpotify(conLasTuyas(), 0, origen, buscar) }
           BotonAlAzar(habilitado = canciones.isNotEmpty()) { sonar.sonarDeSpotify(conLasTuyas().shuffled(), 0, origen, buscar) }
-          val faltan = filas.count { it.estado == EstadoEnInternet.PARA_GUARDAR }
+          // Las que tienes en otra versión no cuentan: su ⬇ sigue ahí por si quieren la de Spotify.
+          val faltan = filas.count { it.estado == EstadoEnInternet.PARA_GUARDAR && it.otra == null }
           if (d != null && faltan > 0) {
             TextButton(
               enabled = !creandoLista,
@@ -516,7 +519,7 @@ fun PantallaDeSpotify(vista: Vista, ruta: Ruta.DeSpotify, margen: PaddingValues)
                 creandoLista = true
                 alcance.launch {
                   try {
-                    guardarListaDeSpotify(d, vista, faltan, contenedor.biblioteca, importador, acciones)
+                    guardarListaDeSpotify(d, filas, vista, faltan, contenedor.biblioteca, importador, acciones)
                   } finally {
                     creandoLista = false
                   }
@@ -535,7 +538,7 @@ fun PantallaDeSpotify(vista: Vista, ruta: Ruta.DeSpotify, margen: PaddingValues)
       itemsIndexed(filas, key = { _, f -> f.cancion.id }) { i, f ->
         val video = cancionDeSpotify(f.cancion.id)?.let { encontradas[it] }
         val suena = estado.idActual
-        val estaSonando = suena != null && (suena == f.tuya?.id || (video != null && suena == idEnLinea(video)))
+        val estaSonando = suena != null && (suena == f.tuya?.id || suena == f.otra?.id || (video != null && suena == idEnLinea(video)))
         FilaEnInternet(f, estaSonando, { bajada?.fraccion }, { sonar.sonarDeSpotify(conLasTuyas(), i, origen, buscar) }) {
           when (f.estado) {
             EstadoEnInternet.PARA_GUARDAR -> porId[f.cancion.id]?.let { importador.guardarDeSpotify(listOf(it)) }
@@ -564,12 +567,14 @@ private fun textoDeSpotify(motivo: Motivo): String =
 
 /**
  * «Las que no tengo» de una lista de Spotify: van a la fila en el orden de Spotify y quedan en una
- * lista de Tonada con su nombre (la misma, si ya hay una que se llama así). Las que ya tienes
- * también entran, cuando les llega el turno, para que el orden sea el de Spotify.
+ * lista de Tonada con su nombre (la misma, si ya hay una que se llama así). Las que ya tienes, o
+ * tienes en otra versión, también entran (la tuya, sin bajar nada) cuando les llega el turno, para
+ * que el orden sea el de Spotify.
  */
-private suspend fun guardarListaDeSpotify(d: DeSpotify, vista: Vista, faltan: Int, biblioteca: Biblioteca, importador: Importador, acciones: Acciones) {
+private suspend fun guardarListaDeSpotify(d: DeSpotify, filas: List<FilaDeInternet>, vista: Vista, faltan: Int, biblioteca: Biblioteca, importador: Importador, acciones: Acciones) {
   val lista = vista.listas.firstOrNull { it.lista.nombre == d.nombre }?.lista ?: biblioteca.crearLista(d.nombre)
-  importador.guardarDeSpotify(d.canciones, lista.id)
+  val otras = filas.mapNotNull { f -> f.otra?.let { o -> cancionDeSpotify(f.cancion.id)?.let { it to o.id } } }.toMap()
+  importador.guardarDeSpotify(d.canciones, lista.id, otras)
   acciones.decir("${plural(faltan, "canción", "canciones")} a la fila. Van quedando en la lista «${lista.nombre}».", 8_000, "Ver lista") { acciones.navegador.ir(Ruta.Lista(lista.id)) }
 }
 

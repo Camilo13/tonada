@@ -204,9 +204,12 @@ class BusquedaEnLinea(
   }
 }
 
-/** Lo que se ve de cada canción de internet, ya decidido en la pantalla. */
+/**
+ * Lo que se ve de cada canción de internet, ya decidido en la pantalla. [otra]: tu otra versión
+ * (la del video, por ejemplo), si no tienes la misma; suena esa y el ⬇ sigue para la de álbum.
+ */
 @Immutable
-data class FilaDeInternet(val cancion: EnInternet, val estado: EstadoEnInternet, val tuya: Cancion?)
+data class FilaDeInternet(val cancion: EnInternet, val estado: EstadoEnInternet, val tuya: Cancion?, val otra: Cancion? = null)
 
 /**
  * La parte «En internet» de Buscar, después de lo de tu celular: el título, y según cómo vaya, las
@@ -334,6 +337,16 @@ internal fun FilaEnInternet(f: FilaDeInternet, suena: Boolean, fraccion: () -> F
         style = MaterialTheme.typography.bodySmall,
         color = variante,
       )
+      val otra = f.otra
+      if (otra != null && f.estado == EstadoEnInternet.PARA_GUARDAR) {
+        Text(
+          "Tienes otra versión · ${formatoTiempo(otra.duracionMs)}",
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.primary,
+        )
+      }
     }
     when (f.estado) {
       EstadoEnInternet.PARA_GUARDAR ->

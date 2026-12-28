@@ -188,18 +188,25 @@ fun conLasTuyas(canciones: List<EnInternet>, tuyas: List<Cancion>): List<Pair<En
 
 /**
  * Las filas de canciones de internet con su botón ⬇ al día (en la fila, bajando, guardada…).
- * [tuyaDe] dice cuál de las tuyas es cada una (las de Spotify se comparan distinto).
+ * [tuyaDe] dice cuál de las tuyas es cada una (las de Spotify se comparan distinto) y [otraDe], tu
+ * otra versión de las que no tienes.
  */
 @Composable
-fun rememberFilas(canciones: List<EnInternet>, tuyas: List<Cancion>, tuyaDe: (List<Cancion>, EnInternet) -> Cancion? = ::laTienes): List<FilaDeInternet> {
+fun rememberFilas(
+  canciones: List<EnInternet>,
+  tuyas: List<Cancion>,
+  tuyaDe: (List<Cancion>, EnInternet) -> Cancion? = ::laTienes,
+  otraDe: ((List<Cancion>, EnInternet) -> Cancion?)? = null,
+): List<FilaDeInternet> {
   val importador = LocalContext.current.contenedor.importador
   val guardadas by importador.guardadas.collectAsStateWithLifecycle()
   val bajandoId by importador.bajandoId.collectAsStateWithLifecycle()
   val fila by importador.fila.collectAsStateWithLifecycle()
   val copias = remember(canciones, tuyas) { canciones.associate { it.id to tuyaDe(tuyas, it) } }
+  val otras = remember(canciones, tuyas, copias) { if (otraDe == null) emptyMap() else canciones.filter { copias[it.id] == null }.associate { it.id to otraDe(tuyas, it) } }
   val enFila = remember(fila) { fila.map { it.id }.toSet() }
-  return remember(canciones, copias, guardadas, bajandoId, enFila) {
-    canciones.map { e -> FilaDeInternet(e, estadoEnInternet(e.id, copias[e.id] != null, guardadas, bajandoId, enFila), copias[e.id]) }
+  return remember(canciones, copias, otras, guardadas, bajandoId, enFila) {
+    canciones.map { e -> FilaDeInternet(e, estadoEnInternet(e.id, copias[e.id] != null, guardadas, bajandoId, enFila), copias[e.id], otras[e.id]) }
   }
 }
 

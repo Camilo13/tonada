@@ -185,8 +185,8 @@ class Importador(
    * YouTube Music cuando le toca. Con [lista], cada una va quedando en esa lista de Tonada en el
    * orden de Spotify (las que ya tienes también, cuando llega su turno).
    */
-  fun guardarDeSpotify(canciones: List<CancionDeSpotify>, lista: String? = null) {
-    for (c in canciones) aLaFila(EnFila(idDeSpotify(c.id), c.titulo, c, lista), forzar = false)
+  fun guardarDeSpotify(canciones: List<CancionDeSpotify>, lista: String? = null, otras: Map<String, String> = emptyMap()) {
+    for (c in canciones) aLaFila(EnFila(idDeSpotify(c.id), c.titulo, c, lista, usar = otras[c.id]), forzar = false)
   }
 
   /** «Reintentar» de una que se pidió desde una página: vuelve a la fila como estaba. */
@@ -541,6 +541,8 @@ class Importador(
    * llegó compartida), si ya la tienes, la misma en YouTube Music y la bajada de esa.
    */
   private suspend fun deSpotify(id: String, enFila: EnFila?, conocidas: List<Cancion>, forzar: Boolean): Resultado {
+    // La tienes en otra versión: a la lista va la tuya, sin bajar nada (si sigue en el celular).
+    if (!forzar) enFila?.usar?.let { u -> conocidas.firstOrNull { it.id == u && it.disponible } }?.let { return Resultado.Tenia(it, enFila.titulo) }
     val c =
       enFila?.spotify?.takeIf { it.duracionMs > 0 }
         ?: try {

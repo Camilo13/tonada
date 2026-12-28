@@ -58,9 +58,10 @@ fun estadoEnInternet(id: String, tieneCopia: Boolean, guardadas: Set<String>, ba
 /**
  * Una canción que espera su turno para bajar: [id] del video y su nombre. Las de Spotify llevan
  * «sp:» y su id, lo que hace falta para buscarlas en YouTube ([spotify]) y, si se pidió
- * «Guardar las que no tengo», la [lista] de Tonada donde van quedando en orden.
+ * «Guardar las que no tengo», la [lista] de Tonada donde van quedando en orden; con [usar] (una de
+ * las tuyas, en otra versión) no se baja: esa va a la lista.
  */
-data class EnFila(val id: String, val titulo: String, val spotify: CancionDeSpotify? = null, val lista: String? = null)
+data class EnFila(val id: String, val titulo: String, val spotify: CancionDeSpotify? = null, val lista: String? = null, val usar: String? = null)
 
 private val SEPARADORES = Regex("[\\t\\r\\n\\u001F]+")
 
@@ -77,7 +78,7 @@ fun filaComoTexto(fila: List<EnFila>): String =
   fila.joinToString("\n") { f ->
     val base = "${f.id}\t${limpio(f.titulo)}"
     val s = f.spotify ?: return@joinToString base
-    "$base\t${s.artistas.joinToString(ENTRE_ARTISTAS.toString(), transform = ::limpio)}\t${s.duracionMs}\t${f.lista?.let(::limpio).orEmpty()}"
+    "$base\t${s.artistas.joinToString(ENTRE_ARTISTAS.toString(), transform = ::limpio)}\t${s.duracionMs}\t${f.lista?.let(::limpio).orEmpty()}\t${f.usar?.let(::limpio).orEmpty()}"
   }
 
 /** Lo que [filaComoTexto] guardó. Lo que no tenga la forma de siempre se descarta. */
@@ -93,7 +94,7 @@ fun filaDeTexto(texto: String?): List<EnFila> =
       deSpotify != null -> {
         val artistas = partes.getOrNull(2).orEmpty().split(ENTRE_ARTISTAS).map { it.trim() }.filter { it.isNotEmpty() }
         val duracion = partes.getOrNull(3)?.toLongOrNull() ?: 0
-        EnFila(id, titulo, CancionDeSpotify(deSpotify, titulo, artistas, duracion), partes.getOrNull(4)?.trim()?.ifEmpty { null })
+        EnFila(id, titulo, CancionDeSpotify(deSpotify, titulo, artistas, duracion), partes.getOrNull(4)?.trim()?.ifEmpty { null }, partes.getOrNull(5)?.trim()?.ifEmpty { null })
       }
       else -> null
     }
