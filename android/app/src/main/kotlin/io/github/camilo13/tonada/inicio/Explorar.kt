@@ -63,7 +63,7 @@ class Explorar(
       val artistas = descubrir.artistas(nombre)
       val el = artistas.firstOrNull { normalizar(it.nombre) == normalizar(nombre) }
       val albumes = descubrir.albumes(nombre).filter { it.de == null || normalizar(it.de) == normalizar(el?.nombre ?: nombre) }
-      PaginaDeArtista(el, canciones, albumes, artistas.filter { it != el && normalizar(it.nombre) != normalizar(nombre) })
+      PaginaDeArtista(el, canciones, albumes, artistas.filter { it != el && normalizar(it.nombre) != normalizar(nombre) && !soloElNombre(nombre, it.nombre) })
     }
 
   /** Solo las canciones (para Sorpréndeme): una búsqueda, o ninguna si ya se abrió esa página hoy. */

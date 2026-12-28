@@ -36,6 +36,11 @@ class ParaTiTest {
     val mas = (1..8).map { cancion("$it", "Canción $it", "Artista $it") }
     assertEquals(MEZCLAS, semillas(mas, emptyList(), emptyList()).size)
     assertTrue(semillas(emptyList(), emptyList(), emptyList()).isEmpty())
+    // Sin nada escuchado ni ♥: solo una se llama «Lo que agregaste»; las demás, por su artista.
+    val solo = semillas(emptyList(), emptyList(), mas)
+    assertEquals(MEZCLAS, solo.size)
+    assertEquals(listOf("Lo que agregaste") + (2..MEZCLAS).map { "Artista $it" }, solo.map(::nombreDeMezcla))
+    assertEquals("Hecha con «Canción 2», de tu música", origenDeMezcla(solo[1]))
   }
 
   @Test
@@ -75,6 +80,17 @@ class ParaTiTest {
     val p = parecidos(listOf("Jhonny Rivera", "Los Fantasmas del Caribe", "Yeison Jiménez"), listOf("Jhonny Rivera" to jr, "Los Fantasmas del Caribe" to ff))
     assertEquals(listOf("Giovanny Ayala", "Rhapsodia", "Alzate"), p.map { it.artista.nombre })
     assertEquals(listOf("Jhonny Rivera", "Los Fantasmas del Caribe", "Jhonny Rivera"), p.map { it.como })
+  }
+
+  @Test
+  fun `parecidos sin los que solo llevan el nombre del artista`() {
+    // Lo que trajo YouTube Music en el TECNO al buscar «Aventura».
+    val av = listOf("Anthony Santos", "Don Omar", "Alexis y su Agrupación Aventura", "Los Chicos Aventura", "Hora de Aventura Latino", "Iván Aventura", "Grupo Aventura").map(::artista)
+    assertEquals(listOf("Anthony Santos", "Don Omar"), parecidos(listOf("Aventura"), listOf("Aventura" to av)).map { it.artista.nombre })
+    assertFalse(soloElNombre("Maná", "Romana"))
+    assertFalse(soloElNombre("Aventura", "Aventura"))
+    assertTrue(soloElNombre("Jhonny Rivera", "Jhonny Rivera y su Grupo"))
+    assertFalse(soloElNombre("Grupo 5", "Grupo Niche"))
   }
 
   @Test

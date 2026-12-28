@@ -6,6 +6,21 @@ import org.junit.Test
 
 class YouTubeTest {
   @Test
+  fun `el titulo para mostrar de un video de una mezcla`() {
+    // Títulos de la mezcla de Yeison Jimenez que se vio en el TECNO.
+    assertEquals("Así Soy Yo", tituloParaMostrar("Así Soy Yo - Yeison Jiménez - (Video Lyric)", "Yeison Jimenez"))
+    assertEquals("Para Qué, Para Qué", tituloParaMostrar("Para Qué, Para Qué - Yeison Jiménez - (Video Lyric)", "Yeison Jimenez"))
+    assertEquals("La Última Farra", tituloParaMostrar("La Última Farra - Yeison Jiménez - Video Oficial", "Yeison Jimenez"))
+    assertEquals("Ni Tengo Ni Necesito", tituloParaMostrar("Yeison Jimenez - Ni Tengo Ni Necesito (Video Oficial)", "Yeison Jimenez"))
+    assertEquals("Llorando se fue", tituloParaMostrar("Los Kjarkas - Llorando se fue", "Los Kjarkas Oficial"))
+    // Lo que ya viene limpio, o cuando ningún lado es el canal, se deja.
+    assertEquals("Una Copa Más", tituloParaMostrar("Una Copa Más", "Yeison Jimenez"))
+    assertEquals("Diomedes Díaz - Una Chica Bien", tituloParaMostrar("Diomedes Díaz - Una Chica Bien", "Sony Music Colombia"))
+    assertEquals("Ay Amor", tituloParaMostrar("Ay Amor (Audio Oficial)", null))
+    assertEquals("(Video Oficial)", tituloParaMostrar("(Video Oficial)", "Alzate"))
+  }
+
+  @Test
   fun `saca el id de los enlaces que manda la app de YouTube y los navegadores`() {
     assertEquals("dQw4w9WgXcQ", idDeVideo("https://youtu.be/dQw4w9WgXcQ?si=Ab12Cd34Ef56Gh78"))
     assertEquals("dQw4w9WgXcQ", idDeVideo("Muy Bandida - ALZATE (Video Oficial) https://youtu.be/dQw4w9WgXcQ"))

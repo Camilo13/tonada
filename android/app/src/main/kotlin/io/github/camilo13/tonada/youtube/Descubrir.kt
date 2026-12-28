@@ -1,6 +1,7 @@
 package io.github.camilo13.tonada.youtube
 
 import io.github.camilo13.tonada.reglas.artistaDeCanal
+import io.github.camilo13.tonada.reglas.tituloParaMostrar
 import java.io.IOException
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.ServiceList
@@ -34,10 +35,13 @@ class Descubrir(conexion: ConexionHttp = ConexionHttp()) {
    * muchos artistas. Es más variada que la de YouTube (`RD`): por eso se usa `RDAMVM`.
    */
   fun mezcla(video: String): List<EnInternet> =
-    pedir { cancionesDe(PlaylistInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$video&list=RDAMVM$video").relatedItems) }
+    pedir { limpias(cancionesDe(PlaylistInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$video&list=RDAMVM$video").relatedItems)) }
 
   /** Las canciones de un álbum o una lista, por su dirección. */
-  fun deLista(lista: String): List<EnInternet> = pedir { cancionesDe(PlaylistInfo.getInfo(ServiceList.YouTube, lista).relatedItems) }
+  fun deLista(lista: String): List<EnInternet> = pedir { limpias(cancionesDe(PlaylistInfo.getInfo(ServiceList.YouTube, lista).relatedItems)) }
+
+  /** Las mezclas y las listas traen videos: sus títulos, sin «(Video Oficial)» ni el artista repetido. */
+  private fun limpias(canciones: List<EnInternet>): List<EnInternet> = canciones.map { it.copy(titulo = tituloParaMostrar(it.titulo, it.artista)) }
 
   /** Artistas: al buscar uno, YouTube Music lo trae primero y después a los parecidos. */
   fun artistas(texto: String): List<ArtistaEnInternet> =

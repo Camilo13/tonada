@@ -45,6 +45,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -80,6 +82,21 @@ import io.github.camilo13.tonada.reproductor.comoItem
 import io.github.camilo13.tonada.youtube.EnInternet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+
+/**
+ * El texto que más se lee sobre [fondo] (o sobre un degradado de [fondo] a [otro]): blanco o casi
+ * negro, el que tenga más contraste con el lado que peor se lee. El de encima del color de la app
+ * (onPrimary) no sirve sobre sus tonos girados y oscurecidos.
+ */
+fun tintaSobre(fondo: Color, otro: Color = fondo): Color {
+  fun contraste(a: Float, b: Float) = (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
+  val luces = listOf(fondo.luminance(), otro.luminance())
+  val blanco = luces.minOf { contraste(1f, it) }
+  val oscuro = luces.minOf { contraste(OSCURO.luminance(), it) }
+  return if (blanco >= oscuro) Color.White else OSCURO
+}
+
+private val OSCURO = Color(0xFF15171C)
 
 // ---------- Para que suene lo de internet ----------
 
@@ -193,7 +210,7 @@ fun LazyListScope.paraTiArriba(p: ParaTi, filasNoTienes: List<FilaDeInternet>, t
   if (p.mezclas.isNotEmpty()) {
     item(key = "mezclas") {
       val nav = LocalAcciones.current.navegador
-      SeccionConLinea("Tus mezclas", "Hechas con lo que más escuchas") {
+      SeccionConLinea("Tus mezclas", "Hechas con tu música") {
         Carrusel(p.mezclas, { it.video }) { m ->
           Tarjeta(m.nombre, m.con, { nav.ir(Ruta.Mezcla(m.video)) }) { ArteDeMezcla(m, p.mezclas.indexOf(m), it) }
         }
@@ -253,7 +270,9 @@ private fun TarjetaFalta(f: Falta) {
 @Composable
 fun ArteDeMezcla(m: Mezcla, n: Int, modifier: Modifier) {
   val acento = MaterialTheme.colorScheme.primary
-  val fondo = Brush.linearGradient(listOf(girarTono(acento, 24f * n), girarTono(acento, 24f * n + 40f, 0.45f)))
+  val desde = girarTono(acento, 24f * n)
+  val hasta = girarTono(acento, 24f * n + 40f, 0.45f)
+  val fondo = Brush.linearGradient(listOf(desde, hasta))
   val cuatro = m.canciones.drop(1).filter { it.imagen != null }.take(4)
   Box(modifier.clip(RoundedCornerShape(8.dp)).background(fondo)) {
     if (cuatro.size == 4) {
@@ -267,7 +286,7 @@ fun ArteDeMezcla(m: Mezcla, n: Int, modifier: Modifier) {
         }
       }
     } else {
-      Icon(Iconos.aleatorio, null, Modifier.align(Alignment.Center).size(48.dp), tint = MaterialTheme.colorScheme.onPrimary)
+      Icon(Iconos.aleatorio, null, Modifier.align(Alignment.Center).size(48.dp), tint = tintaSobre(desde, hasta))
     }
     Text(
       "Mezcla",
@@ -341,29 +360,31 @@ fun LazyListScope.explorar(sorpresa: EstadoSorpresa, alSorprender: () -> Unit, t
 @Composable
 private fun TarjetaSorprendeme(estado: EstadoSorpresa, alTocar: () -> Unit) {
   val acento = MaterialTheme.colorScheme.primary
+  val hasta = girarTono(acento, 40f)
+  val tinta = tintaSobre(acento, hasta)
   Row(
     Modifier.fillMaxWidth()
       .padding(horizontal = 16.dp)
       .clip(MaterialTheme.shapes.medium)
-      .background(Brush.horizontalGradient(listOf(acento, girarTono(acento, 50f, 0.35f))))
+      .background(Brush.horizontalGradient(listOf(acento, hasta)))
       .clickable(enabled = estado !is EstadoSorpresa.Buscando, onClick = alTocar)
       .padding(16.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-      if (estado is EstadoSorpresa.Buscando) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-      else Icon(Iconos.aleatorio, null, Modifier.size(26.dp), tint = MaterialTheme.colorScheme.onPrimary)
+    Box(Modifier.size(48.dp).clip(CircleShape).background(tinta.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+      if (estado is EstadoSorpresa.Buscando) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp, color = tinta)
+      else Icon(Iconos.aleatorio, null, Modifier.size(26.dp), tint = tinta)
     }
     Spacer(Modifier.width(14.dp))
     Column(Modifier.weight(1f)) {
-      Text(if (estado is EstadoSorpresa.Salio) "Sorpréndeme otra vez" else "Sorpréndeme", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+      Text(if (estado is EstadoSorpresa.Salio) "Sorpréndeme otra vez" else "Sorpréndeme", color = tinta, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
       Text(
         when (estado) {
           EstadoSorpresa.Nada -> "Un toque y suena algo que no elegiste"
           is EstadoSorpresa.Buscando -> "Salió: ${estado.salio}…"
           is EstadoSorpresa.Salio -> "Salió: ${estado.salio}"
         },
-        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+        color = tinta.copy(alpha = 0.88f),
         fontSize = 14.sp,
       )
     }
@@ -400,16 +421,17 @@ fun Baldosas(rincones: List<Rincon>, giro: Float = 0f, alTocar: (Rincon) -> Unit
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     rincones.forEachIndexed { i, r ->
+      val fondo = girarTono(acento, giro + 30f * i, 0.2f + 0.04f * (i % 3))
       Box(
         Modifier.weight(1f)
           .heightIn(min = 64.dp)
           .clip(RoundedCornerShape(8.dp))
-          .background(girarTono(acento, giro + 30f * i, 0.2f + 0.04f * (i % 3)))
+          .background(fondo)
           .clickable { alTocar(r) }
           .padding(horizontal = 14.dp, vertical = 12.dp),
         contentAlignment = Alignment.CenterStart,
       ) {
-        Text(r.nombre, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(r.nombre, color = tintaSobre(fondo), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
       }
     }
     if (rincones.size % 2 == 1) Spacer(Modifier.weight(1f))

@@ -47,6 +47,8 @@ enum class PorQue(val texto: String) {
   MAS_ESCUCHADA("la que más escuchas"),
   FAVORITA("una de tus ♥"),
   NUEVA("de lo que agregaste hace poco"),
+  /** Para completar, cuando hay poco escuchado: otra de lo nuevo, que lleva el nombre de su artista. */
+  DE_TU_MUSICA("de tu música"),
 }
 
 data class Semilla(val cancion: Cancion, val porQue: PorQue)
@@ -76,7 +78,7 @@ fun semillas(masEscuchadas: List<Cancion>, favoritas: List<Cancion>, nuevas: Lis
   tomar(nuevas, PorQue.NUEVA, 1)
   tomar(masEscuchadas, PorQue.MAS_ESCUCHADA, cuantas)
   tomar(favoritas, PorQue.FAVORITA, cuantas)
-  tomar(nuevas, PorQue.NUEVA, cuantas)
+  tomar(nuevas, PorQue.DE_TU_MUSICA, cuantas)
   return elegidas
 }
 
@@ -162,7 +164,7 @@ data class Parecido(val artista: ArtistaEnInternet, val como: String)
 fun parecidos(tuyos: List<String>, busquedas: List<Pair<String, List<ArtistaEnInternet>>>, cuantos: Int = PARECIDOS): List<Parecido> {
   val tienes = tuyos.map(::normalizar).toSet()
   val vistos = mutableSetOf<String>()
-  val filas = busquedas.map { (como, lista) -> como to lista.filter { normalizar(it.nombre) !in tienes }.iterator() }
+  val filas = busquedas.map { (como, lista) -> como to lista.filter { normalizar(it.nombre) !in tienes && !soloElNombre(como, it.nombre) }.iterator() }
   val salida = mutableListOf<Parecido>()
   var quedan = true
   while (quedan && salida.size < cuantos) {
@@ -180,6 +182,22 @@ fun parecidos(tuyos: List<String>, busquedas: List<Pair<String, List<ArtistaEnIn
   }
   return salida
 }
+
+/**
+ * Al buscar un artista por su nombre, YouTube Music también trae a los que solo llevan ese nombre
+ * («Iván Aventura», «Hora de Aventura Latino» al buscar «Aventura»): no son parecidos. Cuenta por
+ * palabras enteras, para que «Romana» no se tome por «Maná».
+ */
+fun soloElNombre(buscado: String, nombre: String): Boolean {
+  val b = palabras(buscado)
+  val n = palabras(nombre)
+  if (b.sumOf { it.length } < 4 || n.size <= b.size) return false
+  return n.windowed(b.size).any { it == b }
+}
+
+private val NO_LETRAS = Regex("[^\\p{L}\\p{N}]+")
+
+private fun palabras(t: String): List<String> = normalizar(t).split(NO_LETRAS).filter { it.isNotEmpty() }
 
 /** Si [e] es de [artista]: lo dice el canal, aunque venga con otros («Alzate, Yeison Jiménez»). */
 fun esDe(e: EnInternet, artista: String): Boolean {

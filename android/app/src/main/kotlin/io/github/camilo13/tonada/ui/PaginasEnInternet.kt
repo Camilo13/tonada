@@ -303,15 +303,15 @@ fun PantallaRincon(vista: Vista, nombre: String, consulta: String, margen: Paddi
 @Composable
 private fun Baldosa(nombre: String, modifier: Modifier) {
   val i = maxOf(0, GENEROS.indexOfFirst { it.nombre == nombre })
-  val acento = MaterialTheme.colorScheme.primary
+  val fondo = girarTono(MaterialTheme.colorScheme.primary, 30f * i, 0.25f)
   Box(
     modifier
       .shadow(16.dp, RoundedCornerShape(8.dp))
       .clip(RoundedCornerShape(8.dp))
-      .background(girarTono(acento, 30f * i, 0.25f)),
+      .background(fondo),
     contentAlignment = Alignment.BottomStart,
   ) {
-    Text(nombre, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, lineHeight = 28.sp, modifier = Modifier.padding(16.dp))
+    Text(nombre, color = tintaSobre(fondo), fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, lineHeight = 28.sp, modifier = Modifier.padding(16.dp))
   }
 }
 
