@@ -85,7 +85,11 @@ fun soloLasPrimerasDeYouTube(n: Int): String = "La lista tiene más canciones: a
 fun enlaceDeVideo(id: String): String = "https://www.youtube.com/watch?v=$id"
 
 private val ESPACIOS = Regex("\\s+")
-private val GUION = Regex("\\s+[-–—]\\s+")
+/**
+ * Entre el artista y la canción: un guion, una raya «|» o una «l» suelta, que algunos canales usan
+ * como raya («Yeison Jimenez, Luis Alfonso l Destino Final»). Solo la minúscula: «L» puede ser algo.
+ */
+private val GUION = Regex("\\s+(?:[-–—|]|l)\\s+")
 
 /** «(Video Oficial)», «[Official Music Video]», «(Lyric Video)», «(Audio)», «[4K]»… */
 private val ADORNO_ENTRE_PARENTESIS =
