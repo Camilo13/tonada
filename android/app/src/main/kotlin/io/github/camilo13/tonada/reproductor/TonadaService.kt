@@ -10,8 +10,11 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.CacheWriter
+import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -34,6 +37,7 @@ import io.github.camilo13.tonada.datos.DondeIba
 import io.github.camilo13.tonada.datos.Vista
 import io.github.camilo13.tonada.reglas.Modo
 import io.github.camilo13.tonada.reglas.UsoDeLaRed
+import io.github.camilo13.tonada.reglas.direccionEnLinea
 import io.github.camilo13.tonada.reglas.esEnLinea
 import io.github.camilo13.tonada.reglas.idEnLinea
 import io.github.camilo13.tonada.reglas.puedeUsarLaRed
@@ -44,6 +48,7 @@ import io.github.camilo13.tonada.youtube.FuenteDeYouTube
 import io.github.camilo13.tonada.youtube.Prioridad
 import io.github.camilo13.tonada.youtube.conDatosMoviles
 import io.github.camilo13.tonada.youtube.hayRed
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -55,6 +60,7 @@ import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.runInterruptible
 
 /**
  * El reproductor de Tonada. Vive en un servicio en primer plano, aparte de la pantalla: si
@@ -83,6 +89,7 @@ class TonadaService : MediaLibraryService() {
   @Volatile private var enLineaConDatos: Boolean? = null
   private var guardadoPeriodico: Job? = null
   private var dejarLista: Job? = null
+  private var traerElComienzo: Job? = null
 
   override fun onCreate() {
     super.onCreate()
@@ -187,6 +194,7 @@ class TonadaService : MediaLibraryService() {
       release()
     }
     sesion = null
+    traerElComienzo?.cancel()
     alcance.cancel()
     super.onDestroy()
   }
@@ -273,12 +281,16 @@ class TonadaService : MediaLibraryService() {
   }
 
   /**
-   * A los 20 s de sonar una canción, si la siguiente es en línea, se le pregunta ya a YouTube por
-   * ella: «Siguiente» suena en 1 o 2 s en vez de esperar la lectura. Solo si la red se puede usar
-   * (Wi-Fi, o datos si se dejaron) y si la guardia tiene lugar; si no, se lee al llegar, como antes.
+   * A los 20 s de sonar una canción, si la siguiente es en línea, se deja lista: se le pregunta ya
+   * a YouTube por ella y se traen sus primeros 30 s a lo que ya sonó. Así «Siguiente» suena de ahí
+   * al instante, sin esperar la lectura ni los saltos del servidor del audio, y el resto llega
+   * mientras tanto. Solo si la red se puede usar (Wi-Fi, o datos si se dejaron) y si la guardia
+   * tiene lugar; si no, se lee al llegar, como antes.
    */
   private fun programarLaSiguiente() {
     dejarLista?.cancel()
+    // Si ya está sonando la que se estaba trayendo, sigue el reproductor por su cuenta.
+    traerElComienzo?.cancel()
     val indice = jugador.currentMediaItemIndex
     dejarLista =
       alcance.launch {
@@ -286,17 +298,32 @@ class TonadaService : MediaLibraryService() {
         if (!jugador.isPlaying || jugador.currentMediaItemIndex != indice) return@launch
         val siguiente = jugador.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET } ?: return@launch
         val video = videoEnLinea(jugador.getMediaItemAt(siguiente).mediaId) ?: return@launch
-        val direcciones = contenedor.direcciones
-        if (direcciones.yaLeido(video)) return@launch
-        contenedor.alcance.launch(Dispatchers.IO) {
-          if (redPermitida() != UsoDeLaRed.PUEDE) return@launch
-          try {
-            direcciones.video(video, Prioridad.PREVIA)
-          } catch (e: Exception) {
-            // Sin turno, sin internet o lo que sea: se lee al llegar, como antes.
-          }
-        }
+        traerElComienzo = alcance.launch(Dispatchers.IO) { traerLaSiguiente(video) }
       }
+  }
+
+  private suspend fun traerLaSiguiente(video: String) {
+    if (redPermitida() != UsoDeLaRed.PUEDE) return
+    val cache = contenedor.cacheEnLinea.cache
+    val clave = direccionEnLinea(video)
+    if (cache.isCached(clave, 0, COMIENZO_BYTES)) return
+    try {
+      // Si ya se leyó, sale de lo guardado sin preguntarle nada a YouTube.
+      val audio = contenedor.direcciones.video(video, Prioridad.PREVIA).audio
+      val largo = audio.bytes?.let { minOf(it, COMIENZO_BYTES) } ?: COMIENZO_BYTES
+      val pedazo = DataSpec.Builder().setUri(clave).setLength(largo).build()
+      runInterruptible { CacheWriter(enLineaConCache().createDataSource(), pedazo, null, null).cache() }
+      // Cuánto pesa entero: si al sonar YouTube diera otro archivo, se nota y no se mezclan.
+      audio.bytes?.let { bytes ->
+        val cambios = ContentMetadataMutations()
+        ContentMetadataMutations.setContentLength(cambios, bytes)
+        cache.applyContentMetadataMutations(clave, cambios)
+      }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      // Sin turno, sin internet o lo que sea: se lee al llegar, como antes.
+    }
   }
 
   /**
@@ -566,5 +593,8 @@ class TonadaService : MediaLibraryService() {
 
     /** Cuánto suena una antes de preguntar por la siguiente: si la saltan antes, no se gasta. */
     const val DEJAR_LISTA_MS = 20_000L
+
+    /** Lo que se trae de la siguiente: unos 30 s de audio (un poco menos de 1 MB por minuto). */
+    const val COMIENZO_BYTES = 512L * 1024
   }
 }
