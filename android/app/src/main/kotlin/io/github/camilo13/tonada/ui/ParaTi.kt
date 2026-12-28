@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,13 +20,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,7 +47,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -243,7 +238,7 @@ fun LazyListScope.paraTiArriba(p: ParaTi, filasNoTienes: List<FilaDeInternet>, t
   if (p.mezclas.isNotEmpty()) {
     item(key = "mezclas") {
       val nav = LocalAcciones.current.navegador
-      SeccionConLinea("Tus mezclas", "Hechas con tu música") {
+      Seccion("Tus mezclas", "Hechas con tu música") {
         Carrusel(p.mezclas, { it.video }) { m ->
           Tarjeta(m.nombre, m.con, { nav.ir(Ruta.Mezcla(m.video)) }) { ArteDeMezcla(m, p.mezclas.indexOf(m), it) }
         }
@@ -252,7 +247,7 @@ fun LazyListScope.paraTiArriba(p: ParaTi, filasNoTienes: List<FilaDeInternet>, t
   }
   if (filasNoTienes.isNotEmpty()) {
     item(key = "no-tienes") {
-      SeccionConLinea("Canciones que no tienes", "De tus mezclas · tócala y suena en línea", verTodas = if (todas || filasNoTienes.size <= POCAS) null else verTodas) {}
+      Seccion("Canciones que no tienes", "De tus mezclas · tócala y suena en línea", verTodas = if (todas || filasNoTienes.size <= POCAS) null else verTodas) {}
     }
     filasDeInternet("nt", if (todas) filasNoTienes else filasNoTienes.take(POCAS), suena, fraccion, alTocarNoTienes, alBoton)
   }
@@ -263,7 +258,7 @@ fun LazyListScope.paraTiAbajo(p: ParaTi) {
   if (p.parecidos.isNotEmpty()) {
     item(key = "parecidos") {
       val nav = LocalAcciones.current.navegador
-      SeccionConLinea("Artistas que te pueden gustar", "Parecidos a los que escuchas") {
+      Seccion("Artistas que te pueden gustar", "Parecidos a los que escuchas") {
         Carrusel(p.parecidos, { it.artista.url }) { a: Parecido ->
           Tarjeta(a.artista.nombre, "Como ${a.como}", { nav.ir(Ruta.ArtistaDeInternet(a.artista.nombre)) }, redonda = true) {
             CaratulaDeArtista(a.artista.nombre, a.artista.imagen, it)
@@ -345,22 +340,6 @@ fun CaratulaDeArtista(nombre: String, imagen: String?, modifier: Modifier) {
 fun iniciales(nombre: String): String =
   nombre.split(' ', '-', '&').map { it.trim() }.filter { it.isNotEmpty() && it.first().isLetterOrDigit() }.take(2).joinToString("") { letraDe(it) }.ifEmpty { letraDe(nombre) }
 
-/** Como [Seccion], con una línea debajo del título que dice de dónde sale. */
-@Composable
-fun SeccionConLinea(titulo: String, linea: String, verTodas: (() -> Unit)? = null, textoVerTodas: String = "Ver todas", contenido: @Composable () -> Unit) {
-  Column(Modifier.padding(top = 28.dp)) {
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-      Column(Modifier.weight(1f)) {
-        Text(titulo, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Text(linea, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-      }
-      if (verTodas != null) TextButton(onClick = verTodas) { Text(textoVerTodas) }
-    }
-    Spacer(Modifier.height(12.dp))
-    contenido()
-  }
-}
-
 private const val POCAS = 4
 
 // ---------- Explorar ----------
@@ -383,7 +362,7 @@ sealed interface EstadoSorpresa {
 /** Explorar, al final del Inicio: Sorpréndeme y los géneros, artistas y momentos. */
 fun LazyListScope.explorar(sorpresa: EstadoSorpresa, alSorprender: () -> Unit, tusArtistas: List<String>, unoAlAzar: () -> String?) {
   item(key = "explorar") {
-    SeccionConLinea("Explorar", "Para cuando quieres algo distinto") {
+    Seccion("Explorar", "Para cuando quieres algo distinto") {
       TarjetaSorprendeme(sorpresa, alSorprender)
     }
   }
@@ -424,7 +403,6 @@ private fun TarjetaSorprendeme(estado: EstadoSorpresa, alTocar: () -> Unit) {
   }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PestanasExplorar(tusArtistas: List<String>, unoAlAzar: () -> String?) {
   val nav = LocalAcciones.current.navegador
@@ -443,7 +421,6 @@ private fun PestanasExplorar(tusArtistas: List<String>, unoAlAzar: () -> String?
 }
 
 /** Los géneros o los momentos en baldosas de dos en dos, cada una de un tono del color de la app. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Baldosas(rincones: List<Rincon>, giro: Float = 0f, alTocar: (Rincon) -> Unit) {
   val acento = MaterialTheme.colorScheme.primary
@@ -471,7 +448,6 @@ fun Baldosas(rincones: List<Rincon>, giro: Float = 0f, alTocar: (Rincon) -> Unit
   }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BuscarArtista(tusArtistas: List<String>, unoAlAzar: () -> String?) {
   val nav = LocalAcciones.current.navegador
@@ -483,23 +459,7 @@ private fun BuscarArtista(tusArtistas: List<String>, unoAlAzar: () -> String?) {
     nav.ir(Ruta.ArtistaDeInternet(nombre.trim()))
   }
   Column(Modifier.padding(horizontal = 16.dp)) {
-    OutlinedTextField(
-      value = texto,
-      onValueChange = { texto = it },
-      placeholder = { Text("Busca un artista") },
-      leadingIcon = { Icon(Iconos.persona, null) },
-      singleLine = true,
-      shape = RoundedCornerShape(8.dp),
-      keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-      keyboardActions = KeyboardActions(onSearch = { ir(texto) }),
-      colors =
-        OutlinedTextFieldDefaults.colors(
-          unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-          focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-          unfocusedBorderColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ),
-      modifier = Modifier.fillMaxWidth(),
-    )
+    CampoDeBusqueda(texto, { texto = it }, "Busca un artista", KeyboardActions(onSearch = { ir(texto) }), Iconos.persona, conBorrar = false, margen = 0.dp)
     TextButton(onClick = { unoAlAzar()?.let(::ir) }) {
       Icon(Iconos.aleatorio, null, Modifier.size(18.dp))
       Spacer(Modifier.width(8.dp))

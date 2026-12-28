@@ -112,7 +112,7 @@ fun leerMediaStore(contexto: Context): List<Archivo> {
 
 /**
  * El nombre y el artista. Si el archivo no trae artista, se adivinan del nombre del archivo
- * («Los Kjarkas - Llorando se fue.mp3»), como hace la web al agregar canciones.
+ * («Los Kjarkas - Llorando se fue.mp3»).
  */
 internal fun nombreYArtista(tituloEtiqueta: String?, artistaEtiqueta: String?, archivo: String): Pair<String, String> {
   val titulo = tituloEtiqueta.limpio()

@@ -12,7 +12,7 @@ import java.text.NumberFormat
 import java.util.Locale
 
 /**
- * Lo que la web hace con los textos (js/util.js y js/componentes.js), igualito: buscar sin
+ * Lo que se hace con los textos: buscar sin
  * tildes, ordenar como en español, plurales, tiempos y el color de cada carátula.
  */
 
@@ -30,11 +30,8 @@ private val TROZOS = Regex("\\d+|\\D+")
 
 /**
  * El orden del español, sin importar tildes ni mayúsculas, y con los números como números:
- * «Canción 2» va antes que «Canción 10». Es el Intl.Collator('es', { sensitivity: 'base',
- * numeric: true }) de la web.
+ * «Canción 2» va antes que «Canción 10».
  */
-val ordenEspanol: Comparator<String> = Comparator { a, b -> compararEspanol(a, b) }
-
 fun compararEspanol(a: String, b: String): Int {
   val x = TROZOS.findAll(a).map { it.value }.toList()
   val y = TROZOS.findAll(b).map { it.value }.toList()
@@ -77,12 +74,8 @@ fun plural(n: Int, uno: String, varios: String): String =
 
 /** 3:07, o 1:02:03 si pasa de una hora. */
 fun formatoTiempo(ms: Long): String {
-  var s = (ms / 1000).coerceAtLeast(0)
-  val horas = s / 3600
-  s -= horas * 3600
-  val min = s / 60
-  val seg = s % 60
-  return if (horas > 0) "%d:%02d:%02d".format(horas, min, seg) else "%d:%02d".format(min, seg)
+  val s = (ms / 1000).coerceAtLeast(0)
+  return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s % 3600 / 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 }
 
 /** «48 min», «2 h», «1 h 15 min». */
@@ -106,7 +99,7 @@ fun formatoTamano(bytes: Long): String {
   }
 }
 
-/** Un tono de color (0 a 359) que siempre es el mismo para el mismo texto, como en la web. */
+/** Un tono de color (0 a 359) que siempre es el mismo para el mismo texto. */
 fun tono(texto: String?): Int {
   var x = 7L
   texto.orEmpty().codePoints().forEach { cp -> x = (x * 31 + cp) and 0xFFFF_FFFFL }
@@ -165,7 +158,7 @@ private val GUION = Regex("\\s+[-–—]\\s+")
 
 /**
  * «03 - Los Kjarkas – Llorando se fue (Video Oficial).mp3» → artista «Los Kjarkas», título
- * «Llorando se fue». Igual que desdeNombre en js/etiquetas.js.
+ * «Llorando se fue».
  */
 fun desdeNombre(nombre: String?): DesdeNombre {
   var base = EXTENSION.replace(nombre.orEmpty(), "")

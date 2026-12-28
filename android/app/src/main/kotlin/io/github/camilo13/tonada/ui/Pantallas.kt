@@ -8,7 +8,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -36,21 +35,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -66,7 +61,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -86,7 +80,6 @@ import io.github.camilo13.tonada.inicio.artistasTuyos
 import io.github.camilo13.tonada.inicio.puedeRenovarAMano
 import io.github.camilo13.tonada.inicio.textoNoSeRenovo
 import io.github.camilo13.tonada.reglas.AlEscuchar
-import io.github.camilo13.tonada.reglas.EstadoEnInternet
 import io.github.camilo13.tonada.reglas.TEXTO_SOLO_CON_WIFI
 import io.github.camilo13.tonada.reglas.alEscucharEnLinea
 import io.github.camilo13.tonada.reglas.debeBuscarEnInternet
@@ -107,7 +100,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Arriba de cada pestaña: el título grande, como la cabecera de la web, y a la derecha un botón.
+ * Arriba de cada pestaña: el título grande y a la derecha un botón.
  * El margen de la barra del celular lo pone la pantalla, para que al bajar nada pase por debajo de la hora.
  */
 @Composable
@@ -274,7 +267,6 @@ fun PantallaInicio(vista: Vista, sinRestriccion: Boolean, margen: PaddingValues)
 }
 
 /** Los accesos rápidos de arriba: Me gusta, las escuchadas, las más escuchadas y las listas. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Accesos(vista: Vista) {
   val nav = LocalAcciones.current.navegador
@@ -313,7 +305,6 @@ private fun Accesos(vista: Vista) {
 
 // ---------- Buscar ----------
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
   val acciones = LocalAcciones.current
@@ -322,7 +313,7 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
   // Al tocar una canción para que suene se cierra el teclado: si no, tapa el mini reproductor.
   val foco = LocalFocusManager.current
   var texto by rememberSaveable { mutableStateOf("") }
-  // Se busca un instante después de dejar de escribir, como en la web.
+  // Se busca un instante después de dejar de escribir.
   var consulta by remember { mutableStateOf(texto) }
   LaunchedEffect(texto) {
     delay(BusquedaEnLinea.ESPERA_LOCAL_MS)
@@ -364,28 +355,7 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
 
   LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = margen) {
     item(key = "cabecera") { Cabecera("Buscar") }
-    item(key = "entrada") {
-      OutlinedTextField(
-        value = texto,
-        onValueChange = { texto = it },
-        placeholder = { Text("¿Qué quieres escuchar?") },
-        leadingIcon = { Icon(Iconos.buscar, null) },
-        trailingIcon = {
-          if (texto.isNotEmpty()) IconButton(onClick = { texto = "" }) { Icon(Iconos.cerrar, "Borrar") }
-        },
-        singleLine = true,
-        shape = RoundedCornerShape(8.dp),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { foco.clearFocus() }),
-        colors =
-          OutlinedTextFieldDefaults.colors(
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            unfocusedBorderColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-          ),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-      )
-    }
+    item(key = "entrada") { CampoDeBusqueda(texto, { texto = it }, "¿Qué quieres escuchar?", KeyboardActions(onSearch = { foco.clearFocus() })) }
     when {
       consulta.isEmpty() && vista.canciones.isEmpty() ->
         item(key = "vacio") {
@@ -471,15 +441,7 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
           fraccion = { bajada?.fraccion },
           tipo = tipo,
           alElegir = { tipo = it },
-          alBoton = { f ->
-            when (f.estado) {
-              EstadoEnInternet.PARA_GUARDAR -> importador.guardarDeInternet(f.cancion.id, f.cancion.titulo)
-              EstadoEnInternet.EN_FILA,
-              EstadoEnInternet.BAJANDO -> importador.quitarDeFila(f.cancion.id)
-              EstadoEnInternet.GUARDADA,
-              EstadoEnInternet.YA_LA_TIENES -> Unit
-            }
-          },
+          alBoton = { f -> alBotonDeInternet(importador, f) },
           alTocar = { f ->
             foco.clearFocus()
             when (alEscucharEnLinea(red.conDatos, ajustesEnLinea.conDatos, ajustesEnLinea.avisado)) {
@@ -592,7 +554,7 @@ fun PantallaBiblioteca(vista: Vista, margen: PaddingValues) {
                 Modifier.fillMaxWidth().clickable { acciones.capa = Capa.NuevaLista(abrir = true) }.padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
               ) {
-                ArteNueva(Modifier.size(50.dp))
+                CuadroTonal(Iconos.agregar, Modifier.size(50.dp))
                 Spacer(Modifier.width(12.dp))
                 Text("Crear una lista", fontWeight = FontWeight.SemiBold)
               }
@@ -608,7 +570,7 @@ fun PantallaBiblioteca(vista: Vista, margen: PaddingValues) {
             }
             if (eliminadas.isNotEmpty()) {
               item(key = "eliminadas") {
-                FilaEnlace("Eliminadas", "${plural(eliminadas.size, "canción", "canciones")} · ${if (eliminadas.size == 1) "se puede" else "se pueden"} recuperar", { acciones.capa = Capa.Eliminadas }) { ArteEliminadas(it) }
+                FilaEnlace("Eliminadas", "${plural(eliminadas.size, "canción", "canciones")} · ${if (eliminadas.size == 1) "se puede" else "se pueden"} recuperar", { acciones.capa = Capa.Eliminadas }) { CuadroTonal(Iconos.basura, it) }
               }
             }
             items(vista.listas, key = { it.lista.id }) { l ->
@@ -659,19 +621,13 @@ private fun ListaDeCanciones(
 
 /**
  * Canciones de la A a la Z con la barra de letras a la derecha: tocar o arrastrar sobre una
- * letra salta a las canciones que empiezan por ella, como en la web.
+ * letra salta a las canciones que empiezan por ella.
  */
 @Composable
 private fun ListaConLetras(canciones: List<Cancion>, origen: String, margen: PaddingValues) {
   val estadoLista = rememberLazyListState()
   val alcance = rememberCoroutineScope()
-  val primeras by remember(canciones) {
-    derivedStateOf {
-      val m = LinkedHashMap<String, Int>()
-      canciones.forEachIndexed { i, c -> m.putIfAbsent(letraDe(c.titulo), i) }
-      m
-    }
-  }
+  val primeras = remember(canciones) { LinkedHashMap<String, Int>().apply { canciones.forEachIndexed { i, c -> putIfAbsent(letraDe(c.titulo), i) } } }
   val letras = primeras.keys.toList()
   var burbuja by remember { mutableStateOf<String?>(null) }
   Box(Modifier.fillMaxSize()) {

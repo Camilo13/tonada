@@ -63,9 +63,6 @@ class SpotifyEnYouTube(
 
   private fun anotar(c: CancionDeSpotify, e: EnInternet) = encontradasAhora.update { it + (c.id to e.id) }
 
-  /** Lo que ya se encontró, sin buscar: para marcar las filas y para «Reintentar». */
-  suspend fun yaEncontrado(c: CancionDeSpotify): EnInternet? = ids.de(idDeSpotify(c.id))?.video?.let { comoEnInternet(c, it, null) }?.also { anotar(c, it) }
-
   private fun comoEnInternet(c: CancionDeSpotify, video: String, imagen: String?) =
     EnInternet(video, c.titulo, c.artista, c.duracionMs, c.imagen ?: imagen ?: "https://i.ytimg.com/vi/$video/hqdefault.jpg")
 

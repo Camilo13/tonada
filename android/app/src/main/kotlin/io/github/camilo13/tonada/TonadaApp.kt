@@ -27,7 +27,6 @@ import io.github.camilo13.tonada.ui.ImagenDeInternetFetcher
 import io.github.camilo13.tonada.youtube.BuscadorEnLinea
 import io.github.camilo13.tonada.youtube.CacheEnLinea
 import io.github.camilo13.tonada.youtube.Descubrir
-import io.github.camilo13.tonada.youtube.VideoDeLaCancion
 import io.github.camilo13.tonada.youtube.DireccionesDeAudio
 import io.github.camilo13.tonada.youtube.Guardia
 import io.github.camilo13.tonada.youtube.LectorDeSpotify
@@ -65,7 +64,7 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
 
   val base by lazy { BaseTonada.abrir(this) }
   val preferencias by lazy { Preferencias(this) }
-  val biblioteca by lazy { Biblioteca(this, base, preferencias, alcance) }
+  val biblioteca by lazy { Biblioteca(this, base, alcance) }
   val papelera by lazy { Papelera(this, biblioteca) }
   val avisos by lazy { Avisos(this).also { it.crearCanales() } }
   val importador by lazy { Importador(this, biblioteca, preferencias, alcance, avisos) }
@@ -89,9 +88,6 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
 
   /** Mezclas, artistas, álbumes y listas de YouTube Music, para el Inicio y Explorar. */
   val descubrir by lazy { Descubrir() }
-
-  /** «Ver el video»: solo pregunta al tocarlo. */
-  val videoDeLaCancion by lazy { VideoDeLaCancion() }
 
   /** Las páginas de Explorar, guardadas un día en la memoria. */
   val explorar by lazy { Explorar(buscador, descubrir, enPausa = { guardia.pausaHasta() != null }) }

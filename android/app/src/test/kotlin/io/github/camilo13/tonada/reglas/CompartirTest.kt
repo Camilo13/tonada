@@ -90,7 +90,7 @@ class CompartirTest {
   }
 
   @Test
-  fun `si llegan varios se resume como en la web`() {
+  fun `si llegan varios se resume`() {
     val r =
       avisoDeLlegada(
         listOf(Llegada.Nueva("a"), Llegada.Nueva("b"), Llegada.Nueva("c"), Llegada.YaEstaba("d"), Llegada.NoSeReproduce, Llegada.NoEsAudio)

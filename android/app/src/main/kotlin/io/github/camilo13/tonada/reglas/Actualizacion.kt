@@ -40,12 +40,8 @@ data class VersionNueva(val version: String, val enlace: String)
  * Los números de una versión: «0.2» → [0, 2], «1.10-prueba» → [1, 10]. Lo que va después del
  * guion no cuenta. null si no es una versión (vacía, letras, «1..2»).
  */
-fun numerosDe(version: String): List<Int>? {
-  val limpia = version.trim().substringBefore('-')
-  if (limpia.isEmpty()) return null
-  val numeros = limpia.split('.').map { parte -> parte.toIntOrNull()?.takeIf { it >= 0 } ?: return null }
-  return numeros
-}
+fun numerosDe(version: String): List<Int>? =
+  version.trim().substringBefore('-').split('.').map { parte -> parte.toIntOrNull()?.takeIf { it >= 0 } ?: return null }
 
 /** Si [a] es más nueva que [b], número por número; lo que falta cuenta como 0 (1.2 = 1.2.0). */
 fun esMasNueva(a: List<Int>, b: List<Int>): Boolean {

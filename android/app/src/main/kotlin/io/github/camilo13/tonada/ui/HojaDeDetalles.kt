@@ -39,12 +39,14 @@ import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.Vista
 import io.github.camilo13.tonada.datos.copiasDe
 import io.github.camilo13.tonada.datos.uriDe
+import io.github.camilo13.tonada.importar.LectorOpus
 import io.github.camilo13.tonada.reglas.dondeEsta
 import io.github.camilo13.tonada.reglas.enlaceDeVideo
 import io.github.camilo13.tonada.reglas.fechaCorta
 import io.github.camilo13.tonada.reglas.fechaYHora
 import io.github.camilo13.tonada.reglas.formatoTamano
 import io.github.camilo13.tonada.reglas.formatoTiempo
+import io.github.camilo13.tonada.reglas.idDeVideo
 import io.github.camilo13.tonada.reglas.nombreDeFormato
 import io.github.camilo13.tonada.reglas.textoEscuchas
 import kotlinx.coroutines.Dispatchers
@@ -65,7 +67,7 @@ fun HojaDeDetalles(c: Cancion, vista: Vista, cerrar: () -> Unit) {
   LaunchedEffect(c.id) {
     withContext(Dispatchers.IO) {
       calidad = calidadDe(contexto, c)
-      video = videoDeLaTuya(contexto, c)?.let(::enlaceDeVideo)
+      video = videoDe(contexto, c)
     }
   }
   val copias = remember(c.id, vista) { copiasDe(vista.canciones, c) }
@@ -98,7 +100,7 @@ fun HojaDeDetalles(c: Cancion, vista: Vista, cerrar: () -> Unit) {
             Etiqueta("De dónde vino")
             Text("La bajó Tonada de un video de YouTube")
           }
-          TextButton(onClick = { abrir(contexto, enlace) }) { Text("Ver el video") }
+          TextButton(onClick = { runCatching { contexto.startActivity(Intent(Intent.ACTION_VIEW, enlace.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)) } }) { Text("Ver el video") }
         }
       }
       if (copias.isNotEmpty()) {
@@ -156,6 +158,16 @@ private fun calidadDe(contexto: Context, c: Cancion): String? {
   return "$kbps kbps"
 }
 
-private fun abrir(contexto: Context, enlace: String) {
-  runCatching { contexto.startActivity(Intent(Intent.ACTION_VIEW, enlace.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)) }
+/** El enlace del video si la bajó Tonada de YouTube: va en la etiqueta PURL del .opus. */
+private fun videoDe(contexto: Context, c: Cancion): String? {
+  val numero = c.mediaStoreId ?: return null
+  if (!c.nombreArchivo.endsWith(".opus", ignoreCase = true)) return null
+  val purl =
+    try {
+      contexto.contentResolver.openInputStream(uriDe(numero))?.use { LectorOpus.etiquetas(it)["PURL"] }
+    } catch (e: Exception) {
+      null
+    }
+  // Solo se abre un enlace de YouTube, y armado de nuevo con su id.
+  return idDeVideo(purl)?.let(::enlaceDeVideo)
 }

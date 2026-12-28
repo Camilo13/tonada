@@ -54,10 +54,6 @@ class EscritorOpus(
     agregar(paquete, muestras)
   }
 
-  /** Cuánto dura lo escrito, en milisegundos (sin contar el relleno del principio). */
-  val duracionMs: Long
-    get() = muestras / 48
-
   override fun close() {
     check(paquetes > 0) { "No llegó audio" }
     volcar(ultima = true)

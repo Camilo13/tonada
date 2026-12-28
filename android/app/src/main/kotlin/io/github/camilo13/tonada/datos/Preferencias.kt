@@ -1,12 +1,12 @@
 package io.github.camilo13.tonada.datos
 
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.camilo13.tonada.reglas.Acento
 import io.github.camilo13.tonada.reglas.EnFila
@@ -65,54 +65,30 @@ class Preferencias(private val contexto: Context) {
     }
   }
 
-  suspend fun ponerInicioConInternet(si: Boolean) {
-    contexto.almacen.edit { it[INICIO_CON_INTERNET] = si }
-  }
+  suspend fun ponerInicioConInternet(si: Boolean) = poner(INICIO_CON_INTERNET, si)
 
-  suspend fun marcarAvisoDeDatos() {
-    contexto.almacen.edit { it[AVISO_DE_DATOS] = true }
-  }
+  suspend fun marcarAvisoDeDatos() = poner(AVISO_DE_DATOS, true)
 
-  suspend fun ponerTema(t: Tema) {
-    contexto.almacen.edit { it[TEMA] = t.clave }
-  }
+  suspend fun ponerTema(t: Tema) = poner(TEMA, t.clave)
 
-  suspend fun ponerAcento(a: Acento) {
-    contexto.almacen.edit { it[ACENTO] = a.clave }
-  }
+  suspend fun ponerAcento(a: Acento) = poner(ACENTO, a.clave)
 
-  suspend fun ponerLetra(l: TamanoLetra) {
-    contexto.almacen.edit { it[LETRA] = l.clave }
-  }
-
-  /** Los ♥ que guardó la Etapa 1, por número de MediaStore. Se pasan a la base una vez. */
-  suspend fun favoritasViejas(): Set<Long> =
-    contexto.almacen.data.first()[FAVORITAS].orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
-
-  suspend fun olvidarFavoritasViejas() {
-    contexto.almacen.edit { it.remove(FAVORITAS) }
-  }
+  suspend fun ponerLetra(l: TamanoLetra) = poner(LETRA, l.clave)
 
   /** Si ya se pidió el permiso de avisos al abrir (se pide una sola vez; después, en Ajustes). */
   suspend fun pidioAvisos(): Boolean = contexto.almacen.data.first()[PIDIO_AVISOS] == true
 
-  suspend fun marcarPidioAvisos() {
-    contexto.almacen.edit { it[PIDIO_AVISOS] = true }
-  }
+  suspend fun marcarPidioAvisos() = poner(PIDIO_AVISOS, true)
 
   /** La última notificación de versión que se mostró («2.3:lista»): no se repite. */
   suspend fun versionAvisada(): String? = contexto.almacen.data.first()[VERSION_AVISADA]
 
-  suspend fun marcarVersionAvisada(marca: String) {
-    contexto.almacen.edit { it[VERSION_AVISADA] = marca }
-  }
+  suspend fun marcarVersionAvisada(marca: String) = poner(VERSION_AVISADA, marca)
 
   /** Una versión cuya APK no era una actualización de esta app: no se vuelve a bajar. */
   suspend fun versionRechazada(): String? = contexto.almacen.data.first()[VERSION_RECHAZADA]
 
-  suspend fun rechazarVersion(version: String) {
-    contexto.almacen.edit { it[VERSION_RECHAZADA] = version }
-  }
+  suspend fun rechazarVersion(version: String) = poner(VERSION_RECHAZADA, version)
 
   /** Lo que espera para bajar desde Buscar: si HiOS cierra Tonada a la mitad, sigue al abrir. */
   suspend fun guardarFila(fila: List<EnFila>) {
@@ -122,11 +98,13 @@ class Preferencias(private val contexto: Context) {
   suspend fun leerFila(): List<EnFila> = filaDeTexto(contexto.almacen.data.first()[FILA])
 
   /** La pausa que pidió YouTube: sigue aunque Android cierre Tonada. */
-  suspend fun guardarGuardia(e: EstadoDeGuardia) {
-    contexto.almacen.edit { it[GUARDIA] = Guardia.comoTexto(e) }
-  }
+  suspend fun guardarGuardia(e: EstadoDeGuardia) = poner(GUARDIA, Guardia.comoTexto(e))
 
   suspend fun leerGuardia(): EstadoDeGuardia = Guardia.deTexto(contexto.almacen.data.first()[GUARDIA])
+
+  private suspend fun <T> poner(llave: Preferences.Key<T>, valor: T) {
+    contexto.almacen.edit { it[llave] = valor }
+  }
 
   suspend fun guardarDondeIba(d: DondeIba) {
     contexto.almacen.edit { p ->
@@ -152,7 +130,6 @@ class Preferencias(private val contexto: Context) {
   }
 
   private companion object {
-    val FAVORITAS = stringSetPreferencesKey("favoritas")
     val COLA = stringPreferencesKey("cola")
     val INDICE = intPreferencesKey("indice")
     val POSICION = longPreferencesKey("posicion")

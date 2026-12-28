@@ -316,12 +316,12 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
   val contexto = LocalContext.current
   val biblioteca = contexto.contenedor.biblioteca
   val alcance = rememberCoroutineScope()
-  // Al abrir se pone al día con lo que hay en el celular, y mientras se ve, también cuando
-  // llega algo nuevo por WhatsApp o Bluetooth.
   // Lo de la papelera que ya cumplió la semana se borra del todo al abrir.
   LaunchedEffect(Unit) { contexto.contenedor.papelera.purgar() }
   // Lo que quedó en la fila de Buscar (HiOS cerró Tonada a la mitad) sigue bajando.
   LaunchedEffect(Unit) { contexto.contenedor.importador.reanudarFila() }
+  // Al abrir se pone al día con lo que hay en el celular, y mientras se ve, también cuando
+  // llega algo nuevo por WhatsApp o Bluetooth.
   LifecycleStartEffect(Unit) {
     val trabajo =
       alcance.launch {
@@ -382,7 +382,7 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
                 onClick = { navegador.tocarPestana(ruta) },
                 icon = { Icon(icono, null) },
                 label = { Text(nombre) },
-                // Como en la web: la pestaña elegida lleva el ícono del color de la app.
+                // La pestaña elegida lleva el ícono del color de la app.
                 colors =
                   NavigationBarItemDefaults.colors(
                     selectedIconColor = colorAcentoTexto,
@@ -511,7 +511,7 @@ private fun TarjetaYaLaTienes(p: Pregunta, texto: Color, acento: Color, responde
   }
 }
 
-/** Cómo dice la web de dónde viene lo que suena, cuando llega compartido. */
+/** De dónde viene lo que suena, cuando llega compartido. */
 private const val ORIGEN_COMPARTIDA = "Compartida contigo"
 
 /**
@@ -628,16 +628,11 @@ private fun RecibirCompartido(
             acciones.reproductorAbierto = true
           }
           // El resultado reemplaza al «Guardando…». Si ya suena, no hace falta el botón.
-          val otraVez = e.reintentar
-          val enFila = e.reintentarEnFila
-          if (c != null && !e.abrir) {
-            avisar(e.texto, e.ms, "Escuchar") { acciones.reproducir(listOf(c), 0, ORIGEN_COMPARTIDA) }
-          } else if (enFila != null) {
-            avisar(e.texto, e.ms, "Reintentar") { importador.volverALaFila(enFila) }
-          } else if (otraVez != null) {
-            avisar(e.texto, e.ms, "Reintentar") { importador.recibir(Pedido(emptyList(), abrir = false, texto = otraVez)) }
-          } else {
-            avisar(e.texto, e.ms, null) {}
+          when {
+            c != null && !e.abrir -> avisar(e.texto, e.ms, "Escuchar") { acciones.reproducir(listOf(c), 0, ORIGEN_COMPARTIDA) }
+            e.reintentarEnFila != null -> avisar(e.texto, e.ms, "Reintentar") { importador.volverALaFila(e.reintentarEnFila) }
+            e.reintentar != null -> avisar(e.texto, e.ms, "Reintentar") { importador.recibir(Pedido(emptyList(), abrir = false, texto = e.reintentar)) }
+            else -> avisar(e.texto, e.ms, null) {}
           }
         }
       }
@@ -853,7 +848,7 @@ private fun Boton(
 
 private fun iconoDe(m: Modo) =
   when (m) {
-    Modo.EN_ORDEN -> Iconos.enOrden
+    Modo.EN_ORDEN -> Iconos.cola
     Modo.ALEATORIO -> Iconos.aleatorio
     Modo.REPETIR_TODO -> Iconos.repetir
     Modo.REPETIR_UNA -> Iconos.repetirUna

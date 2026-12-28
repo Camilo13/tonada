@@ -133,24 +133,10 @@ fun consultaDe(c: Cancion): String = listOf(c.artista.takeUnless(::sinArtista), 
 fun noTienes(canciones: List<Cancion>, mezclas: List<List<EnInternet>>, cuantas: Int = NO_TIENES): List<EnInternet> {
   val vistas = mutableSetOf<String>()
   val nombres = mutableSetOf<String>()
-  val salida = mutableListOf<EnInternet>()
-  val filas = mezclas.map { it.iterator() }
-  var quedan = true
-  while (quedan && salida.size < cuantas) {
-    quedan = false
-    for (fila in filas) {
-      while (fila.hasNext()) {
-        quedan = true
-        val e = fila.next()
-        val nombre = normalizar(nombreDeVideo(e.titulo, e.artista).titulo) + "|" + normalizar(e.artista)
-        if (!vistas.add(e.id) || !nombres.add(nombre) || laTienes(canciones, e) != null) continue
-        salida += e
-        break
-      }
-      if (salida.size >= cuantas) break
-    }
+  return porTurnos(mezclas.map { it.iterator() }, cuantas) { e ->
+    val nombre = normalizar(nombreDeVideo(e.titulo, e.artista).titulo) + "|" + normalizar(e.artista)
+    vistas.add(e.id) && nombres.add(nombre) && laTienes(canciones, e) == null
   }
-  return salida
 }
 
 /** Un artista que te puede gustar, y a cuál de los tuyos se parece. */
@@ -164,18 +150,24 @@ data class Parecido(val artista: ArtistaEnInternet, val como: String)
 fun parecidos(tuyos: List<String>, busquedas: List<Pair<String, List<ArtistaEnInternet>>>, cuantos: Int = PARECIDOS): List<Parecido> {
   val tienes = tuyos.map(::normalizar).toSet()
   val vistos = mutableSetOf<String>()
-  val filas = busquedas.map { (como, lista) -> como to lista.filter { normalizar(it.nombre) !in tienes && !soloElNombre(como, it.nombre) }.iterator() }
-  val salida = mutableListOf<Parecido>()
+  val filas = busquedas.map { (como, lista) -> lista.filter { normalizar(it.nombre) !in tienes && !soloElNombre(como, it.nombre) }.map { Parecido(it, como) }.iterator() }
+  return porTurnos(filas, cuantos) { vistos.add(normalizar(it.artista.nombre)) }
+}
+
+/** Uno de cada fila por turno (el primero que [sirve] acepta), hasta [cuantos] o hasta que se acaben. */
+private fun <T> porTurnos(filas: List<Iterator<T>>, cuantos: Int, sirve: (T) -> Boolean): List<T> {
+  val salida = mutableListOf<T>()
   var quedan = true
   while (quedan && salida.size < cuantos) {
     quedan = false
-    for ((como, fila) in filas) {
+    for (fila in filas) {
       while (fila.hasNext()) {
         quedan = true
-        val a = fila.next()
-        if (!vistos.add(normalizar(a.nombre))) continue
-        salida += Parecido(a, como)
-        break
+        val x = fila.next()
+        if (sirve(x)) {
+          salida += x
+          break
+        }
       }
       if (salida.size >= cuantos) break
     }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <!-- Los mismos de web/css/app.css (tema oscuro). -->
+  <!-- Los del tema oscuro de la app. -->
   <color name="fondo">#FF0F1115</color>
   <!-- El fondo del ícono del celular: blanco, con el logo en negro. -->
   <color name="fondo_icono">#FFFFFFFF</color>

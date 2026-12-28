@@ -19,9 +19,6 @@ class DireccionesDeAudio(
   private val carpeta: File? = null,
   private val reloj: () -> Long = System::currentTimeMillis,
 ) {
-  /** Para las pruebas en vivo. */
-  constructor(lector: LectorDeYouTube) : this(lector::leer)
-
   private class Guardada(val video: Video, val vence: Long)
 
   private val guardadas =
@@ -56,9 +53,6 @@ class DireccionesDeAudio(
 
   /** La pista de audio del video. */
   fun de(id: String, prioridad: Prioridad = Prioridad.ESCUCHAR): Pista = video(id, prioridad).audio
-
-  /** Si ya se tiene, sin preguntar nada. */
-  fun yaLeido(id: String): Boolean = guardado(id) != null
 
   /** YouTube ya no acepta la dirección que había: la próxima vez se pide otra. */
   fun olvidar(id: String) {

@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -63,7 +62,6 @@ import io.github.camilo13.tonada.reglas.SIN_INTERNET_TEXTO
 import io.github.camilo13.tonada.reglas.SIN_INTERNET_TITULO
 import io.github.camilo13.tonada.reglas.debeBuscarEnInternet
 import io.github.camilo13.tonada.reglas.formatoTiempo
-import io.github.camilo13.tonada.reglas.idEnLinea
 import io.github.camilo13.tonada.reglas.imagenGrande
 import io.github.camilo13.tonada.reglas.textoNadaEnCanciones
 import io.github.camilo13.tonada.reglas.textoNadaEnInternet
@@ -255,10 +253,7 @@ fun LazyListScope.seccionEnInternet(
           }
         }
       }
-      items(filas, key = { "i:" + it.cancion.id }) { f ->
-        val estaSonando = suena != null && (suena == idEnLinea(f.cancion.id) || suena == f.tuya?.id)
-        FilaEnInternet(f, estaSonando, fraccion, { alTocar(f) }, { alBoton(f) })
-      }
+      filasDeInternet("i", filas, suena, fraccion, { alTocar(filas[it]) }, alBoton)
       when {
         estado.trayendoMas -> item(key = "i-mas") { Cargando("Trayendo más…") }
         estado.falloMas ->

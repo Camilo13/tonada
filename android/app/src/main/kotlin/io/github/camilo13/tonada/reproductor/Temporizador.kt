@@ -12,7 +12,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * El temporizador para apagar la música, traducido de js/reproductor.js. Vive en el servicio:
+ * El temporizador para apagar la música. Vive en el servicio:
  * sigue contando con la pantalla apagada o con Tonada cerrada.
  * - A cierta hora: la música baja despacio en 5 segundos y se pausa.
  * - Al terminar la canción: se pausa justo al final y deja lista la siguiente, para seguir

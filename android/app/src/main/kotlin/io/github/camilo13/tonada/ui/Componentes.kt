@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -30,6 +32,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,6 +54,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -61,7 +66,7 @@ import io.github.camilo13.tonada.reglas.formatoTiempo
 import io.github.camilo13.tonada.reglas.plural
 import io.github.camilo13.tonada.reglas.tono
 
-/** «12 canciones · 48 min», como en la web. */
+/** «12 canciones · 48 min». */
 fun resumen(canciones: List<Cancion>): String =
   "${plural(canciones.size, "canción", "canciones")} · ${formatoDuracionLarga(canciones.sumOf { it.duracionMs })}"
 
@@ -129,7 +134,7 @@ fun FilaCancion(
   }
 }
 
-/** Lo que se puede hacer con una canción, como en la web. [enLista]: la lista de la persona desde donde se abrió. */
+/** Lo que se puede hacer con una canción. [enLista]: la lista de la persona desde donde se abrió. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MenuCancion(c: Cancion, enLista: String?, cerrar: () -> Unit) {
@@ -194,18 +199,6 @@ fun OpcionMenu(icono: ImageVector, texto: String, alTocar: () -> Unit, activo: B
   }
 }
 
-/** El cuadro de «Crear una lista» y «Nueva lista»: un + sobre gris. */
-@Composable
-fun ArteNueva(modifier: Modifier = Modifier, redondeo: Int = 6) {
-  CuadroTonal(Iconos.agregar, modifier, redondeo)
-}
-
-/** El cuadro de «Eliminadas», en Biblioteca → Listas. */
-@Composable
-fun ArteEliminadas(modifier: Modifier = Modifier, redondeo: Int = 6) {
-  CuadroTonal(Iconos.basura, modifier, redondeo)
-}
-
 /**
  * El cuadro de Me gusta, Escuchadas hace poco, Las que más escuchas y las carpetas, del color de
  * la app: un degradado en diagonal con un brillo suave arriba a la izquierda, como luz que llega.
@@ -233,9 +226,9 @@ fun ArteDe(especial: ArteEspecial, modifier: Modifier = Modifier, redondeo: Int 
   }
 }
 
-/** Un cuadro suave del color de la app con su ícono: crear una lista, una lista sin canciones. */
+/** Un cuadro suave del color de la app con su ícono: «Crear una lista», «Nueva lista», «Eliminadas», una lista sin canciones. */
 @Composable
-private fun CuadroTonal(icono: ImageVector, modifier: Modifier, redondeo: Int) {
+fun CuadroTonal(icono: ImageVector, modifier: Modifier = Modifier, redondeo: Int = 6) {
   val c = coloresDe(ArteEspecial.CARPETA)
   Box(
     modifier.clip(RoundedCornerShape(redondeo.dp)).background(Brush.linearGradient(listOf(c.arriba, c.abajo))),
@@ -243,6 +236,37 @@ private fun CuadroTonal(icono: ImageVector, modifier: Modifier, redondeo: Int) {
   ) {
     Icon(icono, null, Modifier.fillMaxSize(0.44f), tint = c.icono)
   }
+}
+
+/** La caja de buscar: lupa (u otro ícono), ✕ para borrar y fondo gris sin borde. */
+@Composable
+fun CampoDeBusqueda(
+  texto: String,
+  alCambiar: (String) -> Unit,
+  ayuda: String,
+  alBuscar: KeyboardActions = KeyboardActions.Default,
+  icono: ImageVector = Iconos.buscar,
+  conBorrar: Boolean = true,
+  margen: Dp = 16.dp,
+) {
+  OutlinedTextField(
+    value = texto,
+    onValueChange = alCambiar,
+    placeholder = { Text(ayuda) },
+    leadingIcon = { Icon(icono, null) },
+    trailingIcon = { if (conBorrar && texto.isNotEmpty()) IconButton(onClick = { alCambiar("") }) { Icon(Iconos.cerrar, "Borrar") } },
+    singleLine = true,
+    shape = RoundedCornerShape(8.dp),
+    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+    keyboardActions = alBuscar,
+    colors =
+      OutlinedTextFieldDefaults.colors(
+        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        unfocusedBorderColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+      ),
+    modifier = Modifier.fillMaxWidth().padding(horizontal = margen),
+  )
 }
 
 /** La carátula de una lista de la persona: la de su primera canción, o el ícono de lista. */
@@ -309,18 +333,22 @@ fun <T> Carrusel(elementos: List<T>, llave: (T) -> Any, contenido: @Composable (
   }
 }
 
+/** Un título grande con su contenido; [linea], debajo del título, dice de dónde sale. */
 @Composable
-fun Seccion(titulo: String, verTodas: (() -> Unit)? = null, textoVerTodas: String = "Ver todas", contenido: @Composable () -> Unit) {
+fun Seccion(titulo: String, linea: String? = null, verTodas: (() -> Unit)? = null, textoVerTodas: String = "Ver todas", contenido: @Composable () -> Unit) {
   Column(Modifier.padding(top = 28.dp)) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-      Text(titulo, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+      Column(Modifier.weight(1f)) {
+        Text(titulo, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        if (linea != null) Text(linea, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+      }
       if (verTodas != null) TextButton(onClick = verTodas) { Text(textoVerTodas) }
     }
     contenido()
   }
 }
 
-/** El botón de mezclar, prendido si el aleatorio está prendido, como en la web. */
+/** El botón de mezclar, prendido si el aleatorio está prendido. */
 @Composable
 fun BotonMezclar(canciones: List<Cancion>, origen: String, aleatorio: Boolean, descripcion: String = "Reproducir en orden aleatorio") {
   val acciones = LocalAcciones.current

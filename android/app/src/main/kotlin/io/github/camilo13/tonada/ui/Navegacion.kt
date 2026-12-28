@@ -32,7 +32,7 @@ object Ruta {
   /** Una lista: las de la persona por su id, y las tres que arma Tonada sola. */
   @Serializable data class Lista(val id: String) : NavKey
 
-  /** Modo, color y lo demás. Se abre desde el botón de arriba de Inicio, como en la web. */
+  /** Modo, color y lo demás. Se abre desde el botón de arriba de Inicio. */
   @Serializable data object Ajustes : NavKey
 
   /** Una de «Tus mezclas» del Inicio, por el video de donde sale. */
@@ -55,7 +55,7 @@ object Ruta {
   const val MAS = "mas"
 }
 
-/** Las pestañas de Biblioteca, como en la web. */
+/** Las pestañas de Biblioteca. */
 enum class Pestana(val nombre: String) {
   RECIENTES("Recientes"),
   CANCIONES("Canciones"),
@@ -108,18 +108,16 @@ class Navegador(private val estado: EstadoNavegacion) {
 
   /** Tocar la pestaña de abajo donde ya se está: vuelve al principio de esa pestaña. */
   fun tocarPestana(destino: NavKey) {
-    if (estado.pestana == destino) {
-      val pila = estado.pilas.getValue(destino)
-      while (pila.size > 1) pila.removeAt(pila.lastIndex)
-    } else {
-      estado.pestana = destino
-    }
+    if (estado.pestana == destino) alPrincipio(destino) else estado.pestana = destino
   }
 
-  /** Al llegar algo compartido: a Inicio, al principio, como la web. */
-  fun alInicio() {
-    estado.pestana = Ruta.Inicio
-    val pila = estado.pilas.getValue(Ruta.Inicio)
+  /** Al llegar algo compartido: a Inicio, al principio. */
+  fun alInicio() = alPrincipio(Ruta.Inicio)
+
+  /** A esa pestaña, al principio de su camino. */
+  private fun alPrincipio(pestana: NavKey) {
+    estado.pestana = pestana
+    val pila = estado.pilas.getValue(pestana)
     while (pila.size > 1) pila.removeAt(pila.lastIndex)
   }
 
@@ -130,9 +128,7 @@ class Navegador(private val estado: EstadoNavegacion) {
 
   fun abrirBiblioteca(p: Pestana) {
     pestanaBiblioteca = p
-    tocarPestana(Ruta.Biblioteca)
-    val pila = estado.pilas.getValue(Ruta.Biblioteca)
-    while (pila.size > 1) pila.removeAt(pila.lastIndex)
+    alPrincipio(Ruta.Biblioteca)
   }
 }
 

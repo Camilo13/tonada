@@ -9,7 +9,6 @@ import io.github.camilo13.tonada.reglas.MAXIMO_DE_SPOTIFY
 import io.github.camilo13.tonada.reglas.TipoDeSpotify
 import io.github.camilo13.tonada.reglas.enlaceDentroDe
 import io.github.camilo13.tonada.reglas.esServidorDeSpotify
-import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -169,17 +168,7 @@ class LectorDeSpotify {
   }
 
   private fun leerTodo(conexion: HttpURLConnection, maximo: Int): String =
-    conexion.inputStream.use { entrada ->
-      val salida = ByteArrayOutputStream()
-      val buffer = ByteArray(16 * 1024)
-      while (true) {
-        val n = entrada.read(buffer)
-        if (n < 0) break
-        if (salida.size() + n > maximo) throw IOException("La página de Spotify es demasiado grande")
-        salida.write(buffer, 0, n)
-      }
-      salida.toString("UTF-8")
-    }
+    conexion.inputStream.use { String(it.leerHasta(maximo, "La página de Spotify es demasiado grande"), Charsets.UTF_8) }
 
   private companion object {
     const val ESPERA_MS = 20_000

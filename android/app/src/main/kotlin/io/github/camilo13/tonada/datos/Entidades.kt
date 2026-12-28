@@ -12,7 +12,7 @@ import androidx.room3.PrimaryKey
  */
 @Entity(tableName = "canciones", indices = [Index(value = ["mediaStoreId"], unique = true)])
 data class Cancion(
-  /** El de la Tonada vieja al importarla (Etapa 3); las nuevas reciben uno nuevo. */
+  /** Un id propio de Tonada (UUID): no cambia aunque Android le cambie el número al archivo. */
   @PrimaryKey val id: String,
   /** El número del archivo en MediaStore. null si se perdió el archivo. */
   val mediaStoreId: Long?,

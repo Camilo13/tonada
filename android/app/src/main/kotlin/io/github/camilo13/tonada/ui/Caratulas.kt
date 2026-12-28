@@ -109,21 +109,13 @@ private fun leerCaratula(contexto: Context, n: Long, ancho: Int, alto: Int): Bit
 }
 
 /**
- * El color del reproductor grande, sacado de la carátula como en la web (colorear en js/app.js):
- * el promedio de la carátula en pequeño, donde los colores vivos pesan más que los grises. Si
- * no tiene carátula, uno fijo según el álbum o el artista.
+ * El color del reproductor grande, sacado de la carátula: el promedio de la carátula en pequeño,
+ * donde los colores vivos pesan más que los grises. Si no tiene carátula, uno fijo según el álbum
+ * o el artista.
  */
 suspend fun colorDelReproductor(contexto: Context, c: Cancion): Color {
   val promedio =
-    c.mediaStoreId?.let { n ->
-      withContext(Dispatchers.IO) {
-        runCatching {
-          val chica = leerCaratula(contexto, n, 96, 96).copy(Bitmap.Config.ARGB_8888, false).scale(12, 12)
-          val pixeles = IntArray(144).also { chica.getPixels(it, 0, 12, 0, 0, 12, 12) }
-          promedioVivo(pixeles)
-        }.getOrNull()
-      }
-    }
+    c.mediaStoreId?.let { n -> withContext(Dispatchers.IO) { runCatching { promedioVivo(leerCaratula(contexto, n, 96, 96)) }.getOrNull() } }
   return colorDeFondo(promedio, c.album ?: c.artista)
 }
 
@@ -136,13 +128,7 @@ suspend fun colorDelReproductor(contexto: Context, e: EnInternet): Color {
       try {
         val pedido = ImageRequest.Builder(contexto).data(ImagenDeInternet(url)).size(96, 96).allowHardware(false).build()
         val imagen = (SingletonImageLoader.get(contexto).execute(pedido) as? SuccessResult)?.image
-        imagen?.let {
-          withContext(Dispatchers.Default) {
-            val chica = it.toBitmap().copy(Bitmap.Config.ARGB_8888, false).scale(12, 12)
-            val pixeles = IntArray(144).also { p -> chica.getPixels(p, 0, 12, 0, 0, 12, 12) }
-            promedioVivo(pixeles)
-          }
-        }
+        imagen?.let { withContext(Dispatchers.Default) { promedioVivo(it.toBitmap()) } }
       } catch (x: CancellationException) {
         throw x
       } catch (_: Exception) {
@@ -160,7 +146,10 @@ private fun colorDeFondo(promedio: IntArray?, respaldo: String?): Color {
   return Color.hsl(hsl[0], minOf(0.6f, hsl[1]), 0.42f)
 }
 
-private fun promedioVivo(pixeles: IntArray): IntArray {
+/** La carátula en 12×12, promediada: los colores vivos pesan más que los grises. */
+private fun promedioVivo(imagen: Bitmap): IntArray {
+  val chica = imagen.copy(Bitmap.Config.ARGB_8888, false).scale(12, 12)
+  val pixeles = IntArray(144).also { chica.getPixels(it, 0, 12, 0, 0, 12, 12) }
   var r = 0.0
   var g = 0.0
   var b = 0.0
@@ -178,7 +167,7 @@ private fun promedioVivo(pixeles: IntArray): IntArray {
   return intArrayOf((r / peso).toInt(), (g / peso).toInt(), (b / peso).toInt())
 }
 
-/** El color de fondo de una carátula que no hay y el de su nota, igual que en la web (más claro en el modo sol). */
+/** El color de fondo de una carátula que no hay y el de su nota (más claro en el modo sol). */
 fun colorDe(texto: String?, claro: Boolean = false): Pair<Color, Color> {
   val t = tono(texto).toFloat()
   return if (claro) Color.hsl(t, 0.40f, 0.84f) to Color.hsl(t, 0.40f, 0.32f)
@@ -187,7 +176,7 @@ fun colorDe(texto: String?, claro: Boolean = false): Pair<Color, Color> {
 
 /**
  * La carátula de una canción. Mientras carga, o si no tiene, un cuadro del color de su álbum
- * (o artista) con una nota, como en la web: cada álbum siempre del mismo color.
+ * (o artista) con una nota: cada álbum siempre del mismo color.
  */
 @Composable
 fun Portada(c: Cancion, modifier: Modifier = Modifier, forma: Shape = RoundedCornerShape(4.dp)) {

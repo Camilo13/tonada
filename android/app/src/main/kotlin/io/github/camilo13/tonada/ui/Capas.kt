@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -24,7 +23,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -112,7 +110,7 @@ fun Capas(vista: Vista) {
 class Campo(val etiqueta: String, val valor: String = "", val ayuda: String? = null, val requerido: Boolean = true)
 
 /**
- * Una ventanita para escribir, como ui.formulario de la web: el botón se prende cuando lo
+ * Una ventanita para escribir: el botón se prende cuando lo
  * obligatorio está escrito, y el teclado sale solo. Devuelve lo escrito sin espacios de más.
  */
 @Composable
@@ -208,7 +206,7 @@ private fun HojaElegirLista(listas: List<ListaArmada>, ids: List<String>, cerrar
     TituloHoja("Agregar a una lista")
     LazyColumn {
       item(key = "nueva") {
-        FilaHoja("Nueva lista", null, { acciones.capa = Capa.NuevaLista(ids) }) { ArteNueva(it) }
+        FilaHoja("Nueva lista", null, { acciones.capa = Capa.NuevaLista(ids) }) { CuadroTonal(Iconos.agregar, it) }
       }
       items(listas, key = { it.lista.id }) { l ->
         FilaHoja(
@@ -229,7 +227,7 @@ private fun HojaElegirLista(listas: List<ListaArmada>, ids: List<String>, cerrar
 
 /**
  * «Agregar canciones» de una lista: buscar en toda la música y meter o sacar cada una con su
- * botón, sin salir de la hoja. Muestra hasta 300, como la web.
+ * botón, sin salir de la hoja. Muestra hasta 300.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -249,23 +247,7 @@ private fun HojaAgregarCanciones(vista: Vista, l: ListaArmada, cerrar: () -> Uni
   ) {
     Column(Modifier.fillMaxHeight(0.9f)) {
       TituloHoja("Agregar a «${l.lista.nombre}»")
-      OutlinedTextField(
-        value = texto,
-        onValueChange = { texto = it },
-        placeholder = { Text("Buscar en tu música") },
-        leadingIcon = { Icon(Iconos.buscar, null) },
-        trailingIcon = { if (texto.isNotEmpty()) IconButton(onClick = { texto = "" }) { Icon(Iconos.cerrar, "Borrar") } },
-        singleLine = true,
-        shape = RoundedCornerShape(8.dp),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        colors =
-          OutlinedTextFieldDefaults.colors(
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            unfocusedBorderColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-          ),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-      )
+      CampoDeBusqueda(texto, { texto = it }, "Buscar en tu música")
       Spacer(Modifier.height(8.dp))
       LazyColumn(Modifier.weight(1f)) {
         if (canciones.isEmpty()) {

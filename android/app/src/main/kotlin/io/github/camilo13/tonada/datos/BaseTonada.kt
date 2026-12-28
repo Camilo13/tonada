@@ -28,9 +28,6 @@ interface CancionesDao {
   @Query("UPDATE canciones SET favorita = :favorita, favoritaEn = :cuando WHERE id = :id")
   suspend fun ponerFavorita(id: String, favorita: Boolean, cuando: Long)
 
-  @Query("UPDATE canciones SET favorita = 1, favoritaEn = :cuando WHERE mediaStoreId IN (:numeros) AND favorita = 0")
-  suspend fun marcarFavoritasPorNumero(numeros: List<Long>, cuando: Long)
-
   /** «Cambiar nombre o artista»: desde ahí ya no se toma de MediaStore. */
   @Query("UPDATE canciones SET titulo = :titulo, artista = :artista, album = :album, editada = 1 WHERE id = :id")
   suspend fun editar(id: String, titulo: String, artista: String, album: String?)

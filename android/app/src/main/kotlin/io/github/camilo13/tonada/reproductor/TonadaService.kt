@@ -394,8 +394,8 @@ class TonadaService : MediaLibraryService() {
       return Futures.immediateFuture(resultado.build())
     }
 
-    // Al abrir Tonada, la canción donde iba aparece en el reproductor (en pausa), como en la
-    // web. No suena hasta que toquen play.
+    // Al abrir Tonada, la canción donde iba aparece en el reproductor (en pausa). No suena
+    // hasta que toquen play.
     override fun onPostConnect(session: MediaSession, controller: ControllerInfo) {
       val esLaPantalla = controller.packageName == packageName && controller.connectionHints.getBoolean(Comandos.PISTA_PANTALLA)
       if (esLaPantalla && jugador.mediaItemCount == 0) alcance.launch { restaurar() }
@@ -434,16 +434,6 @@ class TonadaService : MediaLibraryService() {
         Comandos.REANUDAR ->
           alcance.future {
             if (jugador.mediaItemCount == 0 && !restaurar() && !mezclarTodo()) {
-              SessionResult(SessionError.ERROR_INVALID_STATE)
-            } else {
-              jugador.prepare()
-              jugador.play()
-              SessionResult(SessionResult.RESULT_SUCCESS)
-            }
-          }
-        Comandos.MEZCLAR_TODO ->
-          alcance.future {
-            if (!mezclarTodo()) {
               SessionResult(SessionError.ERROR_INVALID_STATE)
             } else {
               jugador.prepare()
