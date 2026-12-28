@@ -2,9 +2,11 @@
 // y recibe los audios que se comparten desde otras apps (WhatsApp, archivos…).
 //
 // Al cambiar cualquier archivo de la app, sube VERSION para que los celulares se actualicen.
-// Desde la v11 vive en /web/ (la raíz es la página de la app de Android): el de la raíz se borra solo.
+// Desde la v11 vive en /web/ (la raíz es la página de la app de Android). El de la raíz se queda
+// solo para recibir lo que se comparte a la web instalada con el manifiesto viejo.
+// v12: el logo nuevo (el plano de la app de Android) y sus íconos.
 
-const VERSION = 'tonada-web-v11';
+const VERSION = 'tonada-web-v12';
 
 const ARCHIVOS = [
   './',
@@ -26,7 +28,7 @@ const ARCHIVOS = [
   './js/importar.js',
   './js/descargas.js',
   './js/archive.js',
-  '../icons/logo.webp',
+  '../icons/logo.svg',
   '../icons/letras.svg',
   '../icons/favicon.png',
   '../icons/icon-192.png',

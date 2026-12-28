@@ -359,16 +359,24 @@ body.con-mini main {
   gap: 8px;
 }
 
-/* Marca: el logo y el nombre «Tonada» dibujado con el degradado del logo. El nombre es
-   un trazo (icons/letras.svg) usado como máscara, así se ve igual en cualquier celular. */
+/* Marca: el logo y el nombre «Tonada», pintados con el degradado de la marca. Los dos son
+   trazos (icons/logo.svg, el logo plano de la app de Android, e icons/letras.svg) usados como
+   máscara, así se ven igual en cualquier celular. */
 .marca {
   display: flex;
   align-items: center;
   gap: 9px;
 }
 
-.marca img {
+.logo {
+  display: block;
   flex: none;
+  background: var(--marca);
+  -webkit-mask: url('../../icons/logo.svg') center / contain no-repeat;
+  mask: url('../../icons/logo.svg') center / contain no-repeat;
+}
+
+.marca .logo {
   width: 36px;
   height: 36px;
 }
@@ -1928,7 +1936,7 @@ body.sin-red .franja-red {
   margin-bottom: 4px;
 }
 
-.marca-acerca img {
+.marca-acerca .logo {
   width: 44px;
   height: 44px;
 }
