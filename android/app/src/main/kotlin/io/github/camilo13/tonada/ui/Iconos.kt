@@ -244,6 +244,13 @@ object Iconos {
       trazo("m8.7 12 2.3 2.3 4.4-4.4")
     }
 
+  /** Una pantalla con el ▶: «Ver el video». */
+  val video =
+    icono("video") {
+      trazo(rectangulo(2.5f, 5f, 19f, 14f, 3f))
+      relleno("M10 9.3v5.4a.7.7 0 0 0 1.05.6l4.5-2.7a.7.7 0 0 0 0-1.2l-4.5-2.7A.7.7 0 0 0 10 9.3z")
+    }
+
   val campana =
     icono("campana") {
       trazo("M6 8.5a6 6 0 0 1 12 0c0 6.5 2.5 8.5 2.5 8.5h-17S6 15 6 8.5z")
