@@ -41,8 +41,11 @@ data class Apariencia(
   val letra: TamanoLetra = TamanoLetra.MEDIANA,
 )
 
-/** Escuchar en línea: si puede con datos móviles (prendido de entrada) y si ya se avisó cuánto gasta. */
-data class AjustesEnLinea(val conDatos: Boolean = true, val avisado: Boolean = false)
+/**
+ * Escuchar en línea: si puede con datos móviles (prendido de entrada) y si ya se avisó cuánto
+ * gasta. [inicio]: si el Inicio trae mezclas y Explorar de YouTube Music (prendido de entrada).
+ */
+data class AjustesEnLinea(val conDatos: Boolean = true, val avisado: Boolean = false, val inicio: Boolean = true)
 
 /** Lo que no va en la base: dónde iba y cómo se ve. Las canciones, ♥, conteos y listas viven en Room. */
 class Preferencias(private val contexto: Context) {
@@ -52,7 +55,7 @@ class Preferencias(private val contexto: Context) {
       .distinctUntilChanged()
 
   val ajustesEnLinea: Flow<AjustesEnLinea> =
-    contexto.almacen.data.map { AjustesEnLinea(it[EN_LINEA_CON_DATOS] ?: true, it[AVISO_DE_DATOS] == true) }.distinctUntilChanged()
+    contexto.almacen.data.map { AjustesEnLinea(it[EN_LINEA_CON_DATOS] ?: true, it[AVISO_DE_DATOS] == true, it[INICIO_CON_INTERNET] ?: true) }.distinctUntilChanged()
 
   /** Elegirlo (en Ajustes o en el aviso) cuenta como avisado: ahí mismo dice cuánto gasta. */
   suspend fun ponerEnLineaConDatos(si: Boolean) {
@@ -60,6 +63,10 @@ class Preferencias(private val contexto: Context) {
       it[EN_LINEA_CON_DATOS] = si
       it[AVISO_DE_DATOS] = true
     }
+  }
+
+  suspend fun ponerInicioConInternet(si: Boolean) {
+    contexto.almacen.edit { it[INICIO_CON_INTERNET] = si }
   }
 
   suspend fun marcarAvisoDeDatos() {
@@ -160,6 +167,7 @@ class Preferencias(private val contexto: Context) {
     val EN_LINEA = stringPreferencesKey("cola_en_linea")
     val EN_LINEA_CON_DATOS = booleanPreferencesKey("en_linea_con_datos")
     val AVISO_DE_DATOS = booleanPreferencesKey("aviso_de_datos")
+    val INICIO_CON_INTERNET = booleanPreferencesKey("inicio_con_internet")
     val GUARDIA = stringPreferencesKey("guardia_de_youtube")
   }
 }

@@ -35,6 +35,18 @@ object Ruta {
   /** Modo, color y lo demás. Se abre desde el botón de arriba de Inicio, como en la web. */
   @Serializable data object Ajustes : NavKey
 
+  /** Una de «Tus mezclas» del Inicio, por el video de donde sale. */
+  @Serializable data class Mezcla(val video: String) : NavKey
+
+  /** Un género o un momento de Explorar: [consulta] es lo que se busca en YouTube Music. */
+  @Serializable data class Rincon(val nombre: String, val consulta: String) : NavKey
+
+  /** Un artista de YouTube Music (los tuyos, del celular, son [Artista]). */
+  @Serializable data class ArtistaDeInternet(val nombre: String) : NavKey
+
+  /** Un álbum o una lista de YouTube Music. [tipo] es «Álbum» o «Lista». */
+  @Serializable data class ListaDeInternet(val url: String, val nombre: String, val de: String?, val tipo: String) : NavKey
+
   const val FAVORITAS = "favoritas"
   const val RECIENTES = "recientes"
   const val MAS = "mas"

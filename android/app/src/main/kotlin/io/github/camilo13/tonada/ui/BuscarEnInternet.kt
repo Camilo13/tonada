@@ -293,7 +293,7 @@ private fun TituloEnInternet(tipo: TipoDeBusqueda, alElegir: (TipoDeBusqueda) ->
 }
 
 @Composable
-private fun Cargando(texto: String) {
+internal fun Cargando(texto: String) {
   Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
     Spacer(Modifier.width(12.dp))
@@ -307,7 +307,7 @@ private fun Cargando(texto: String) {
  * (la tuya, si ya la tienes); si es la que suena, el nombre va del color de la app.
  */
 @Composable
-private fun FilaEnInternet(f: FilaDeInternet, suena: Boolean, fraccion: () -> Float?, alTocar: () -> Unit, alBoton: () -> Unit) {
+internal fun FilaEnInternet(f: FilaDeInternet, suena: Boolean, fraccion: () -> Float?, alTocar: () -> Unit, alBoton: () -> Unit) {
   val c = f.cancion
   val variante = MaterialTheme.colorScheme.onSurfaceVariant
   Row(

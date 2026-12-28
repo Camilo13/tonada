@@ -67,7 +67,9 @@ página no pasan, siguen en Chrome. Cuando sale una versión nueva, la app avisa
 con internet; desde la 2.3 la baja sola con Wi-Fi y basta tocar *Instalar* en el aviso
 (Android pregunta antes de instalarla). *Música libre* y las descargas, por ahora, solo están
 en la página; *Compartir → Tonada* desde la app de YouTube, solo en la APK. Desde la 2.4,
-con internet, *Buscar* de la APK también trae canciones de YouTube Music para guardarlas con ⬇.
+con internet, *Buscar* de la APK también trae canciones de YouTube Music para guardarlas con ⬇. Desde la 2.7,
+con internet, el *Inicio* de la APK trae *Tus mezclas* (hechas con lo que más escuchas), canciones
+y artistas que no tienes, y *Explorar*: géneros, momentos, artistas y *Sorpréndeme*.
 
 **Opción B — desde Chrome:** abre la dirección en Chrome y toca **Instalar** en la pantalla
 de Inicio de Tonada (o en el menú ⋮, «Instalar aplicación»).
@@ -95,6 +97,11 @@ ni aparece en el menú *Compartir* de otras apps.
   guardar. Cuando YouTube cambia algo por dentro deja de funcionar hasta que salga una versión
   nueva de Tonada. De Spotify no se puede: cifra sus canciones. Lo que ya tengas como archivo en
   el celular sí se agrega.
+- **Inicio con internet (APK):** para armar *Tus mezclas*, Tonada busca en YouTube Music, sin
+  cuenta, el artista y el nombre de algunas de tus canciones (las que más escuchas, tus ♥ y alguna
+  nueva) y de tus artistas. No manda nada más: ni tus archivos ni tus listas. Lo que trae se guarda
+  en el celular y se renueva con Wi-Fi cada 12 horas. Se apaga en *Ajustes → Internet → Mezclas y
+  Explorar en el Inicio*.
 - Los artistas famosos no salen en *Música libre*: su música tiene dueño y no es libre.
 - *Música libre* busca solo donde los artistas publican su propia música. La
   sección de Internet Archive donde cualquiera sube cosas queda fuera a propósito:

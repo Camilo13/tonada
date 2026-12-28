@@ -126,6 +126,7 @@ fun PantallaAjustes(vista: Vista, apariencia: Apariencia, sinRestriccion: Boolea
     item(key = "internet") {
       Seccion("Internet") {
         EnLineaConDatos()
+        InicioConInternet()
         LoQueSonoEnLinea()
       }
     }
@@ -437,6 +438,34 @@ private fun EnLineaConDatos() {
     Switch(checked = ajustes.conDatos, onCheckedChange = null)
   }
 }
+
+/** «Mezclas y Explorar en el Inicio»: apagado, el Inicio no le pide nada a YouTube Music. */
+@Composable
+private fun InicioConInternet() {
+  val preferencias = LocalContext.current.contenedor.preferencias
+  val alcance = rememberCoroutineScope()
+  val ajustes by preferencias.ajustesEnLinea.collectAsStateWithLifecycle(AjustesEnLinea())
+  Row(
+    Modifier.fillMaxWidth()
+      .toggleable(value = ajustes.inicio, role = Role.Switch) { si -> alcance.launch { preferencias.ponerInicioConInternet(si) } }
+      .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Text("Mezclas y Explorar en el Inicio", fontWeight = FontWeight.SemiBold)
+      Text(
+        if (ajustes.inicio) INICIO_CON_INTERNET_PRENDIDO else "Apagado: el Inicio muestra solo lo de tu celular y no le pide nada a YouTube Music.",
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+    Spacer(Modifier.width(16.dp))
+    Switch(checked = ajustes.inicio, onCheckedChange = null)
+  }
+}
+
+/** Lo que se le cuenta a YouTube Music para armar el Inicio, dicho en Ajustes. */
+const val INICIO_CON_INTERNET_PRENDIDO =
+  "Con internet, el Inicio trae mezclas hechas con lo que más escuchas y Explorar. Para eso busca en YouTube Music, sin cuenta, el artista y el nombre de algunas de tus canciones; nada más sale del celular."
 
 /** Cuánto ocupa lo que ya sonó en línea, con «Borrar». */
 @Composable

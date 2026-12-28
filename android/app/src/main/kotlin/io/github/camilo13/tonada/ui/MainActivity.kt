@@ -412,6 +412,10 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
                 entry<Ruta.Carpeta> { PantallaCarpeta(v, it.ruta, abajo) }
                 entry<Ruta.Lista> { PantallaLista(v, it.id, abajo) }
                 entry<Ruta.Ajustes> { PantallaAjustes(v, apariencia, sinRestriccion, abajo) }
+                entry<Ruta.Mezcla> { PantallaMezcla(v, it.video, abajo) }
+                entry<Ruta.Rincon> { PantallaRincon(v, it.nombre, it.consulta, abajo) }
+                entry<Ruta.ArtistaDeInternet> { PantallaArtistaDeInternet(v, it.nombre, abajo) }
+                entry<Ruta.ListaDeInternet> { PantallaListaDeInternet(v, it, abajo) }
               }
             ),
           onBack = { navegador.volver() },
