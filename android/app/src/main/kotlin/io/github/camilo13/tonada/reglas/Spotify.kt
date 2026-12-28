@@ -114,8 +114,11 @@ private const val CASI_LA_MISMA_MS = 15_000L
  */
 fun laDeYouTube(c: CancionDeSpotify, resultados: List<EnInternet>): EnInternet? {
   val titulo = tituloParaBuscar(c.titulo)
-  fun seLlamaIgual(r: EnInternet) = mismoNombre(titulo, r.titulo) || mismoNombre(titulo, nombreDeVideo(r.titulo, r.artista).titulo)
-  fun esDeSusArtistas(r: EnInternet) = c.artistas.any { a -> normalizar(a).isNotEmpty() && normalizar(r.artista).contains(normalizar(a)) }
+  fun deSusArtistas(nombre: String?) = c.artistas.any { a -> normalizar(a).isNotEmpty() && normalizar(nombre).contains(normalizar(a)) }
+  // «Artista - Canción» de un video, solo si lo de antes del guion es uno de sus artistas: «José -
+  // Live» no es la canción «Live».
+  fun seLlamaIgual(r: EnInternet) = mismoNombre(titulo, r.titulo) || nombreDeVideo(r.titulo, r.artista).let { v -> deSusArtistas(v.artista) && mismoNombre(titulo, v.titulo) }
+  fun esDeSusArtistas(r: EnInternet) = deSusArtistas(r.artista)
   fun diferencia(r: EnInternet) = kotlin.math.abs(r.duracionMs - c.duracionMs)
   return resultados.filter { seLlamaIgual(it) && diferencia(it) <= MISMA_DURACION_MS }.minByOrNull(::diferencia)
     ?: resultados.firstOrNull { seLlamaIgual(it) && esDeSusArtistas(it) && diferencia(it) <= CASI_LA_MISMA_MS }

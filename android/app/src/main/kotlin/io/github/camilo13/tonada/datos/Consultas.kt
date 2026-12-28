@@ -219,10 +219,16 @@ private fun clavesDe(t: String): Set<String> =
  */
 fun parecida(canciones: List<Cancion>, titulo: String, duracionMs: Long): Cancion? = parecidas(canciones, titulo, duracionMs).firstOrNull()
 
-/** Si dos nombres son de la misma canción, como los compara [parecida] (sin mirar la duración). */
+/**
+ * Si dos nombres son de la misma canción (sin mirar la duración): el nombre entero de uno es el
+ * otro o uno de sus lados del guion. «Aventura - La Boda» es «La Boda», pero «Me Voy - Live» no es
+ * «José - Live» aunque los dos terminen igual (eso [parecida] lo deja pasar porque también pide la
+ * misma duración).
+ */
 fun mismoNombre(a: String, b: String): Boolean {
-  val claves = clavesDe(a)
-  return claves.isNotEmpty() && clavesDe(b).any { it in claves }
+  val enteroA = claveDeTitulo(a)
+  val enteroB = claveDeTitulo(b)
+  return enteroA.isNotEmpty() && enteroB.isNotEmpty() && (enteroA in clavesDe(b) || enteroB in clavesDe(a))
 }
 
 /** Todas las del mismo audio, la de duración más parecida primero. */
