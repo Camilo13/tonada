@@ -137,8 +137,11 @@ publica GitHub Pages y de donde salen las versiones: recibe `develop` solo cuand
 versión nueva, no por cada cambio.
 
 1. **La página de la app** (`index.html`, `pagina.css`, `pagina.js`, en la raíz) es para
-   descargar la APK: no se instala ni guarda nada. El `sw.js` de la raíz no se toca: solo borra
-   el de la versión web de antes (la que vivía en la raíz hasta la 1.4.5) y la manda a `/web/`.
+   descargar la APK: no se instala ni guarda nada. El `sw.js` de la raíz es el que reemplaza al
+   de la versión web de antes (la que vivía en la raíz hasta la 1.4.5): borra lo que guardó, y
+   recibe lo que se comparte a la web instalada hasta que Chrome lea el manifest nuevo; lo deja
+   en la bandeja de la web y abre `/web/`. Si cambia el esquema de `web/js/db.js`, cambia también
+   su copia en este archivo.
 2. **La versión web** está en `web/`. Al cambiarla, sube `VERSION` en `web/sw.js` (por ejemplo
    a `tonada-web-v12`). Si cambia el número que muestra *Ajustes*, cámbialo en
    `web/js/vistas.js` («Versión 1.5»). Al llegar a `main`, GitHub Pages la publica en un par
@@ -173,7 +176,7 @@ Y abre en Chrome `http://localhost:8090` (la página de la app) o `http://localh
 | Archivo | Para qué |
 | --- | --- |
 | `index.html`, `pagina.css`, `pagina.js` | La página de la app de Android (para descargarla) |
-| `sw.js` | Borra el service worker de la web de antes, que vivía en la raíz |
+| `sw.js` | Reemplaza el service worker de la web de antes (que vivía en la raíz) y pasa a `/web/` lo que se le comparte |
 | `web/index.html`, `web/css/app.css` | La versión web y su diseño |
 | `web/js/app.js`, `web/js/vistas.js`, `web/js/componentes.js`, `web/js/ui.js` | Pantallas y navegación |
 | `web/js/reproductor.js` | El reproductor, la cola y el apagado programado |
