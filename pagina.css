@@ -1,7 +1,6 @@
-/* La página de Tonada para Android, en blanco y negro como la app: arriba de noche (su tema
-   oscuro), abajo de día (su modo sol, que es como se lee al aire libre). Arriba tiene la forma de
-   la bienvenida «Tu música, siempre contigo»: el logo, lo que es, los botones y los pasos. Sin
-   letras ni librerías de afuera: tiene que abrir con una rayita de señal. */
+/* La página de Tonada para Android, en blanco y negro como la bienvenida de la app: arriba de
+   noche (su tema oscuro), abajo de día (su modo sol). El único color es el de la app misma, en las
+   capturas. Sin letras ni librerías de afuera: tiene que abrir con una rayita de señal. */
 
 :root {
   --noche: #0f1115;
@@ -10,12 +9,14 @@
   --raya: #30343c;
   --luz: #f2f4f8;
   --tenue: #b6bcc8;
+  --apagado: #6f7684;
   --dia: #f4f5f7;
   --tinta: #0c0e13;
   --tinta-tenue: #3d4350;
   --raya-dia: #d5d9e0;
   --letra: system-ui, 'Cantarell', 'Roboto', 'Segoe UI', 'Noto Sans', sans-serif;
   --ancho: 68rem;
+  --suave: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 *,
@@ -81,27 +82,48 @@ a {
   stroke-linejoin: round;
 }
 
-/* En los <symbol>, lo «relleno» va pintado por dentro y sin borde, como en la app. */
-symbol .relleno {
-  fill: currentColor;
-  stroke: none;
-}
-
 .ancho {
   width: min(100% - 2.5rem, var(--ancho));
   margin-inline: auto;
 }
 
-/* ---------- De noche ---------- */
+/* ---------- El celular de las capturas ---------- */
+
+/* Un marco negro con las esquinas del celular; la captura va adentro, con sus propias esquinas. */
+.celular {
+  position: relative;
+  width: min(100%, 19rem);
+  padding: 0.55rem;
+  border-radius: 2.75rem;
+  background: #000;
+  box-shadow:
+    0 0 0 1px var(--raya),
+    0 2.5rem 5rem -1.5rem rgb(0 0 0 / 0.7);
+}
+
+.pantalla {
+  width: 100%;
+  height: auto;
+  border-radius: 2.2rem;
+}
+
+/* ---------- La bienvenida ---------- */
 
 .noche {
   padding-block: 3rem 4.5rem;
 }
 
-/* La bienvenida: todo al centro, como en la app. */
-.bienvenida {
-  width: min(100% - 2.5rem, 42rem);
+.portada {
+  width: min(100% - 2.5rem, var(--ancho));
   margin-inline: auto;
+  display: grid;
+  justify-items: center;
+  gap: 3.5rem;
+}
+
+/* Todo al centro, como en la app. */
+.bienvenida {
+  max-width: 42rem;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -109,7 +131,7 @@ symbol .relleno {
 }
 
 .logo {
-  width: 9.5rem;
+  width: 9rem;
   height: auto;
   fill: var(--luz);
   overflow: visible;
@@ -139,16 +161,8 @@ h1 {
   font-size: 1.25rem;
 }
 
-.acciones {
-  margin-top: 2rem;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.75rem;
-  width: min(100%, 24rem);
-}
-
 .boton {
+  margin-top: 2rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -156,33 +170,22 @@ h1 {
   min-height: 3.5rem;
   padding: 0.8rem 1.25rem;
   border-radius: 999px;
-  font-size: 1.0625rem;
+  background: var(--luz);
+  color: var(--noche);
+  /* En una sola línea aun en un celular angosto. */
+  font-size: clamp(0.9375rem, 3.9vw, 1.0625rem);
   line-height: 1.25;
   font-weight: 800;
   text-decoration: none;
-  transition: background-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  transition: box-shadow 160ms ease, transform 160ms ease;
+}
+
+.boton:hover {
+  box-shadow: 0 0 0 6px rgb(242 244 248 / 0.18);
 }
 
 .boton:active {
   transform: scale(0.98);
-}
-
-.boton-principal {
-  background: var(--luz);
-  color: var(--noche);
-}
-
-.boton-principal:hover {
-  box-shadow: 0 0 0 6px rgb(242 244 248 / 0.18);
-}
-
-.boton-secundario {
-  border: 2px solid var(--raya);
-  color: var(--luz);
-}
-
-.boton-secundario:hover {
-  background: var(--superficie-2);
 }
 
 .letra-chica {
@@ -192,18 +195,101 @@ h1 {
   font-size: 0.9375rem;
 }
 
-/* Los pasos para instalarla, en su recuadro, como los de la bienvenida. */
+.celular-portada {
+  width: min(78%, 19rem);
+}
+
+/* ---------- Lo que hace ---------- */
+
+.titulo-seccion {
+  font-size: clamp(1.75rem, 4.5vw, 2.25rem);
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.paradas {
+  list-style: none;
+  padding: 0;
+  margin-top: 2.5rem;
+  display: grid;
+  gap: 4rem;
+}
+
+h3 {
+  font-size: 1.375rem;
+  line-height: 1.25;
+  font-weight: 800;
+}
+
+.parada p {
+  margin-top: 0.5rem;
+  max-width: 30rem;
+  color: var(--tenue);
+}
+
+.celular-parada {
+  margin: 2rem auto 0;
+  width: min(80%, 18rem);
+}
+
+/* El celular quieto solo existe en pantallas anchas. */
+.celular-fijo {
+  display: none;
+}
+
+.tambien {
+  list-style: none;
+  padding: 0;
+  margin-top: 5rem;
+  padding-top: 3rem;
+  border-top: 1px solid var(--raya);
+  display: grid;
+  gap: 2rem 3rem;
+}
+
+.tambien li {
+  display: flex;
+  gap: 1rem;
+  max-width: 34rem;
+}
+
+.tambien h3 {
+  margin-top: 0.6rem;
+  font-size: 1.25rem;
+}
+
+.tambien p {
+  margin-top: 0.35rem;
+  color: var(--tenue);
+}
+
+.insignia {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: var(--superficie-2);
+}
+
+/* ---------- Así se instala ---------- */
+
+.instalarla {
+  padding-top: 0;
+}
+
 .instalar {
-  margin-top: 3rem;
-  width: 100%;
-  padding: 1.75rem 1.5rem;
-  border-radius: 1.25rem;
+  width: min(100% - 2.5rem, 46rem);
+  margin-inline: auto;
+  padding: 1.75rem 1.5rem 2rem;
+  border-radius: 1.5rem;
   background: var(--superficie);
-  text-align: left;
 }
 
 .instalar h2 {
-  font-size: 1.375rem;
+  font-size: 1.5rem;
   line-height: 1.2;
   font-weight: 800;
 }
@@ -211,7 +297,7 @@ h1 {
 .pasos {
   list-style: none;
   padding: 0;
-  margin-top: 1.25rem;
+  margin-top: 1.5rem;
   display: grid;
   gap: 1.25rem;
   counter-reset: paso;
@@ -240,57 +326,6 @@ h1 {
 
 .pasos strong {
   color: var(--luz);
-}
-
-/* Lo que hace: una lista con los íconos de la app, sin tarjetas. */
-.titulo-seccion {
-  font-size: clamp(1.75rem, 4.5vw, 2.25rem);
-  line-height: 1.15;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-}
-
-.noche .titulo-seccion {
-  margin-top: 5rem;
-}
-
-.lo-que-hace {
-  list-style: none;
-  padding: 0;
-  margin-top: 2rem;
-  display: grid;
-  gap: 2rem 3.5rem;
-}
-
-.lo-que-hace li {
-  display: flex;
-  gap: 1rem;
-  max-width: 34rem;
-}
-
-.insignia {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 3rem;
-  height: 3rem;
-  border-radius: 50%;
-  background: var(--superficie-2);
-}
-
-h3 {
-  font-size: 1.25rem;
-  line-height: 1.25;
-  font-weight: 800;
-}
-
-.lo-que-hace h3 {
-  margin-top: 0.6rem;
-}
-
-.lo-que-hace p {
-  margin-top: 0.35rem;
-  color: var(--tenue);
 }
 
 /* ---------- De día (el modo sol) ---------- */
@@ -323,10 +358,6 @@ h3 {
   color: var(--tinta);
 }
 
-.saber a {
-  color: var(--tinta);
-}
-
 .pie {
   margin-top: 4rem;
   padding-top: 1.5rem;
@@ -337,10 +368,14 @@ h3 {
   font-size: 0.9375rem;
 }
 
-/* ---------- Lo único que se mueve ---------- */
+.pie a {
+  color: var(--tinta);
+}
+
+/* ---------- Lo que se mueve ---------- */
 
 /* Al abrir, las ondas del logo laten una vez de adentro hacia afuera y el sol brilla, como en la
-   entrada de la app (ui/Logo.kt). Los números son los de allá. */
+   entrada de la app (ui/Logo.kt); enseguida sube el celular. Es lo único que se mueve solo. */
 .logo .onda,
 .logo .rayos {
   transform-origin: 511.5px 521.5px;
@@ -363,6 +398,19 @@ h3 {
     animation: brillar 560ms cubic-bezier(0.4, 0, 0.2, 1) 350ms both;
   }
 
+  .celular-portada {
+    animation: subir 900ms var(--suave) 650ms both;
+  }
+
+  /* En el celular, cada captura se acomoda mientras llega al centro con el dedo. */
+  @supports (animation-timeline: view()) {
+    .celular-parada {
+      animation: acomodar linear both;
+      animation-timeline: view();
+      animation-range: entry 10% cover 40%;
+    }
+  }
+
   @keyframes latir {
     46% {
       transform: scale(1.05);
@@ -374,40 +422,152 @@ h3 {
       transform: scale(1.14);
     }
   }
+
+  @keyframes subir {
+    from {
+      opacity: 0;
+      transform: translateY(2.5rem);
+    }
+  }
+
+  @keyframes acomodar {
+    from {
+      opacity: 0.35;
+      transform: scale(0.92);
+    }
+  }
 }
 
 /* ---------- Pantallas anchas ---------- */
 
 @media (min-width: 40rem) {
-  .acciones {
-    flex-direction: row;
-    justify-content: center;
-    width: auto;
+  .instalar {
+    padding: 2rem 2.5rem 2.5rem;
   }
 
-  .instalar {
-    padding: 2rem 2.25rem;
+  .tambien {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .tambien li {
+    flex-direction: column;
+  }
+
+  .tambien h3 {
+    margin-top: 0.25rem;
   }
 }
 
-@media (min-width: 52rem) {
+@media (min-width: 60rem) {
   .noche {
-    padding-top: 4.5rem;
+    padding-block: 5rem 6rem;
+  }
+
+  /* La bienvenida a la izquierda y el reproductor a la derecha. */
+  .portada {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    justify-items: start;
+    gap: 4rem;
+  }
+
+  .bienvenida {
+    align-items: flex-start;
+    text-align: left;
   }
 
   .logo {
-    width: 11rem;
+    width: 8rem;
   }
 
   h1 {
-    max-width: 19ch;
+    max-width: 13ch;
+    font-size: 4rem;
   }
 
-  .letra-chica {
-    max-width: 34rem;
+  .celular-portada {
+    width: 20rem;
   }
 
-  .lo-que-hace {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Lo que hace: los textos pasan por la izquierda y el celular se queda quieto a la derecha,
+     mostrando la pantalla de lo que se está leyendo (pagina.js). Sin JavaScript, cada parada
+     sigue con su propia captura. */
+  @media (scripting: enabled) {
+    .recorrido-cuerpo {
+      /* Que el celular quepa entero en la pantalla, aunque sea bajita. */
+      --celular: min(20rem, calc((100vh - 6rem) / 2.3));
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--celular);
+      gap: 4rem;
+    }
+
+    .paradas {
+      margin-top: 0;
+      gap: 0;
+    }
+
+    .parada {
+      min-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .parada h3 {
+      font-size: 2rem;
+      line-height: 1.15;
+      color: var(--apagado);
+      transition: color 300ms ease;
+    }
+
+    .parada p {
+      font-size: 1.25rem;
+      color: var(--apagado);
+      transition: color 300ms ease;
+    }
+
+    .parada.activa h3 {
+      color: var(--luz);
+    }
+
+    .parada.activa p {
+      color: var(--tenue);
+    }
+
+    .celular-parada {
+      display: none;
+    }
+
+    .celular-fijo {
+      position: sticky;
+      top: 3rem;
+      align-self: start;
+      display: grid;
+      width: var(--celular);
+      border-radius: calc(var(--celular) * 0.14);
+    }
+
+    .celular-fijo .pantalla {
+      border-radius: calc(var(--celular) * 0.115);
+    }
+
+    .celular-fijo .pantalla {
+      grid-area: 1 / 1;
+      opacity: 0;
+      transform: scale(0.97);
+    }
+
+    .celular-fijo .pantalla.activa {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+@media (min-width: 60rem) and (prefers-reduced-motion: no-preference) {
+  .celular-fijo .pantalla {
+    transition:
+      opacity 450ms ease,
+      transform 600ms var(--suave);
   }
 }
