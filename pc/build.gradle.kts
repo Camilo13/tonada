@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
@@ -47,7 +48,8 @@ compose.desktop {
       vendor = "Tonada"
       licenseFile.set(rootProject.file("LICENSE"))
       // Lo que dice ./gradlew :pc:suggestRuntimeModules.
-      modules("java.instrument", "java.management", "jdk.unsupported")
+      // Más jdk.crypto.ec, que no sale ahí: es el candado de https de Google.
+      modules("java.instrument", "java.management", "jdk.unsupported", "jdk.crypto.ec")
       linux { iconFile.set(project.file("iconos/tonada.png")) }
       windows {
         menu = true
@@ -60,6 +62,20 @@ compose.desktop {
     }
   }
 }
+
+// La clave de Google no está en el repositorio (ver CUENTA.md): sale de local.properties o del entorno.
+val deAqui = providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText.map { t -> Properties().apply { load(t.reader()) } }
+
+fun secreto(enArchivo: String, enEntorno: String) = providers.environmentVariable(enEntorno).orElse(deAqui.map { it.getProperty(enArchivo).orEmpty() }).orElse("")
+
+val claveDeGoogle =
+  tasks.register<WriteProperties>("claveDeGoogle") {
+    destinationFile = layout.buildDirectory.file("google/google.properties")
+    property("id", secreto("google.id", "TONADA_GOOGLE_ID"))
+    property("secreto", secreto("google.secreto", "TONADA_GOOGLE_SECRETO"))
+  }
+
+tasks.processResources { from(claveDeGoogle) }
 
 // ./gradlew :pc:test -Ptonada.musica=/home/…/Música dibuja las páginas con esa música.
 tasks.withType<Test>().configureEach { providers.gradleProperty("tonada.musica").orNull?.let { systemProperty("tonada.musica", it) } }

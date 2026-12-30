@@ -21,23 +21,26 @@ import okio.use
 /** Los archivos de música del aparato, para subirlos y para guardar lo que baja. MediaStore en Android; una carpeta en PC. */
 interface ArchivosDelAparato {
   /** Si se sube sola: lo que está en la carpeta de Tonada. */
-  fun esDeTonada(c: Cancion): Boolean
+  suspend fun esDeTonada(c: Cancion): Boolean
 
   /** El archivo de [c] desde el principio, o null si ya no está. */
   fun abrir(c: Cancion): Source?
 
-  fun caben(bytes: Long): Boolean
+  /** Sale con una falla si no hay dónde o no caben [bytes] más. */
+  suspend fun comprobarQueCaben(bytes: Long)
 
   /** Pone [bajado] en la carpeta de Tonada con ese nombre (o uno parecido, si ya hay otro) y dice dónde quedó. */
   suspend fun guardar(cancionId: String, nombre: String, bajado: Path): ArchivoDeCancion
 }
 
-/** Lo que se eligió en Ajustes para este aparato. */
+/** Lo que se eligió en Ajustes para la cuenta en este aparato. */
 data class ReglasDeCuenta(
   /** Que la música de la cuenta baje sola aquí. */
   val bajarSola: Boolean = true,
   /** Subir todo lo de este aparato y no solo lo de la carpeta de Tonada. */
   val subirTodo: Boolean = false,
+  /** Usar también los datos móviles. */
+  val conDatos: Boolean = false,
 )
 
 /** Quién escribe cada cuaderno. [id] no cambia mientras Tonada esté instalada. */
@@ -53,6 +56,7 @@ sealed interface Paso {
 }
 
 /** Cómo quedó: [porBajar], las de la cuenta que no están en este aparato; [conProblema], las que no se pudieron y se intentan la próxima. */
+@Serializable
 data class Balance(val enLaCuenta: Int = 0, val pesan: Long = 0, val porBajar: Int = 0, val conProblema: Int = 0, val aparatos: List<String> = emptyList())
 
 @Serializable private data class Hoja(val formato: Int, val aparato: Aparato, val cuaderno: Cuaderno)
@@ -297,7 +301,7 @@ class Sincronizador(
     if (lleva > g.tamano) disco.delete(aMedias)
     val desde = if (lleva > g.tamano) 0 else lleva
     // Dos veces: la copia a medias y la que queda en la carpeta de música.
-    if (!archivos.caben(2 * g.tamano - desde)) throw FallaDeCuenta(Motivo.APARATO_LLENO, "No hay espacio en este aparato.")
+    archivos.comprobarQueCaben(2 * g.tamano - desde)
     if (desde < g.tamano) {
       disco.appendingSink(aMedias).buffer().use { a -> almacen.bajar(g, desde, a) { van -> avance(if (g.tamano > 0) van.toFloat() / g.tamano else 0f) } }
     }
@@ -307,7 +311,7 @@ class Sincronizador(
       throw IOException("Llegó dañada: se vuelve a bajar")
     }
     // Sin leer la carpeta mientras tanto: si no, el archivo nuevo entraría como otra canción.
-    biblioteca.sinSincronizar { dao.ponerArchivo(archivos.guardar(f.id, g.nombre, aMedias)) }
+    biblioteca.sinSincronizar { dao.ponerArchivo(archivos.guardar(f.id, nombreSeguro(g.nombre), aMedias)) }
     disco.delete(aMedias)
   }
 
@@ -331,4 +335,15 @@ class Sincronizador(
       encodeDefaults = false
     }
   }
+}
+
+/** El nombre viene de afuera: sin nada que lo saque de la carpeta ni que Windows no acepte. */
+internal fun nombreSeguro(nombre: String): String {
+  val limpio = nombre.map { if (it < ' ' || it in "\\/:*?\"<>|") '_' else it }.joinToString("").trim().trimStart('.').trimEnd('.', ' ')
+  // Cabe en cualquier sistema (255 bytes) con lugar para un « (1)».
+  val extension = limpio.substringAfterLast('.', "").takeIf { it.length in 1..5 }.orEmpty()
+  val base = (if (extension.isEmpty()) limpio else limpio.dropLast(extension.length + 1)).ifBlank { "Canción" }
+  var corto = base
+  while (corto.encodeToByteArray().size > 200) corto = corto.dropLast(1)
+  return if (extension.isEmpty()) corto else "$corto.$extension"
 }

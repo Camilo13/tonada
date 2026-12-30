@@ -17,11 +17,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import okio.IOException
 
-/** Cómo se da el permiso en este aparato. Devuelve la llave que dura. */
-interface Puerta {
-  suspend fun entrar(permiso: PermisoDeGoogle): String
-}
-
 /**
  * Se entra en el navegador de siempre, donde la persona ya tiene su cuenta: Tonada nunca ve la
  * clave. Google devuelve el resultado a una dirección que solo existe dentro del aparato

@@ -28,9 +28,10 @@ fun textoQueda(eliminadaEn: Long, ahora: Long, zona: TimeZone = zonaDeAqui()): S
 
 fun textoEliminar(titulo: String) = "¿Eliminar «$titulo»?"
 
-/** Lo del diálogo: de dónde se borra y que se puede recuperar. */
-fun detalleEliminar(carpeta: String) =
-  "Se borra del celular (${dondeEsta(carpeta)}). Durante $DIAS_EN_PAPELERA días la puedes recuperar en Biblioteca → Listas → Eliminadas."
+/** Lo del diálogo: de dónde se borra, que se puede recuperar y que en la cuenta sigue. */
+fun detalleEliminar(carpeta: String, enLaCuenta: Boolean = false) =
+  "Se borra del celular (${dondeEsta(carpeta)}). Durante $DIAS_EN_PAPELERA días la puedes recuperar en Biblioteca → Listas → Eliminadas." +
+    if (enLaCuenta) " En tu cuenta y en tus otros aparatos sigue." else ""
 
 /** Si no hay espacio para guardar la copia de la semana. */
 const val SIN_ESPACIO_PARA_GUARDARLA =

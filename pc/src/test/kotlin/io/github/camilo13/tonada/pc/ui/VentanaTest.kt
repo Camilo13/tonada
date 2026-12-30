@@ -1,13 +1,33 @@
 package io.github.camilo13.tonada.pc.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Surface
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import io.github.camilo13.tonada.cuenta.Aviso
+import io.github.camilo13.tonada.cuenta.Balance
+import io.github.camilo13.tonada.cuenta.EstadoDeCuenta
+import io.github.camilo13.tonada.cuenta.Fase
+import io.github.camilo13.tonada.cuenta.Motivo
+import io.github.camilo13.tonada.cuenta.Paso
+import io.github.camilo13.tonada.cuenta.ReglasDeCuenta
+import io.github.camilo13.tonada.cuenta.google.ClaveDeGoogle
+import io.github.camilo13.tonada.cuenta.google.DuenoDeCuenta
 import io.github.camilo13.tonada.datos.Apariencia
 import io.github.camilo13.tonada.pc.ParlantesDeMentira
 import io.github.camilo13.tonada.pc.TonadaPc
 import io.github.camilo13.tonada.pc.esperar
 import io.github.camilo13.tonada.pc.poner
+import io.github.camilo13.tonada.reglas.TamanoLetra
 import io.github.camilo13.tonada.reglas.Tema
+import io.github.camilo13.tonada.ui.AccionesDeCuenta
+import io.github.camilo13.tonada.ui.PanelDeCuenta
 import io.github.camilo13.tonada.ui.TemaTonada
 import java.nio.file.Files
 import java.nio.file.Path
@@ -60,7 +80,7 @@ class VentanaTest {
       poner("mp3", musica, "x")
       poner("opus", musica.resolve("Tonada"), "y")
     }
-    val t = TonadaPc(raiz.resolve("datos").createDirectories(), musica) { ParlantesDeMentira(msPorPedazo = 20) }
+    val t = TonadaPc(raiz.resolve("datos").createDirectories(), musica, ClaveDeGoogle("de mentira", "")) { ParlantesDeMentira(msPorPedazo = 20) }
     try {
       t.empezar()
       esperar("leer la carpeta") { t.biblioteca.vista.value?.canciones.orEmpty().isNotEmpty() }
@@ -84,6 +104,45 @@ class VentanaTest {
       foto(t, "9-carpetas", Pagina.Carpetas)
     } finally {
       runBlocking { t.terminar() }
+    }
+  }
+
+  @Test
+  fun `la cuenta se dibuja en cada momento`() {
+    val adentro =
+      EstadoDeCuenta(
+        Fase.ADENTRO,
+        DuenoDeCuenta("Ana", "ana@ejemplo.com", 15L shl 30, 4L shl 30),
+        balance = Balance(24, 118L shl 20, porBajar = 3, aparatos = listOf("PC con Linux", "TECNO KL4")),
+        ultima = System.currentTimeMillis() - 300_000,
+      )
+    val momentos =
+      listOf(
+        EstadoDeCuenta(Fase.SIN_CLAVE),
+        EstadoDeCuenta(Fase.AFUERA),
+        EstadoDeCuenta(Fase.AFUERA, aviso = Aviso(Motivo.SIN_PERMISO, "No se dio el permiso.")),
+        EstadoDeCuenta(Fase.ENTRANDO),
+        adentro,
+        adentro.copy(paso = Paso.Subiendo("Una canción con un nombre larguísimo que casi no cabe en el renglón", 2, 7, 0.5f)),
+        adentro.copy(aviso = Aviso(Motivo.SIN_PERMISO, "El permiso de Google venció o se quitó. Entra otra vez.")),
+      )
+    val nada = AccionesDeCuenta({}, {}, {}, {}, {}, {})
+    for ((nombre, a) in listOf("d-cuenta" to Apariencia(), "e-cuenta-clara" to Apariencia(tema = Tema.SOL, letra = TamanoLetra.entries.last()))) {
+      val escena = ImageComposeScene(1500, 1100, Density(1f), Dispatchers.Unconfined) {
+        TemaTonada(a) {
+          Surface(Modifier.fillMaxSize()) {
+            FlowRow(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(32.dp), verticalArrangement = Arrangement.spacedBy(32.dp)) {
+              for (m in momentos) PanelDeCuenta(m, ReglasDeCuenta(), conDatosMoviles = m.aviso != null, nada, Modifier.width(330.dp))
+            }
+          }
+        }
+      }
+      try {
+        escena.render(0)
+        fotos.resolve("$nombre.png").writeBytes(checkNotNull(escena.render(400_000_000).encodeToData()).bytes)
+      } finally {
+        escena.close()
+      }
     }
   }
 

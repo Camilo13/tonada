@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import io.github.camilo13.tonada.cuenta.ReglasDeCuenta
 import io.github.camilo13.tonada.reglas.Acento
 import io.github.camilo13.tonada.reglas.EnFila
 import io.github.camilo13.tonada.reglas.Modo
@@ -17,6 +18,7 @@ import io.github.camilo13.tonada.reglas.enLineaDeTexto
 import io.github.camilo13.tonada.reglas.filaComoTexto
 import io.github.camilo13.tonada.reglas.filaDeTexto
 import io.github.camilo13.tonada.youtube.EnInternet
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -107,6 +109,28 @@ class Preferencias(private val almacen: DataStore<Preferences>) {
 
   suspend fun ponerCarpeta(ruta: String) = poner(CARPETA, ruta)
 
+  /** Lo elegido para la cuenta en este aparato. */
+  val reglasDeCuenta: Flow<ReglasDeCuenta> =
+    almacen.data.map { ReglasDeCuenta(it[CUENTA_BAJA_SOLA] ?: true, it[CUENTA_SUBE_TODO] ?: false, it[CUENTA_CON_DATOS] ?: false) }.distinctUntilChanged()
+
+  suspend fun ponerReglasDeCuenta(r: ReglasDeCuenta) {
+    almacen.edit {
+      it[CUENTA_BAJA_SOLA] = r.bajarSola
+      it[CUENTA_SUBE_TODO] = r.subirTodo
+      it[CUENTA_CON_DATOS] = r.conDatos
+    }
+  }
+
+  /** Lo último que se supo de la cuenta, para mostrarlo al abrir sin esperar al internet. Sin nada secreto. */
+  suspend fun leerResumenDeCuenta(): String? = almacen.data.first()[CUENTA_RESUMEN]
+
+  suspend fun guardarResumenDeCuenta(texto: String?) {
+    almacen.edit { if (texto == null) it.remove(CUENTA_RESUMEN) else it[CUENTA_RESUMEN] = texto }
+  }
+
+  /** Con qué firma este aparato su cuaderno en la cuenta. Se inventa una vez y no cambia. */
+  suspend fun idDeAparato(): String = almacen.edit { if (it[APARATO] == null) it[APARATO] = Uuid.random().toString() }[APARATO]!!
+
   private suspend fun <T> poner(llave: Preferences.Key<T>, valor: T) {
     almacen.edit { it[llave] = valor }
   }
@@ -153,5 +177,10 @@ class Preferencias(private val almacen: DataStore<Preferences>) {
     val GUARDIA = stringPreferencesKey("guardia_de_youtube")
     val VOLUMEN = intPreferencesKey("volumen")
     val CARPETA = stringPreferencesKey("carpeta_de_musica")
+    val CUENTA_BAJA_SOLA = booleanPreferencesKey("cuenta_baja_sola")
+    val CUENTA_SUBE_TODO = booleanPreferencesKey("cuenta_sube_todo")
+    val CUENTA_CON_DATOS = booleanPreferencesKey("cuenta_con_datos")
+    val CUENTA_RESUMEN = stringPreferencesKey("cuenta_resumen")
+    val APARATO = stringPreferencesKey("aparato")
   }
 }

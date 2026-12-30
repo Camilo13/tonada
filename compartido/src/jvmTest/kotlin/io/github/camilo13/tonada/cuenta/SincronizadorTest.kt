@@ -254,6 +254,17 @@ class SincronizadorTest {
     assertEquals(1, computador.cancion("Celos").reproducciones)
   }
 
+  @Test
+  fun `el nombre que viene de Drive no se sale de la carpeta`() {
+    assertEquals("_.._etc_passwd.mp3", nombreSeguro("../../etc/passwd.mp3".replaceFirst("..", "")))
+    assertEquals("_etc_passwd", nombreSeguro("../etc/passwd"))
+    assertEquals("¿Qué_ (en vivo) _ 1.opus", nombreSeguro("¿Qué? (en vivo) : 1.opus"))
+    assertEquals("Canción", nombreSeguro(" . "))
+    assertEquals("Los 5.45 minutos", nombreSeguro("Los 5.45 minutos"))
+    val largo = nombreSeguro("ñ".repeat(300) + ".opus")
+    assertTrue(largo.endsWith(".opus") && largo.encodeToByteArray().size <= 210)
+  }
+
   /** Tres aparatos haciendo de todo con un internet pésimo: al final los tres tienen lo mismo. */
   @Test
   fun `con cualquier desorden terminan de acuerdo`() = runBlocking {

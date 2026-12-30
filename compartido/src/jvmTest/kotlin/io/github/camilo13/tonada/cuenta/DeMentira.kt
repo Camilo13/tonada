@@ -176,11 +176,13 @@ class AparatoDeMentira(val nombre: String, private val nube: Almacen, private va
 
   override fun cambios(): Flow<Unit> = emptyFlow()
 
-  override fun esDeTonada(c: Cancion) = c.carpeta == "/musica/Tonada"
+  override suspend fun esDeTonada(c: Cancion) = c.carpeta == "/musica/Tonada"
 
   override fun abrir(c: Cancion): Source? = (c.rutaRelativa + c.nombreArchivo).toPath().let { if (disco.exists(it)) disco.source(it) else null }
 
-  override fun caben(bytes: Long) = bytes <= libres
+  override suspend fun comprobarQueCaben(bytes: Long) {
+    if (bytes > libres) throw FallaDeCuenta(Motivo.APARATO_LLENO, "No cabe")
+  }
 
   override suspend fun guardar(cancionId: String, nombre: String, bajado: Path): ArchivoDeCancion {
     disco.createDirectories("/musica/Tonada".toPath())

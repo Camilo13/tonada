@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +49,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.camilo13.tonada.cuenta.EnElMenu
+import io.github.camilo13.tonada.cuenta.enElMenu
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.reglas.formatoDuracionLarga
 import io.github.camilo13.tonada.reglas.formatoTiempo
@@ -182,6 +185,13 @@ private fun MenuDeCancion(c: Cancion, abierto: Boolean, enLista: String?, cerrar
     HorizontalDivider(Modifier.padding(vertical = 4.dp))
     opcion(Iconos.editar, "Editar nombre y artista") { v.dialogo = Dialogo.Editar(c) }
     opcion(Iconos.carpeta, "Abrir la carpeta") { v.abrirCarpeta(c) }
+    val cuenta by v.tonada.cuenta.estado.collectAsState()
+    val enLaCuenta by v.tonada.cuenta.canciones.collectAsState()
+    when (cuenta.enElMenu(enLaCuenta[c.id])) {
+      EnElMenu.SUBIR -> opcion(Iconos.subirANube, EnElMenu.SUBIR.texto) { v.tonada.cuenta.hacer { subir(c.id) } }
+      EnElMenu.QUITAR -> opcion(Iconos.quitarDeNube, EnElMenu.QUITAR.texto) { v.tonada.cuenta.hacer { quitar(c.id) } }
+      null -> {}
+    }
     opcion(Iconos.info, "Detalles") { v.dialogo = Dialogo.Detalles(c) }
   }
 }

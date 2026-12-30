@@ -63,6 +63,8 @@ enum class Motivo(val seRepiteSolo: Boolean) {
   CUENTA_LLENA(false),
   /** No cabe más en este aparato. */
   APARATO_LLENO(false),
+  /** No aparece la carpeta de la música: un disco desconectado. */
+  SIN_CARPETA(true),
   OTRO(false),
 }
 
