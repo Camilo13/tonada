@@ -1,6 +1,7 @@
 package io.github.camilo13.tonada.datos
 
 import io.github.camilo13.tonada.reglas.compararEspanol
+import io.github.camilo13.tonada.reglas.clavesDe
 import io.github.camilo13.tonada.reglas.normalizar
 
 /**
@@ -198,19 +199,8 @@ fun fusionar(actuales: List<Cancion>, archivos: List<Archivo>, nuevoId: () -> St
 /** La carpeta donde Tonada guarda lo que le comparten: Música/Tonada. */
 const val CARPETA_TONADA = "Music/Tonada"
 
-private val GUION_DE_TITULO = Regex("\\s+[-–—]\\s+")
-private val ENTRE_SIGNOS = Regex("[(\\[][^)\\]]*[)\\]]")
-private val NO_LETRAS = Regex("[^\\p{L}\\p{N}]+")
-
 /** Cuánto pueden diferir en duración dos copias del mismo audio (Snaptube y YouTube difieren en milésimas). */
 const val MARGEN_DE_DURACION = 2_500L
-
-/** El título para comparar: sin tildes, mayúsculas, lo que va entre paréntesis ni signos. */
-private fun claveDeTitulo(t: String): String = NO_LETRAS.replace(normalizar(ENTRE_SIGNOS.replace(t, " ")), " ").trim()
-
-/** El título entero y cada lado de sus guiones: «Por Que Me Haces Llorar - Grupo X» trae los tres. */
-private fun clavesDe(t: String): Set<String> =
-  (listOf(t) + t.split(GUION_DE_TITULO)).map(::claveDeTitulo).filter { it.isNotEmpty() }.toSet()
 
 /**
  * Antes de bajar de YouTube: la canción que ya hay en el celular con el mismo audio. Dura lo
@@ -218,18 +208,6 @@ private fun clavesDe(t: String): Set<String> =
  * pegado al título o con «(Audio Oficial)». Si hay varias, la de duración más parecida.
  */
 fun parecida(canciones: List<Cancion>, titulo: String, duracionMs: Long): Cancion? = parecidas(canciones, titulo, duracionMs).firstOrNull()
-
-/**
- * Si dos nombres son de la misma canción (sin mirar la duración): el nombre entero de uno es el
- * otro o uno de sus lados del guion. «Aventura - La Boda» es «La Boda», pero «Me Voy - Live» no es
- * «José - Live» aunque los dos terminen igual (eso [parecida] lo deja pasar porque también pide la
- * misma duración).
- */
-fun mismoNombre(a: String, b: String): Boolean {
-  val enteroA = claveDeTitulo(a)
-  val enteroB = claveDeTitulo(b)
-  return enteroA.isNotEmpty() && enteroB.isNotEmpty() && (enteroA in clavesDe(b) || enteroB in clavesDe(a))
-}
 
 /** Todas las del mismo audio, la de duración más parecida primero. */
 fun parecidas(canciones: List<Cancion>, titulo: String, duracionMs: Long): List<Cancion> {

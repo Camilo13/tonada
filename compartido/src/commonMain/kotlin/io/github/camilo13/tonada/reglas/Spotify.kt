@@ -1,10 +1,7 @@
 package io.github.camilo13.tonada.reglas
 
-import io.github.camilo13.tonada.datos.Cancion
-import io.github.camilo13.tonada.datos.mismoNombre
 import io.github.camilo13.tonada.youtube.CancionDeSpotify
 import io.github.camilo13.tonada.youtube.EnInternet
-import java.net.URLDecoder
 
 /*
  * Compartir desde Spotify → Tonada. De Spotify no sale audio (está cifrado): de la canción se
@@ -62,7 +59,7 @@ fun esServidorDeSpotify(host: String?): Boolean {
  * su página, donde suele venir escrito con %2F («%24full_url=https%3A%2F%2Fopen.spotify.com…»).
  */
 fun enlaceDentroDe(texto: String): EnlaceDeSpotify? =
-  enlaceDeSpotify(texto) ?: runCatching { URLDecoder.decode(texto.take(MAXIMO_A_DECODIFICAR), "UTF-8") }.getOrNull()?.let(::enlaceDeSpotify)
+  enlaceDeSpotify(texto) ?: sinPorcentajes(texto.take(MAXIMO_A_DECODIFICAR))?.let(::enlaceDeSpotify)
 
 private const val MAXIMO_A_DECODIFICAR = 200_000
 
@@ -125,28 +122,6 @@ fun laDeYouTube(c: CancionDeSpotify, resultados: List<EnInternet>): EnInternet? 
     ?: resultados.firstOrNull { seLlamaIgual(it) && esDeSusArtistas(it) && diferencia(it) <= CASI_LA_MISMA_MS }
 }
 
-/** Hasta cuánto más (o menos) dura la tuya y sigue siendo otra versión: la de un video, con su intro, o en vivo. */
-private const val OTRA_VERSION_MS = 120_000L
-
-/**
- * Tu otra versión de [c], si no tienes la misma: se llama igual y es de uno de sus artistas, aunque
- * dure distinto (las de Snaptube suelen ser del video, con su intro). La que dura más parecido.
- * «Las que no tengo» la salta, y al escucharla suena la tuya.
- */
-fun otraVersion(c: CancionDeSpotify, tuyas: List<Cancion>): Cancion? = otraVersion(c.titulo, c.artistas, c.duracionMs, tuyas)
-
-/** Lo mismo con el [nombre], los [artistas] y la duración de una de internet (de YouTube, por ejemplo). */
-fun otraVersion(nombre: String, artistas: List<String>, duracionMs: Long, tuyas: List<Cancion>): Cancion? {
-  val titulo = tituloParaBuscar(nombre)
-  val suyos = artistas.map(::normalizar).filter { it.isNotEmpty() }
-  if (suyos.isEmpty() || duracionMs <= 0) return null
-  fun deSusArtistas(t: Cancion) = suyos.any { a -> nombra(t.artista, a) || nombra(t.titulo, a) }
-  return tuyas
-    .filter { it.disponible && it.mediaStoreId != null && kotlin.math.abs(it.duracionMs - duracionMs) <= OTRA_VERSION_MS }
-    .filter { deSusArtistas(it) && mismoNombre(titulo, it.titulo) }
-    .minByOrNull { kotlin.math.abs(it.duracionMs - duracionMs) }
-}
-
 private val SEPARA_ARTISTAS = Regex("\\s*(?:,|&|\\s+y\\s+|\\s+x\\s+|\\s+(?:ft|feat)\\.?\\s+)\\s*", RegexOption.IGNORE_CASE)
 
 /** Los de «Aventura, Bad Bunny», «Romeo Santos ft. Usher» o «Wisin & Yandel», cada uno. */
@@ -160,7 +135,7 @@ private fun palabras(t: String) = t.split(NO_LETRAS).filter { it.isNotEmpty() }
  * Si [texto] nombra al artista [a] (ya normalizado): uno de 5 letras o más puede ir pegado
  * («AventuraVEVO»); uno corto tiene que ser una palabra entera, para que «Liz» no sea «Lizandro».
  */
-internal fun nombra(texto: String?, a: String): Boolean {
+fun nombra(texto: String?, a: String): Boolean {
   val t = normalizar(texto)
   if (a.length >= 5) return a in t
   val buscadas = palabras(a)

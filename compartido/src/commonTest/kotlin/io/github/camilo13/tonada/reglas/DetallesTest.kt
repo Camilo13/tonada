@@ -1,15 +1,19 @@
 package io.github.camilo13.tonada.reglas
 
-import java.time.ZoneId
-import java.time.ZonedDateTime
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.UtcOffset
+import kotlinx.datetime.asTimeZone
+import kotlinx.datetime.toInstant
+import kotlin.test.assertEquals
+import kotlin.test.Test
 
 class DetallesTest {
-  private val bogota = ZoneId.of("America/Bogota")
+  /** Colombia: cinco horas menos, todo el año. */
+  private val alla = UtcOffset(hours = -5)
+  private val bogota = alla.asTimeZone()
 
   private fun ms(ano: Int, mes: Int, dia: Int, hora: Int = 12, minuto: Int = 0) =
-    ZonedDateTime.of(ano, mes, dia, hora, minuto, 0, 0, bogota).toInstant().toEpochMilli()
+    LocalDateTime(ano, mes, dia, hora, minuto).toInstant(alla).toEpochMilliseconds()
 
   @Test
   fun `dice de que app viene`() {
@@ -29,12 +33,13 @@ class DetallesTest {
   }
 
   @Test
-  fun `las fechas en espanol, con el ano solo si es otro`() {
+  fun `las fechas en espanol con el ano solo si es otro`() {
     val hoy = ms(2026, 12, 26)
     assertEquals("15 de noviembre", fechaCorta(ms(2026, 11, 15), hoy, bogota))
     assertEquals("3 de marzo de 2025", fechaCorta(ms(2025, 3, 3), hoy, bogota))
-    val larga = fechaYHora(ms(2026, 12, 26, 16, 57), bogota)
-    assertEquals(true, larga.startsWith("26 de diciembre de 2026, 4:57"))
+    assertEquals("26 de diciembre de 2026, 4:57 p.\u00a0m.", fechaYHora(ms(2026, 12, 26, 16, 57), bogota))
+    assertEquals("26 de diciembre de 2026, 12:05 a.\u00a0m.", fechaYHora(ms(2026, 12, 26, 0, 5), bogota))
+    assertEquals("26 de diciembre de 2026, 12:00 p.\u00a0m.", fechaYHora(ms(2026, 12, 26, 12), bogota))
   }
 
   @Test

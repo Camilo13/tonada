@@ -33,20 +33,6 @@ data class Video(
 /** El audio que se va a bajar: Opus en WebM (el mejor que da YouTube) o, si no hay, AAC en M4A. */
 data class Pista(val url: String, val bytes: Long?, val opus: Boolean, val kbps: Int)
 
-/** Por qué no se pudo; cada una tiene su aviso. */
-enum class Motivo {
-  /** Android dice que no hay ninguna red. */
-  SIN_INTERNET,
-
-  /** Hay red, pero en 2 minutos no llegó nada. */
-  LENTA,
-  NO_SE_PUEDE,
-  ROBOT,
-  CAMBIO,
-}
-
-class NoSePudo(val motivo: Motivo, causa: Throwable? = null) : Exception(motivo.name, causa)
-
 /** Lo que se le pide a la librería de NewPipe, con sus fallas como [NoSePudo]. */
 internal fun <T> deNewPipe(hacer: () -> T): T =
   try {

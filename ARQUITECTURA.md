@@ -46,12 +46,10 @@ Se escriben cuando haga falta el primero, no antes.
 De a poco, y sin que cambie nada en el celular: se mueve una pieza con sus pruebas, conservando su
 paquete, y la app la sigue usando igual. Cada tanda es una rama hacia `develop`.
 
-1. **Reglas que no usan nada de afuera:** `Modo`, `Apagado`, `Cola`, `Orden`, `Errores` y
-   `Apariencia`. Hecho.
-2. **Reglas que usan Java** (`Texto`, `YouTube`, `EnLinea`, `EnInternet`, `Spotify`, `Detalles`,
-   `Papelera`, `Actualizacion`, `Compartir`, `Listas`): quitar tildes, ordenar en español, fechas y
-   números se hacen distinto en el iPhone.
-3. **La biblioteca:** separar la canción de su archivo y pasar la base.
+1. **Las reglas**, con sus pruebas. Hecho. Lo poco que cada aparato hace distinto está en
+   `Plataforma.kt`: quitar tildes y ordenar en español.
+2. **La biblioteca:** separar la canción de su archivo y pasar la base.
+3. **Lo de internet** (YouTube y Spotify): usa Java, así que sirve igual en Android y en PC.
 4. **Las pantallas**, sacando antes las decisiones de `MainActivity` y partiendo `Importador`.
 
 Después siguen la app de PC, la cuenta con Google Drive, la del iPhone y el servidor propio.
@@ -63,5 +61,12 @@ JAVA_HOME=~/.local/share/jdk/21 ANDROID_HOME=~/Android/Sdk ./gradlew :compartido
 ```
 
 Lo compartido se prueba en `compartido/src/commonTest` con `kotlin.test`. GitHub corre todo en cada
-pull request (`.github/workflows/pruebas.yml`). Las del iPhone se compilan, pero para correrlas hace
-falta un Mac.
+pull request (`.github/workflows/pruebas.yml`), también en el simulador del iPhone, en un Mac suyo.
+
+## Las carpetas de `compartido/src`
+
+| Carpeta | Dónde corre |
+| --- | --- |
+| `commonMain` | En todos. Sin Android ni Java |
+| `jvmComunMain` | En Android y en PC, que sí tienen Java |
+| `iosMain` | Solo en el iPhone |

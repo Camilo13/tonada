@@ -1,7 +1,5 @@
 package io.github.camilo13.tonada.reglas
 
-import java.net.URI
-
 /**
  * El aviso de versión nueva: al abrir la app, Tonada le pregunta a GitHub qué versiones hay y,
  * si hay una más nueva que la instalada, lo dice con un botón para bajarla. Aquí solo están
@@ -58,13 +56,9 @@ fun esMasNueva(a: List<Int>, b: List<Int>): Boolean {
  * llegue de internet nunca abre otra página.
  */
 fun enlaceSeguro(enlace: String): Boolean {
-  val u = runCatching { URI(enlace).normalize() }.getOrNull() ?: return false
-  return u.scheme == "https" &&
-    u.host.equals("github.com", ignoreCase = true) &&
-    u.port == -1 &&
-    u.userInfo == null &&
-    (u.path ?: "").startsWith(CAMINO_PUBLICACIONES) &&
-    !(u.path ?: "").contains("/../")
+  val e = enlaceHttps(enlace) ?: return false
+  // Ni «..» ni nada escrito con %: un camino que se devuelve podría terminar en otro repositorio.
+  return e.servidor == "github.com" && e.camino.startsWith(CAMINO_PUBLICACIONES) && ".." !in e.camino && '%' !in e.camino
 }
 
 /**
