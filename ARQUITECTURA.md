@@ -10,9 +10,9 @@ Tonada se escribe una sola vez, y cada aparato le pone solo lo que es distinto e
 
 | Carpeta | Qué lleva | Estado |
 | --- | --- | --- |
-| `compartido/` | Lo que es igual en todos: reglas, biblioteca, cuenta, sincronización y pantallas | Las reglas y la biblioteca |
+| `compartido/` | Lo que es igual en todos: reglas, biblioteca, cuenta, sincronización y pantallas | Las reglas, la biblioteca, la cola, los colores y los íconos |
 | `android/` | Lo propio de Android: Media3, MediaStore, permisos, avisos | La app de hoy |
-| `pc/` | Lo propio de Linux y Windows | Por hacer |
+| `pc/` | Lo propio de Linux y Windows: la ventana, el sonido y leer una carpeta | Suena sin internet; se explica en [pc/LEEME.md](pc/LEEME.md) |
 | `iphone/` | Lo propio del iPhone | Por hacer |
 
 `compartido/` no conoce a las demás. Cuando necesita algo que cada aparato hace a su manera, define un
@@ -21,7 +21,7 @@ contrato (una `interface`) y el aparato lo cumple. Los que se ven venir:
 | Contrato | Para qué | Quién lo cumple |
 | --- | --- | --- |
 | Almacén | Subir, bajar y quitar canciones de la cuenta | Google Drive primero; un servidor propio después |
-| Reproductor | Sonar, pausar, adelantar | Media3 en Android; por elegir en PC y iPhone |
+| Reproductor | Sonar, pausar, adelantar | Media3 en Android; FFmpeg en PC (`Motor`); por elegir en iPhone |
 | Música del aparato (`MusicaDelAparato`) | Encontrar los audios que hay | MediaStore en Android; una carpeta en PC |
 
 Se escriben cuando haga falta el primero, no antes.
@@ -39,7 +39,7 @@ Se escriben cuando haga falta el primero, no antes.
 6. **Las claves y los permisos no van al repositorio**, y en el aparato se guardan cifrados.
 7. **Las pantallas dibujan y avisan qué se tocó.** Lo que se decide va en piezas aparte, con pruebas.
 8. **Un contrato solo donde hay dos versiones de verdad.** Una clase sola no necesita `interface`.
-9. **Las dependencias se arman en un solo lugar**, a mano (`TonadaApp` en Android).
+9. **Las dependencias se arman en un solo lugar**, a mano (`TonadaApp` en Android, `TonadaPc` en PC).
 
 ## Cómo se pasa lo que ya hay
 
@@ -50,14 +50,16 @@ paquete, y la app la sigue usando igual. Cada tanda es una rama hacia `develop`.
    `Plataforma.kt`: quitar tildes y ordenar en español.
 2. **La biblioteca** y su base de datos, con la canción separada de su archivo. Hecho.
 3. **Lo de internet** (YouTube y Spotify): usa Java, así que sirve igual en Android y en PC.
-4. **Las pantallas**, sacando antes las decisiones de `MainActivity` y partiendo `Importador`.
+4. **Las pantallas**. Ya están los colores, los íconos y el logo. El celular y el computador tienen
+   cada uno las suyas, porque se usan distinto; las del iPhone saldrán de las de Android.
 
-Después siguen la app de PC, la cuenta con Google Drive, la del iPhone y el servidor propio.
+La app de PC ya suena sin internet. Siguen la cuenta con Google Drive, YouTube en PC, la app del
+iPhone y el servidor propio.
 
 ## Pruebas
 
 ```bash
-JAVA_HOME=~/.local/share/jdk/21 ANDROID_HOME=~/Android/Sdk ./gradlew :compartido:jvmTest :app:testDebugUnitTest
+JAVA_HOME=~/.local/share/jdk/21 ANDROID_HOME=~/Android/Sdk ./gradlew :compartido:jvmTest :app:testDebugUnitTest :pc:test
 ```
 
 Lo compartido se prueba en `compartido/src/commonTest` con `kotlin.test`. GitHub corre todo en cada

@@ -100,12 +100,13 @@ Y abre `http://localhost:8090` en el navegador.
 | --- | --- |
 | `ARQUITECTURA.md` | Cómo se está armando Tonada para Android, PC y iPhone, y sus reglas |
 | `compartido/` | Lo que se escribe una sola vez para todos los aparatos |
+| `pc/` | La app de Linux y Windows, en desarrollo; se explica en `pc/LEEME.md` |
 | `android/` | La app (Kotlin + Jetpack Compose); se explica en `android/LEEME.md` |
 | `index.html`, `pagina.css`, `pagina.js` | La página para descargarla, sin librerías ni servicios de afuera (`pagina.js` solo cambia la captura del celular mientras se lee) |
 | `capturas/` | Las capturas de la app que muestra la página (con canciones de muestra) |
 | `sw.js` | Limpia la versión web vieja de los celulares que la tenían |
 | `icons/` | `logo.svg`, el logo de la app (los mismos trazos de `ui/Logo.kt`); `letras.svg`, el nombre «Tonada» en trazo (letra Cantarell ExtraBold); y el favicon, el ícono para iPhone y la portada en PNG, hechos de esos dos con `rsvg-convert` |
-| `.github/workflows/apk.yml` | Probar, construir, firmar y publicar la APK |
+| `.github/workflows/apk.yml` | Probar, construir, firmar y publicar la app (no se puede renombrar: lo explica adentro) |
 | `.github/workflows/pruebas.yml` | Probar cada cambio antes de unirlo |
 | `LICENSE` | La licencia: GNU GPL versión 3 |
 

@@ -16,6 +16,20 @@ import androidx.compose.ui.unit.dp
 object Iconos {
   val play = icono("play") { relleno("M7 4.8v14.4a1 1 0 0 0 1.52.85l11.5-7.2a1 1 0 0 0 0-1.7L8.52 3.95A1 1 0 0 0 7 4.8z") }
 
+  val volumen =
+    icono("volumen") {
+      trazo("M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z")
+      trazo("M15.5 9a4.2 4.2 0 0 1 0 6")
+      trazo("M18.2 6.5a7.8 7.8 0 0 1 0 11")
+    }
+
+  val sinVolumen =
+    icono("sinVolumen") {
+      trazo("M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z")
+      trazo("m16 9.5 5 5")
+      trazo("m21 9.5-5 5")
+    }
+
   val pausa =
     icono("pausa") {
       relleno(rectangulo(6f, 4f, 4.2f, 16f, 1.2f))

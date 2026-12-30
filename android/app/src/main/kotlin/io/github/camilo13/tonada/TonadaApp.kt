@@ -2,6 +2,7 @@ package io.github.camilo13.tonada
 
 import android.app.Application
 import android.content.Context
+import androidx.datastore.preferences.preferencesDataStore
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import coil3.ImageLoader
@@ -67,7 +68,7 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
   }
 
   val base by lazy { Room.databaseBuilder<BaseTonada>(this, "tonada.db").setQueryCoroutineContext(Dispatchers.IO).abrir(AndroidSQLiteDriver()) }
-  val preferencias by lazy { Preferencias(this) }
+  val preferencias by lazy { Preferencias(almacen) }
   val biblioteca by lazy { Biblioteca(MusicaDelCelular(this), base, alcance) }
   val papelera by lazy { Papelera(this, biblioteca) }
   val avisos by lazy { Avisos(this).also { it.crearCanales() } }
@@ -82,8 +83,8 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
    */
   val guardia by lazy {
     Guardia().also { g ->
-      g.alCambiar = { e -> alcance.launch { preferencias.guardarGuardia(e) } }
-      alcance.launch { g.cargar(preferencias.leerGuardia()) }
+      g.alCambiar = { e -> alcance.launch { preferencias.guardarGuardia(Guardia.comoTexto(e)) } }
+      alcance.launch { g.cargar(Guardia.deTexto(preferencias.leerGuardia())) }
     }
   }
 
@@ -138,6 +139,8 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
       }
       .build()
 }
+
+private val Context.almacen by preferencesDataStore(name = "tonada")
 
 private const val CARATULAS_BYTES = 30L * 1024 * 1024
 
