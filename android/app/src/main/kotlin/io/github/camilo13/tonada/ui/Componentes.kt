@@ -19,12 +19,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -53,6 +53,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -60,6 +61,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.camilo13.tonada.contenedor
+import io.github.camilo13.tonada.cuenta.EnElMenu
+import io.github.camilo13.tonada.cuenta.enElMenu
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.reglas.formatoDuracionLarga
 import io.github.camilo13.tonada.reglas.formatoTiempo
@@ -171,6 +176,14 @@ fun MenuCancion(c: Cancion, enLista: String?, cerrar: () -> Unit) {
     OpcionMenu(Iconos.persona, "Ver artista", hacer { acciones.ir(Ruta.Artista(c.artista.trim())) })
     c.album?.let { a -> OpcionMenu(Iconos.disco, "Ver álbum", hacer { acciones.ir(Ruta.Album(a.trim())) }) }
     OpcionMenu(Iconos.editar, "Cambiar nombre o artista", hacer { acciones.capa = Capa.EditarCancion(c) })
+    val cuenta = LocalContext.current.contenedor.cuenta
+    val estado by cuenta.estado.collectAsStateWithLifecycle()
+    val enLaCuenta by cuenta.canciones.collectAsStateWithLifecycle()
+    when (estado.enElMenu(enLaCuenta[c.id])) {
+      EnElMenu.SUBIR -> OpcionMenu(Iconos.subirANube, EnElMenu.SUBIR.texto, hacer { cuenta.hacer { subir(c.id) } })
+      EnElMenu.QUITAR -> OpcionMenu(Iconos.quitarDeNube, EnElMenu.QUITAR.texto, hacer { cuenta.hacer { quitar(c.id) } })
+      null -> {}
+    }
     OpcionMenu(Iconos.info, "Detalles", hacer { acciones.capa = Capa.Detalles(c) })
     OpcionMenu(Iconos.basura, "Eliminar", hacer { acciones.capa = Capa.Eliminar(c) }, peligro = true)
     Spacer(Modifier.height(16.dp))

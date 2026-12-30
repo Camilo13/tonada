@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
@@ -7,6 +9,11 @@ plugins {
 // En GitHub Actions llegan por -PcodigoVersion=… y -PnombreVersion=…; en el computador, los de abajo.
 val codigoVersion = (findProperty("codigoVersion") as String?)?.toInt() ?: 1
 val nombreVersion = (findProperty("nombreVersion") as String?) ?: "2.0"
+
+// La clave de Google no está en el repositorio (ver CUENTA.md): sale de local.properties o del entorno.
+val deAqui = providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText.map { t -> Properties().apply { load(t.reader()) } }
+
+fun secreto(enArchivo: String, enEntorno: String) = providers.environmentVariable(enEntorno).orElse(deAqui.map { it.getProperty(enArchivo).orEmpty() }).orElse("").get()
 
 android {
   // El mismo nombre de paquete de la Tonada vieja (la TWA), firmada con la misma llave y con un
@@ -28,6 +35,8 @@ android {
     versionCode = codigoVersion
     versionName = nombreVersion
     manifestPlaceholders["nombreApp"] = "Tonada"
+    buildConfigField("String", "GOOGLE_ID", "\"${secreto("google.id", "TONADA_GOOGLE_ID")}\"")
+    buildConfigField("String", "GOOGLE_SECRETO", "\"${secreto("google.secreto", "TONADA_GOOGLE_SECRETO")}\"")
   }
 
   buildTypes {

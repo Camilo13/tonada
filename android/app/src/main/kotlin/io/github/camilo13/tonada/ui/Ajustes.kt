@@ -144,6 +144,9 @@ fun PantallaAjustes(vista: Vista, apariencia: Apariencia, sinRestriccion: Boolea
         LoQueSonoEnLinea()
       }
     }
+    item(key = "cuenta") {
+      Seccion("Tu cuenta") { PanelDeCuenta(contexto.contenedor.cuenta, preferencias, conDatosMoviles = true, Modifier.padding(horizontal = 16.dp)) }
+    }
     item(key = "musica") { Seccion("Tu música") { TuMusica(vista) } }
     item(key = "acerca") { Seccion("Acerca de Tonada") { Acerca() } }
   }
@@ -503,7 +506,7 @@ private fun Acerca() {
   val version = remember { runCatching { contexto.packageManager.getPackageInfo(contexto.packageName, 0).versionName }.getOrNull() }
   Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Text(
-      "Una tonada es una canción del campo. Esta app es tuya: no tiene publicidad, ni cuentas, ni rastreo. Las canciones viven en tu celular y nunca salen de él. Tonada usa internet solo para buscar, escuchar y bajar de YouTube lo que le pides y para ver si hay una versión nueva.",
+      "Una tonada es una canción del campo. Esta app es tuya: no tiene publicidad ni rastreo. Las canciones viven en tu celular, y solo si entras con tu cuenta se guarda una copia en tu Google Drive, para tus otros aparatos. Tonada usa internet para eso, para buscar, escuchar y bajar de YouTube lo que le pides y para ver si hay una versión nueva.",
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     // El logo, del color que se eligió arriba.
