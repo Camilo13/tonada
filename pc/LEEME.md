@@ -5,10 +5,10 @@ biblioteca, los colores y los íconos de `compartido/`; aquí está solo lo prop
 
 Lo que ya hace: mostrar la música de una carpeta (y enterarse sola cuando cambia), buscar, artistas,
 álbumes, carpetas, ♥, listas, la cola, aleatorio y repetir, apagarse sola, volumen, editar cómo se
-ven los nombres, y seguir donde iba al abrirla. Todo sin internet.
+ven los nombres, y seguir donde iba al abrirla. Todo sin internet. Y, con una cuenta, tener la misma
+música que en el celular ([CUENTA.md](../CUENTA.md)).
 
-Lo que falta: YouTube, Spotify, la cuenta para tener la misma música que en el celular, borrar
-archivos, y responder a las teclas de música cuando la ventana no está al frente.
+Lo que falta: YouTube, Spotify, borrar archivos, y responder a las teclas de música cuando la ventana no está al frente.
 
 ## Correrla
 
@@ -25,6 +25,7 @@ Guarda sus cosas en `~/.local/share/tonada` (Linux) o `%LOCALAPPDATA%\Tonada` (W
 | --- | --- |
 | `Main.kt`, `TonadaPc.kt` | Abre la ventana y arma las piezas: la base, la biblioteca y el reproductor |
 | `CarpetaDeMusica.kt` | Lee la carpeta, con las etiquetas de cada archivo, y vigila los cambios |
+| `CuentaEnPc.kt` | Lo del PC para la cuenta: la carpeta «Tonada», la llave y el navegador |
 | `LoYaLeido.kt` | Recuerda lo que decía cada archivo, para no abrirlos todos cada vez |
 | `Reproductor.kt` | La cola, los modos, el apagado y los conteos, con las reglas de `compartido/` |
 | `audio/Motor.kt` | El hilo que hace sonar una canción a la vez |

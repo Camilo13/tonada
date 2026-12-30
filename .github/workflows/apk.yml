@@ -54,7 +54,11 @@ jobs:
           echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
           echo "Versión $nombre, código $codigo"
 
+      # Sin la clave de Google se arma igual, pero sin cuenta. Ver CUENTA.md.
       - name: Probar y compilar
+        env:
+          TONADA_GOOGLE_ID: ${{ secrets.TONADA_GOOGLE_ID }}
+          TONADA_GOOGLE_SECRETO: ${{ secrets.TONADA_GOOGLE_SECRETO }}
         run: |
           chmod +x gradlew
           # AGP 9 solo arma las pruebas de la variante debug; son de Kotlin puro, así que
@@ -114,6 +118,9 @@ jobs:
           cache: gradle
 
       - name: Probar y armar
+        env:
+          TONADA_GOOGLE_ID: ${{ secrets.TONADA_GOOGLE_ID }}
+          TONADA_GOOGLE_SECRETO: ${{ secrets.TONADA_GOOGLE_SECRETO }}
         run: ./gradlew --no-daemon :pc:test ${{ matrix.tareas }} -PnombreVersion="${{ needs.apk.outputs.version }}"
 
       - name: Juntar en un archivo

@@ -2,7 +2,7 @@
 
 Cómo está armada Tonada para funcionar en Android, PC (Linux y Windows) y iPhone, y las reglas para
 que siga siendo fácil de cambiar. Cómo funciona por dentro cada parte de la app de Android está en
-[android/LEEME.md](android/LEEME.md).
+[android/LEEME.md](android/LEEME.md), y la cuenta, en [CUENTA.md](CUENTA.md).
 
 ## La idea
 
@@ -10,7 +10,7 @@ Tonada se escribe una sola vez, y cada aparato le pone solo lo que es distinto e
 
 | Carpeta | Qué lleva | Estado |
 | --- | --- | --- |
-| `compartido/` | Lo que es igual en todos: reglas, biblioteca, cuenta, sincronización y pantallas | Las reglas, la biblioteca, la cola, los colores y los íconos |
+| `compartido/` | Lo que es igual en todos: reglas, biblioteca, cuenta, sincronización y pantallas | Las reglas, la biblioteca, la cuenta, la cola, los colores y los íconos |
 | `android/` | Lo propio de Android: Media3, MediaStore, permisos, avisos | La app de hoy |
 | `pc/` | Lo propio de Linux y Windows: la ventana, el sonido y leer una carpeta | Suena sin internet; se explica en [pc/LEEME.md](pc/LEEME.md) |
 | `iphone/` | Lo propio del iPhone | Por hacer |
@@ -20,7 +20,8 @@ contrato (una `interface`) y el aparato lo cumple. Los que se ven venir:
 
 | Contrato | Para qué | Quién lo cumple |
 | --- | --- | --- |
-| Almacén | Subir, bajar y quitar canciones de la cuenta | Google Drive primero; un servidor propio después |
+| Almacén (`Almacen`) | Subir, bajar y quitar canciones de la cuenta | Google Drive (`GoogleDrive`); un servidor propio después |
+| Lo del aparato para la cuenta (`ArchivosDelAparato`, `Caja`, `Puerta`) | Dónde quedan los archivos, dónde se guarda la llave y cómo se abre el navegador | `CuentaEnAndroid.kt` y `CuentaEnPc.kt` |
 | Reproductor | Sonar, pausar, adelantar | Media3 en Android; FFmpeg en PC (`Motor`); por elegir en iPhone |
 | Música del aparato (`MusicaDelAparato`) | Encontrar los audios que hay | MediaStore en Android; una carpeta en PC |
 
@@ -36,7 +37,8 @@ Se escriben cuando haga falta el primero, no antes.
    están los ♥, las listas y los conteos.
 4. **Sincronizar dos veces da lo mismo que una.** Si se corta a la mitad, se repite sin duplicar.
 5. **Borrar deja una marca.** Sin ella, lo que se quita de la cuenta reaparece desde otro aparato.
-6. **Las claves y los permisos no van al repositorio**, y en el aparato se guardan cifrados.
+6. **Las claves y los permisos no van al repositorio**, y en el aparato se guardan donde
+   nadie más las lea: cifradas en Android; en el PC, en un archivo solo del usuario.
 7. **Las pantallas dibujan y avisan qué se tocó.** Lo que se decide va en piezas aparte, con pruebas.
 8. **Un contrato solo donde hay dos versiones de verdad.** Una clase sola no necesita `interface`.
 9. **Las dependencias se arman en un solo lugar**, a mano (`TonadaApp` en Android, `TonadaPc` en PC).
@@ -53,8 +55,8 @@ paquete, y la app la sigue usando igual. Cada tanda es una rama hacia `develop`.
 4. **Las pantallas**. Ya están los colores, los íconos y el logo. El celular y el computador tienen
    cada uno las suyas, porque se usan distinto; las del iPhone saldrán de las de Android.
 
-La app de PC ya suena sin internet. Siguen la cuenta con Google Drive, YouTube en PC, la app del
-iPhone y el servidor propio.
+La app de PC ya suena sin internet, y la cuenta con Google Drive ya está en Android y en PC. Siguen
+YouTube en PC, la app del iPhone y el servidor propio.
 
 ## Pruebas
 

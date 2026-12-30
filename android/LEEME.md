@@ -50,6 +50,18 @@ vez o con el play de los audífonos aunque la app esté cerrada.
   «Eliminar» sí está desde la 2.3, con su propia papelera de 7 días (ver *Detalles, Eliminar y
   avisos*), porque borra el archivo de verdad.
 
+## La cuenta
+
+Cómo funciona está en [CUENTA.md](../CUENTA.md). Lo propio de Android, en `cuenta/`:
+
+- `CuentaEnAndroid.kt`: lo que sube solo es `Música/Tonada`, y ahí queda lo que baja (con la misma
+  `guardarEnMusica` de Compartir). La llave se cifra con el Keystore y vive en `noBackupFilesDir`.
+- `ServicioDeEntrada.kt`: mientras la persona entra en el navegador, una notificación mantiene viva a
+  Tonada, que espera la respuesta en `127.0.0.1`. La página final trae «Volver a Tonada», que abre
+  `<applicationId>://cuenta`; esa dirección no lleva nada: solo trae la app al frente.
+- `AlDia.kt`: dos trabajos de `JobScheduler`, uno cada seis horas y otro un minuto después de salir de
+  la app. Piden red sin medir (o cualquiera, si se eligió usar datos) y batería que no esté baja.
+
 ## Etapa 4: Compartir y Abrir con
 
 - *Compartir → Tonada (prueba)* desde WhatsApp, Archivos o cualquier app: uno o varios audios, y
