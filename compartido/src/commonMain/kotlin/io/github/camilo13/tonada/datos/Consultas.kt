@@ -118,9 +118,9 @@ fun buscar(
  * Los puestos nuevos al agregar canciones a una lista: las que ya estaban no
  * se repiten y las nuevas van al final, en el orden en que llegaron.
  */
-fun nuevosPuestos(listaId: String, yaEstan: Collection<String>, ids: List<String>, desde: Int): List<ListaCancion> {
+fun nuevosPuestos(listaId: String, yaEstan: Collection<String>, ids: List<String>, desde: Int, cuando: Long): List<ListaCancion> {
   val vistas = HashSet(yaEstan)
-  return ids.filter { vistas.add(it) }.mapIndexed { i, id -> ListaCancion(listaId, desde + i, id) }
+  return ids.filter { vistas.add(it) }.mapIndexed { i, id -> ListaCancion(listaId, desde + i, id, cuando + i) }
 }
 
 /** Lo que hay que escribir en la base para que quede igual a los archivos que hay. */

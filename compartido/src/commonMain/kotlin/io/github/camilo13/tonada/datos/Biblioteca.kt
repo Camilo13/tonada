@@ -3,9 +3,12 @@ package io.github.camilo13.tonada.datos
 import io.github.camilo13.tonada.reglas.ahoraMs
 import kotlin.concurrent.Volatile
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -30,13 +33,15 @@ class Vista(
   val favoritas: List<Cancion>,
   val recientes: List<Cancion>,
   val masEscuchadas: List<Cancion>,
+  private val mismas: Map<String, String> = emptyMap(),
 ) {
   private val porId: Map<String, Cancion> = canciones.associateBy { it.id }
 
   /** Por su número de MediaStore (colas guardadas por la Etapa 1, y lo que manden otras apps). */
   private val porNumero: Map<Long, Cancion> by lazy { canciones.mapNotNull { c -> c.numero?.let { it to c } }.toMap() }
 
-  fun cancion(id: String): Cancion? = porId[id]
+  /** También por el id que tenía antes de que la cuenta viera que era la misma que en otro aparato (colas guardadas). */
+  fun cancion(id: String): Cancion? = porId[id] ?: mismas[id]?.let(porId::get)
 
   fun cancionPorNumero(numero: Long): Cancion? = porNumero[numero]
 
@@ -44,7 +49,7 @@ class Vista(
   val tamanoTotal: Long = canciones.sumOf { it.tamano }
 
   companion object {
-    fun armar(todas: List<Cancion>, listas: List<Lista>, puestos: List<ListaCancion>): Vista {
+    fun armar(todas: List<Cancion>, listas: List<Lista>, puestos: List<ListaCancion>, mismas: List<Misma> = emptyList()): Vista {
       val oibles = recienAgregadas(todas.filter { it.disponible })
       val porId = oibles.associateBy { it.id }
       val deLista = puestos.groupBy { it.listaId }
@@ -61,6 +66,7 @@ class Vista(
         favoritas = favoritas(oibles),
         recientes = recientes(oibles, 100),
         masEscuchadas = masEscuchadas(oibles, 100),
+        mismas = mismas.associate { it.id to it.es },
       )
     }
   }
@@ -74,15 +80,25 @@ class Biblioteca(
   private val musica: MusicaDelAparato,
   private val base: BaseTonada,
   alcance: CoroutineScope,
+  private val ahora: () -> Long = ::ahoraMs,
 ) {
   private val canciones = base.canciones()
   private val listas = base.listas()
 
   /** null hasta leer la base la primera vez (es un instante). */
   val vista: StateFlow<Vista?> =
-    combine(canciones.todas(), listas.listas(), listas.puestos()) { c, l, p -> Vista.armar(c, l, p) }
+    combine(canciones.todas(), listas.listas(), listas.puestos(), base.cuenta().mismas()) { c, l, p, m -> Vista.armar(c, l, p, m) }
       .flowOn(Dispatchers.Default)
       .stateIn(alcance, SharingStarted.Eagerly, null)
+
+  private val _cambioAlgo = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+  /** Cambió algo que va a la cuenta: llegó una canción, un ♥, un nombre o una lista. Los conteos no avisan: van con lo siguiente. */
+  val cambioAlgo: SharedFlow<Unit> = _cambioAlgo
+
+  private fun avisar() {
+    _cambioAlgo.tryEmit(Unit)
+  }
 
   private val sincronizando = Mutex()
   @Volatile private var sincronizada = false
@@ -98,7 +114,10 @@ class Biblioteca(
     sincronizando.withLock {
       val archivos = musica.leer() ?: return@withLock
       val fusion = fusionar(canciones.todasAhora(), archivos, ::nuevoId)
-      if (!fusion.vacia) canciones.sincronizar(fusion.antes, fusion.despues)
+      if (!fusion.vacia) {
+        canciones.sincronizar(fusion.antes, fusion.despues)
+        avisar()
+      }
       sincronizada = true
     }
 
@@ -137,30 +156,46 @@ class Biblioteca(
 
   /** Marca o desmarca el ♥. Devuelve cómo quedó. */
   suspend fun alternarFavorita(id: String): Boolean {
-    val ahora = !(cancion(id)?.favorita ?: return false)
-    canciones.ponerFavorita(id, ahora, if (ahora) ahoraMs() else 0)
-    return ahora
+    val si = !(cancion(id)?.favorita ?: return false)
+    canciones.ponerFavorita(id, si, ahora())
+    avisar()
+    return si
   }
 
-  suspend fun registrarReproduccion(id: String) = canciones.registrarReproduccion(id, ahoraMs())
+  suspend fun registrarReproduccion(id: String) = canciones.registrarReproduccion(id, ahora())
 
   /** «Cambiar nombre o artista». Desde ahí el nombre es el de la persona, no el del archivo. */
-  suspend fun editarCancion(id: String, titulo: String, artista: String, album: String?) =
-    canciones.editar(id, titulo, artista, album)
+  suspend fun editarCancion(id: String, titulo: String, artista: String, album: String?) {
+    canciones.editar(id, titulo, artista, album, ahora())
+    avisar()
+  }
 
   // ---------- Listas ----------
 
-  suspend fun crearLista(nombre: String): Lista = Lista(nuevoId(), nombre, ahoraMs()).also { listas.crear(it) }
+  suspend fun crearLista(nombre: String): Lista = 
+    Lista(nuevoId(), nombre, ahora()).also {
+      listas.crear(it)
+      avisar()
+    }
 
-  suspend fun renombrarLista(id: String, nombre: String) = listas.renombrar(id, nombre)
+  suspend fun renombrarLista(id: String, nombre: String) {
+    listas.renombrar(id, nombre, ahora())
+    avisar()
+  }
 
   /** Solo se borra la lista: las canciones siguen en el celular. */
-  suspend fun eliminarLista(id: String) = listas.eliminar(id)
+  suspend fun eliminarLista(id: String) {
+    listas.eliminar(id, ahora())
+    avisar()
+  }
 
   /** Agrega al final las que no estaban. Devuelve cuántas entraron. */
-  suspend fun agregarALista(id: String, ids: List<String>): Int = listas.agregar(id, ids)
+  suspend fun agregarALista(id: String, ids: List<String>): Int = listas.agregar(id, ids, ahora()).also { avisar() }
 
-  suspend fun quitarDeLista(id: String, cancionId: String) = listas.quitar(id, cancionId)
+  suspend fun quitarDeLista(id: String, cancionId: String) {
+    listas.quitar(id, cancionId, ahora())
+    avisar()
+  }
 }
 
 /** Un id propio de Tonada, que no se repite en ningún aparato. */
