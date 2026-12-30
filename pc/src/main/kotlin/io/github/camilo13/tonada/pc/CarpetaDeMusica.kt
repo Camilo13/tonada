@@ -16,7 +16,6 @@ import java.nio.file.StandardWatchEventKinds.ENTRY_DELETE
 import java.nio.file.StandardWatchEventKinds.ENTRY_MODIFY
 import java.nio.file.WatchService
 import java.nio.file.attribute.BasicFileAttributes
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 import kotlin.io.path.extension
 import kotlin.io.path.isDirectory
@@ -37,12 +36,7 @@ import kotlinx.coroutines.withContext
 private val DE_AUDIO = setOf("mp3", "m4a", "aac", "opus", "ogg", "oga", "flac", "wav", "wma", "aif", "aiff", "ape", "wv", "amr", "mka")
 
 /** Una carpeta del computador con todo lo que tiene adentro. [carpeta] cambia si se elige otra en Ajustes. */
-class CarpetaDeMusica(private val carpeta: Flow<Path>) : MusicaDelAparato {
-  private class Leido(val tamano: Long, val fecha: Long, val archivo: Archivo?)
-
-  /** Lo que ya se leyó: abrir otra vez cada archivo tarda, y casi nunca cambian. */
-  private val leidos = ConcurrentHashMap<Path, Leido>()
-
+class CarpetaDeMusica(private val carpeta: Flow<Path>, private val yaLeido: LoYaLeido = LoYaLeido(null)) : MusicaDelAparato {
   override suspend fun leer(): List<Archivo>? {
     val raiz = carpeta.first()
     return withContext(Dispatchers.IO) {
@@ -50,34 +44,19 @@ class CarpetaDeMusica(private val carpeta: Flow<Path>) : MusicaDelAparato {
       if (!raiz.isDirectory()) return@withContext null
       val hay = audiosEn(raiz)
       val archivos = hay.map { (ruta, datos) -> async(LECTORES) { leido(ruta, datos) } }.awaitAll().filterNotNull()
-      leidos.keys.retainAll(hay.map { it.first }.toSet())
+      yaLeido.quedarseCon(hay.map { it.first }.toSet())
       archivos
     }
   }
 
   private fun leido(ruta: Path, datos: BasicFileAttributes): Archivo? {
     val fecha = datos.lastModifiedTime().toMillis()
-    leidos[ruta]?.takeIf { it.tamano == datos.size() && it.fecha == fecha }?.let { return it.archivo }
-    val e = leerEtiquetas(ruta)
-    val archivo =
-      e?.let {
+    return yaLeido.oLeer(ruta, datos.size(), fecha) {
+      leerEtiquetas(ruta)?.let { e ->
         val (titulo, artista) = nombreYArtista(e.titulo, e.artista, ruta.name)
-        Archivo(
-          numero = null,
-          rutaRelativa = ruta.parent.toString().replace('\\', '/') + "/",
-          nombreArchivo = ruta.name,
-          tamano = datos.size(),
-          titulo = titulo,
-          artista = artista,
-          album = e.album.limpio(),
-          albumId = 0,
-          pista = e.pista,
-          duracionMs = e.duracionMs,
-          agregada = minOf(datos.creationTime().toMillis(), fecha),
-        )
+        archivoEn(ruta, datos.size(), titulo, artista, e.album.limpio(), e.pista, e.duracionMs, agregada = minOf(datos.creationTime().toMillis(), fecha))
       }
-    leidos[ruta] = Leido(datos.size(), fecha, archivo)
-    return archivo
+    }
   }
 
   @OptIn(ExperimentalCoroutinesApi::class) override fun cambios(): Flow<Unit> = carpeta.distinctUntilChanged().flatMapLatest(::vigilar)
@@ -122,6 +101,31 @@ class CarpetaDeMusica(private val carpeta: Flow<Path>) : MusicaDelAparato {
     val LECTORES = Dispatchers.IO.limitedParallelism(4)
   }
 }
+
+/** Un archivo del computador. No tiene número ni carátula aparte: eso es de MediaStore, en Android. */
+internal fun archivoEn(
+  ruta: Path,
+  tamano: Long,
+  titulo: String,
+  artista: String,
+  album: String?,
+  pista: Int?,
+  duracionMs: Long,
+  agregada: Long,
+) =
+  Archivo(
+    numero = null,
+    rutaRelativa = ruta.parent.toString().replace('\\', '/') + "/",
+    nombreArchivo = ruta.name,
+    tamano = tamano,
+    titulo = titulo,
+    artista = artista,
+    album = album,
+    albumId = 0,
+    pista = pista,
+    duracionMs = duracionMs,
+    agregada = agregada,
+  )
 
 /** Dónde está el archivo de una canción en este computador. */
 fun rutaDe(rutaRelativa: String, nombreArchivo: String): Path = Path.of(rutaRelativa, nombreArchivo)

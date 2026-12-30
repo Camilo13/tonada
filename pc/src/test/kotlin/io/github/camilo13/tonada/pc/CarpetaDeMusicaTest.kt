@@ -2,10 +2,15 @@ package io.github.camilo13.tonada.pc
 
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.FileTime
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.createDirectories
 import kotlin.io.path.deleteExisting
 import kotlin.io.path.deleteRecursively
+import kotlin.io.path.fileSize
+import kotlin.io.path.getLastModifiedTime
+import kotlin.io.path.setLastModifiedTime
+import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -39,6 +44,26 @@ class CarpetaDeMusicaTest {
     assertEquals("Canción" to "Ñandú", hay[1].titulo to hay[1].artista)
     assertEquals(3, hay[1].pista)
     assertNull(hay[1].numero)
+  }
+
+  @Test
+  fun `al abrir de nuevo no relee lo que no cambio`() = runBlocking {
+    val donde = raiz.resolve("ya-leido")
+    val una = poner("opus", raiz.resolve("m"), "una")
+    raiz.resolve("m/rota.mp3").writeText("no soy un mp3")
+    val antes = CarpetaDeMusica(flowOf(raiz.resolve("m")), LoYaLeido(donde)).leer()
+    // El mismo tamaño y la misma fecha, pero ya no es un audio: si lo abriera, no saldría.
+    val fecha = una.getLastModifiedTime()
+    una.writeBytes(ByteArray(una.fileSize().toInt()))
+    una.setLastModifiedTime(fecha)
+    assertEquals(antes, CarpetaDeMusica(flowOf(raiz.resolve("m")), LoYaLeido(donde)).leer())
+    assertEquals(1, antes?.size)
+    // Cambió: se lee de nuevo. Y si lo guardado se daña, también.
+    poner("mp3", raiz.resolve("m"), "otra")
+    una.setLastModifiedTime(FileTime.fromMillis(0))
+    assertEquals(listOf("otra.mp3"), CarpetaDeMusica(flowOf(raiz.resolve("m")), LoYaLeido(donde)).leer()?.map { it.nombreArchivo })
+    donde.writeText("basura")
+    assertEquals(1, CarpetaDeMusica(flowOf(raiz.resolve("m")), LoYaLeido(donde)).leer()?.size)
   }
 
   @Test

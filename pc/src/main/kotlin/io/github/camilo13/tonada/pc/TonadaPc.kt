@@ -33,7 +33,7 @@ class TonadaPc(datos: Path = Lugares.datos, musicaDelSistema: Path = Lugares.mus
   /** De dónde sale la música: la que se eligió en Ajustes o, si no, la del sistema. */
   val carpeta = preferencias.carpeta.map { it?.let(Path::of) ?: musicaDelSistema }
 
-  val biblioteca = Biblioteca(CarpetaDeMusica(carpeta), base, alcance)
+  val biblioteca = Biblioteca(CarpetaDeMusica(carpeta, LoYaLeido(datos.resolve("ya-leido"))), base, alcance)
 
   val reproductor = Reproductor(biblioteca, preferencias, alcance, abrirSalida)
 
