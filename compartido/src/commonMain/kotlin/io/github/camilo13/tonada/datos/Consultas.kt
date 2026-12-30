@@ -1,7 +1,7 @@
 package io.github.camilo13.tonada.datos
 
-import io.github.camilo13.tonada.reglas.compararEspanol
 import io.github.camilo13.tonada.reglas.clavesDe
+import io.github.camilo13.tonada.reglas.compararEspanol
 import io.github.camilo13.tonada.reglas.normalizar
 
 /**
@@ -123,9 +123,9 @@ fun nuevosPuestos(listaId: String, yaEstan: Collection<String>, ids: List<String
   return ids.filter { vistas.add(it) }.mapIndexed { i, id -> ListaCancion(listaId, desde + i, id) }
 }
 
-/** Lo que hay que escribir en la base para que quede igual a MediaStore. */
+/** Lo que hay que escribir en la base para que quede igual a los archivos que hay. */
 data class Fusion(
-  /** Primero: soltar los números de MediaStore que cambian (en la base cada número es de una sola fila). */
+  /** Primero: soltar los números que cambian (en la base cada número es de una sola fila). */
   val antes: List<Cancion>,
   /** Después: las nuevas, las que cambiaron y las que ya no se encuentran. */
   val despues: List<Cancion>,
@@ -135,25 +135,28 @@ data class Fusion(
 }
 
 /**
- * Junta lo que ya sabe Tonada con lo que hay hoy en MediaStore. Una canción se reconoce por su
- * número de MediaStore (si sigue siendo el mismo archivo: mismo nombre o mismo tamaño) o, si
- * Android se lo cambió, por su carpeta, nombre y tamaño: así no se pierden ♥ ni conteos. Las
- * que ya no aparecen quedan como no encontradas, sin borrarse.
+ * Junta lo que ya sabe Tonada con los archivos que hay hoy. Una canción se reconoce por su número
+ * (si sigue siendo el mismo archivo: mismo nombre o mismo tamaño) o, si Android se lo cambió, por
+ * su carpeta, nombre y tamaño: así no se pierden ♥ ni conteos. Donde no hay números (el
+ * computador), basta la carpeta y el nombre: el tamaño cambia al corregirle las etiquetas. Las que
+ * ya no aparecen quedan como no encontradas, sin borrarse.
  */
 fun fusionar(actuales: List<Cancion>, archivos: List<Archivo>, nuevoId: () -> String): Fusion {
-  val porNumero = actuales.filter { it.mediaStoreId != null }.associateBy { it.mediaStoreId!! }
+  val porNumero = actuales.filter { it.numero != null }.associateBy { it.numero!! }
   val porArchivo = actuales.associateBy { Triple(it.rutaRelativa, it.nombreArchivo, it.tamano) }
+  val porRuta = actuales.associateBy { it.rutaRelativa to it.nombreArchivo }
   val usadas = HashSet<String>()
   val despues = mutableListOf<Cancion>()
   for (a in archivos) {
     val previa =
-      porNumero[a.mediaStoreId]?.takeIf { it.id !in usadas && (it.nombreArchivo == a.nombreArchivo || it.tamano == a.tamano) }
+      porNumero[a.numero]?.takeIf { it.id !in usadas && (it.nombreArchivo == a.nombreArchivo || it.tamano == a.tamano) }
         ?: porArchivo[Triple(a.rutaRelativa, a.nombreArchivo, a.tamano)]?.takeIf { it.id !in usadas }
+        ?: porRuta[a.rutaRelativa to a.nombreArchivo]?.takeIf { a.numero == null && it.id !in usadas }
     val c =
       if (previa == null) {
         Cancion(
           id = nuevoId(),
-          mediaStoreId = a.mediaStoreId,
+          numero = a.numero,
           rutaRelativa = a.rutaRelativa,
           nombreArchivo = a.nombreArchivo,
           tamano = a.tamano,
@@ -167,7 +170,7 @@ fun fusionar(actuales: List<Cancion>, archivos: List<Archivo>, nuevoId: () -> St
         )
       } else {
         previa.copy(
-          mediaStoreId = a.mediaStoreId,
+          numero = a.numero,
           rutaRelativa = a.rutaRelativa,
           nombreArchivo = a.nombreArchivo,
           tamano = a.tamano,
@@ -184,14 +187,14 @@ fun fusionar(actuales: List<Cancion>, archivos: List<Archivo>, nuevoId: () -> St
     if (c != previa) despues += c
   }
   for (c in actuales) {
-    if (c.id !in usadas && c.origen == Cancion.ORIGEN_CELULAR && (c.disponible || c.mediaStoreId != null)) {
-      despues += c.copy(disponible = false, mediaStoreId = null)
+    if (c.id !in usadas && c.origen == Cancion.ORIGEN_CELULAR && (c.disponible || c.numero != null)) {
+      despues += c.copy(disponible = false, numero = null)
     }
   }
   val previas = actuales.associateBy { it.id }
   val antes =
     despues.mapNotNull { c ->
-      previas[c.id]?.takeIf { it.mediaStoreId != null && it.mediaStoreId != c.mediaStoreId }?.copy(mediaStoreId = null)
+      previas[c.id]?.takeIf { it.numero != null && it.numero != c.numero }?.copy(numero = null)
     }
   return Fusion(antes, despues)
 }
@@ -214,7 +217,7 @@ fun parecidas(canciones: List<Cancion>, titulo: String, duracionMs: Long): List<
   val buscadas = clavesDe(titulo)
   if (buscadas.isEmpty()) return emptyList()
   return canciones
-    .filter { it.disponible && it.mediaStoreId != null && kotlin.math.abs(it.duracionMs - duracionMs) <= MARGEN_DE_DURACION }
+    .filter { it.disponible && kotlin.math.abs(it.duracionMs - duracionMs) <= MARGEN_DE_DURACION }
     .filter { c -> clavesDe(c.titulo).any { it in buscadas } }
     .sortedBy { kotlin.math.abs(it.duracionMs - duracionMs) }
 }

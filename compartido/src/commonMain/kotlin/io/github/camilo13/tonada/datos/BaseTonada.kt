@@ -1,45 +1,61 @@
 package io.github.camilo13.tonada.datos
 
-import android.content.Context
 import androidx.room3.AutoMigration
+import androidx.room3.ConstructedBy
 import androidx.room3.Dao
 import androidx.room3.Database
 import androidx.room3.Insert
 import androidx.room3.Query
-import androidx.room3.Room
 import androidx.room3.RoomDatabase
+import androidx.room3.RoomDatabaseConstructor
 import androidx.room3.Transaction
 import androidx.room3.Upsert
-import androidx.sqlite.driver.AndroidSQLiteDriver
-import kotlinx.coroutines.Dispatchers
+import androidx.sqlite.SQLiteDriver
 import kotlinx.coroutines.flow.Flow
+
+/** Cada canción con su archivo de este aparato. Sin archivo, no está disponible. */
+private const val CON_SU_ARCHIVO =
+  """
+  SELECT c.*, a.numero, COALESCE(a.rutaRelativa, '') AS rutaRelativa, COALESCE(a.nombreArchivo, '') AS nombreArchivo,
+    COALESCE(a.tamano, 0) AS tamano, COALESCE(a.albumId, 0) AS albumId, COALESCE(a.disponible, 0) AS disponible
+  FROM canciones c LEFT JOIN archivos a ON a.cancionId = c.id
+  """
 
 @Dao
 interface CancionesDao {
-  @Query("SELECT * FROM canciones")
+  @Query(CON_SU_ARCHIVO)
   fun todas(): Flow<List<Cancion>>
 
-  @Query("SELECT * FROM canciones")
+  @Query(CON_SU_ARCHIVO)
   suspend fun todasAhora(): List<Cancion>
 
   @Upsert
-  suspend fun guardar(canciones: List<Cancion>)
+  suspend fun guardarFilas(filas: List<FilaDeCancion>)
+
+  @Upsert
+  suspend fun guardarArchivos(archivos: List<ArchivoDeCancion>)
+
+  @Transaction
+  suspend fun guardar(canciones: List<Cancion>) {
+    guardarFilas(canciones.map { it.fila() })
+    guardarArchivos(canciones.map { it.archivo() })
+  }
 
   @Query("UPDATE canciones SET favorita = :favorita, favoritaEn = :cuando WHERE id = :id")
   suspend fun ponerFavorita(id: String, favorita: Boolean, cuando: Long)
 
-  /** «Cambiar nombre o artista»: desde ahí ya no se toma de MediaStore. */
+  /** «Cambiar nombre o artista»: desde ahí ya no se toma del archivo. */
   @Query("UPDATE canciones SET titulo = :titulo, artista = :artista, album = :album, editada = 1 WHERE id = :id")
   suspend fun editar(id: String, titulo: String, artista: String, album: String?)
 
-  /** Volvió de la papelera: la fila apunta al archivo nuevo y vuelve a estar, con su ♥ y sus listas. */
-  @Query("UPDATE canciones SET mediaStoreId = :numero, rutaRelativa = :ruta, nombreArchivo = :nombre, tamano = :tamano, disponible = 1 WHERE id = :id")
+  /** Volvió de la papelera: la canción apunta al archivo nuevo y vuelve a estar, con su ♥ y sus listas. */
+  @Query("UPDATE archivos SET numero = :numero, rutaRelativa = :ruta, nombreArchivo = :nombre, tamano = :tamano, disponible = 1 WHERE cancionId = :id")
   suspend fun apuntar(id: String, numero: Long, ruta: String, nombre: String, tamano: Long)
 
   @Query("UPDATE canciones SET reproducciones = reproducciones + 1, ultimaVez = :cuando WHERE id = :id")
   suspend fun registrarReproduccion(id: String, cuando: Long)
 
-  /** Lo que cambió en MediaStore, de una sola vez: o se guarda todo o nada. */
+  /** Lo que cambió en los archivos, de una sola vez: o se guarda todo o nada. */
   @Transaction
   suspend fun sincronizar(antes: List<Cancion>, despues: List<Cancion>) {
     if (antes.isNotEmpty()) guardar(antes)
@@ -97,27 +113,30 @@ interface ListasDao {
 
 /**
  * La base de datos de Tonada. Cada cambio de esquema sube la versión y lleva su migración
- * (el esquema de cada versión queda en app/schemas): nunca se borra la base para empezar de cero.
+ * (el esquema de cada versión queda en compartido/schemas): nunca se borra la base para empezar de cero.
  */
 @Database(
-  entities = [Cancion::class, Lista::class, ListaCancion::class, EnYouTube::class],
-  version = 2,
+  entities = [FilaDeCancion::class, ArchivoDeCancion::class, Lista::class, ListaCancion::class, EnYouTube::class],
+  version = 3,
   exportSchema = true,
   // 2 (Tonada 2.7): la tabla en_youtube, para las mezclas del Inicio. Solo se agrega una tabla.
+  // 3: la canción y su archivo van aparte (Migraciones.kt).
   autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
+@ConstructedBy(ConstructorDeBase::class)
 abstract class BaseTonada : RoomDatabase() {
   abstract fun canciones(): CancionesDao
 
   abstract fun listas(): ListasDao
 
   abstract fun enYouTube(): EnYouTubeDao
-
-  companion object {
-    fun abrir(contexto: Context): BaseTonada =
-      Room.databaseBuilder<BaseTonada>(contexto.applicationContext, "tonada.db")
-        .setDriver(AndroidSQLiteDriver())
-        .setQueryCoroutineContext(Dispatchers.IO)
-        .build()
-  }
 }
+
+/** Lo escribe Room para cada aparato. */
+@Suppress("KotlinNoActualForExpect")
+expect object ConstructorDeBase : RoomDatabaseConstructor<BaseTonada> {
+  override fun initialize(): BaseTonada
+}
+
+/** Abre la base con sus migraciones. Cada aparato dice dónde está el archivo y con qué SQLite. */
+fun RoomDatabase.Builder<BaseTonada>.abrir(sqlite: SQLiteDriver): BaseTonada = setDriver(sqlite).addMigrations(*MIGRACIONES).build()

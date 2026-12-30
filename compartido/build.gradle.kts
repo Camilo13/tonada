@@ -4,6 +4,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
   alias(libs.plugins.kotlin.multiplatform)
   alias(libs.plugins.android.multiplatform.library)
+  alias(libs.plugins.ksp)
+  alias(libs.plugins.room3)
 }
 
 kotlin {
@@ -27,6 +29,9 @@ kotlin {
   // El simulador: en un Mac (el de GitHub) corre las pruebas de verdad.
   iosSimulatorArm64()
 
+  // ConstructorDeBase lo escribe Room para cada aparato.
+  compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes") }
+
   // jvmComunMain: lo que Android y el computador hacen igual, con Java. El iPhone tiene lo suyo en iosMain.
   @OptIn(ExperimentalKotlinGradlePluginApi::class)
   applyDefaultHierarchyTemplate {
@@ -39,7 +44,29 @@ kotlin {
   }
 
   sourceSets {
-    commonMain.dependencies { implementation(libs.kotlinx.datetime) }
+    commonMain.dependencies {
+      api(libs.room3.runtime)
+      api(libs.kotlinx.coroutines.core)
+      implementation(libs.kotlinx.datetime)
+    }
     commonTest.dependencies { implementation(libs.kotlin.test) }
+    jvmTest.dependencies {
+      implementation(libs.room3.testing)
+      implementation(libs.sqlite.bundled)
+      implementation(libs.kotlinx.coroutines.test)
+    }
   }
+}
+
+// El esquema de la base queda en compartido/schemas (va a git): así cada cambio de versión se
+// puede probar con los datos de la anterior.
+room3 {
+  schemaDirectory("$projectDir/schemas")
+}
+
+dependencies {
+  add("kspAndroid", libs.room3.compiler)
+  add("kspJvm", libs.room3.compiler)
+  add("kspIosArm64", libs.room3.compiler)
+  add("kspIosSimulatorArm64", libs.room3.compiler)
 }

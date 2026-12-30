@@ -1,17 +1,17 @@
 package io.github.camilo13.tonada.datos
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.Test
 
 class ConsultasTest {
   private fun archivo(n: Long, nombre: String, tamano: Long = n * 1000, ruta: String = "Music/", titulo: String = nombre, artista: String = "X", album: String? = null, pista: Int? = null) =
     Archivo(n, ruta, "$nombre.mp3", tamano, titulo, artista, album, 1, pista, 200_000, 1_000 * n)
 
   private fun cancion(id: String, a: Archivo) =
-    Cancion(id, a.mediaStoreId, a.rutaRelativa, a.nombreArchivo, a.tamano, a.titulo, a.artista, a.album, a.albumId, a.pista, a.duracionMs, a.agregada)
+    Cancion(id, a.numero, a.rutaRelativa, a.nombreArchivo, a.tamano, a.titulo, a.artista, a.album, a.albumId, a.pista, a.duracionMs, a.agregada)
 
   private fun ids(): () -> String {
     var n = 0
@@ -38,11 +38,11 @@ class ConsultasTest {
     val f = fusionar(listOf(vieja), listOf(archivo(50, "a", tamano = 1000)), ids())
     val c = f.despues.single()
     assertEquals("x", c.id)
-    assertEquals(50L, c.mediaStoreId)
+    assertEquals(50L, c.numero)
     assertTrue(c.favorita)
     assertEquals(9, c.reproducciones)
     // Antes de tomar el 50, suelta el 1.
-    assertEquals(listOf<Long?>(null), f.antes.map { it.mediaStoreId })
+    assertEquals(listOf<Long?>(null), f.antes.map { it.numero })
   }
 
   @Test
@@ -53,7 +53,7 @@ class ConsultasTest {
     assertFalse(nueva.favorita)
     val perdida = f.despues.first { it.id == "x" }
     assertFalse(perdida.disponible)
-    assertEquals(null, perdida.mediaStoreId)
+    assertEquals(null, perdida.numero)
     assertTrue(perdida.favorita) // si el archivo vuelve, vuelve con su ♥
   }
 
@@ -67,7 +67,7 @@ class ConsultasTest {
 
   @Test
   fun `la que vuelve recupera su lugar`() {
-    val perdida = cancion("x", archivo(1, "a")).copy(mediaStoreId = null, disponible = false, reproducciones = 3)
+    val perdida = cancion("x", archivo(1, "a")).copy(numero = null, disponible = false, reproducciones = 3)
     val f = fusionar(listOf(perdida), listOf(archivo(80, "a", tamano = 1000)), ids())
     val c = f.despues.single()
     assertEquals("x", c.id)
@@ -81,7 +81,7 @@ class ConsultasTest {
     val b = cancion("b", archivo(2, "b"))
     val f = fusionar(listOf(a, b), listOf(archivo(2, "a", tamano = 1000), archivo(1, "b", tamano = 2000)), ids())
     assertEquals(setOf("a", "b"), f.antes.map { it.id }.toSet())
-    assertEquals(mapOf("a" to 2L, "b" to 1L), f.despues.associate { it.id to it.mediaStoreId })
+    assertEquals(mapOf("a" to 2L, "b" to 1L), f.despues.associate { it.id to it.numero })
   }
 
   @Test
@@ -200,7 +200,7 @@ class ConsultasTest {
   }
 
   @Test
-  fun `los detalles muestran las otras copias, la mas vieja primero`() {
+  fun `los detalles muestran las otras copias y la mas vieja primero`() {
     val vieja = deSnaptube("v", "Soledad", "La-33", 286_296).copy(agregada = 100)
     val nueva = deSnaptube("n", "Soledad", "La-33", 286_294, ruta = "Music/Tonada/").copy(agregada = 900)
     val otra = deSnaptube("o", "Carmín", "Los Fantasmas del Caribe", 276_174)

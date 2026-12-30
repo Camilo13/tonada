@@ -10,7 +10,7 @@ Tonada se escribe una sola vez, y cada aparato le pone solo lo que es distinto e
 
 | Carpeta | Qué lleva | Estado |
 | --- | --- | --- |
-| `compartido/` | Lo que es igual en todos: reglas, biblioteca, cuenta, sincronización y pantallas | Empezando: las primeras reglas |
+| `compartido/` | Lo que es igual en todos: reglas, biblioteca, cuenta, sincronización y pantallas | Las reglas y la biblioteca |
 | `android/` | Lo propio de Android: Media3, MediaStore, permisos, avisos | La app de hoy |
 | `pc/` | Lo propio de Linux y Windows | Por hacer |
 | `iphone/` | Lo propio del iPhone | Por hacer |
@@ -22,7 +22,7 @@ contrato (una `interface`) y el aparato lo cumple. Los que se ven venir:
 | --- | --- | --- |
 | Almacén | Subir, bajar y quitar canciones de la cuenta | Google Drive primero; un servidor propio después |
 | Reproductor | Sonar, pausar, adelantar | Media3 en Android; por elegir en PC y iPhone |
-| Archivos | Encontrar y guardar la música del aparato | MediaStore en Android; una carpeta en PC |
+| Música del aparato (`MusicaDelAparato`) | Encontrar los audios que hay | MediaStore en Android; una carpeta en PC |
 
 Se escriben cuando haga falta el primero, no antes.
 
@@ -31,7 +31,7 @@ Se escriben cuando haga falta el primero, no antes.
 1. **`compartido/src/commonMain` no usa nada de Android ni de Java.** Lo revisa el compilador:
    también se compila para iPhone, que no tiene ninguno de los dos.
 2. **La canción y su archivo van separados.** La canción es una sola en todos los aparatos; cada uno
-   sabe si la tiene descargada y dónde. *Pendiente:* hoy `Cancion` lleva el número de MediaStore.
+   sabe si la tiene descargada y dónde. En la base son dos tablas: `canciones` y `archivos`.
 3. **La base de datos nunca se borra para actualizar.** Cada cambio lleva su migración, probada: ahí
    están los ♥, las listas y los conteos.
 4. **Sincronizar dos veces da lo mismo que una.** Si se corta a la mitad, se repite sin duplicar.
@@ -48,7 +48,7 @@ paquete, y la app la sigue usando igual. Cada tanda es una rama hacia `develop`.
 
 1. **Las reglas**, con sus pruebas. Hecho. Lo poco que cada aparato hace distinto está en
    `Plataforma.kt`: quitar tildes y ordenar en español.
-2. **La biblioteca:** separar la canción de su archivo y pasar la base.
+2. **La biblioteca** y su base de datos, con la canción separada de su archivo. Hecho.
 3. **Lo de internet** (YouTube y Spotify): usa Java, así que sirve igual en Android y en PC.
 4. **Las pantallas**, sacando antes las decisiones de `MainActivity` y partiendo `Importador`.
 

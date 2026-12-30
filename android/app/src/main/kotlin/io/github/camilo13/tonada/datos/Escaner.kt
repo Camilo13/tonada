@@ -4,31 +4,18 @@ import android.Manifest
 import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.util.Log
 import androidx.core.content.ContextCompat
-import io.github.camilo13.tonada.reglas.desdeNombre
-import io.github.camilo13.tonada.reglas.repararTexto
-
-/** Un archivo de audio tal como lo tiene MediaStore, antes de volverse canción de Tonada. */
-data class Archivo(
-  val mediaStoreId: Long,
-  val rutaRelativa: String,
-  val nombreArchivo: String,
-  val tamano: Long,
-  val titulo: String,
-  val artista: String,
-  val album: String?,
-  val albumId: Long,
-  val pista: Int?,
-  val duracionMs: Long,
-  val agregada: Long,
-)
-
-const val ARTISTA_DESCONOCIDO = "Artista desconocido"
-const val DURACION_MINIMA_MS = 30_000L
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.withContext
 
 private val COLECCION: Uri
   get() = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
@@ -40,8 +27,32 @@ val PERMISO_MUSICA: String =
 fun puedeLeerMusica(c: Context): Boolean =
   ContextCompat.checkSelfPermission(c, PERMISO_MUSICA) == PackageManager.PERMISSION_GRANTED
 
+/** La música del celular: lo que Android ya tiene indexado (WhatsApp, Bluetooth, Snaptube, Descargas, la SD). */
+class MusicaDelCelular(private val contexto: Context) : MusicaDelAparato {
+  override suspend fun leer(): List<Archivo>? =
+    withContext(Dispatchers.IO) {
+      try {
+        leerMediaStore(contexto)
+      } catch (e: SecurityException) {
+        Log.w("Biblioteca", "Sin permiso para leer la música", e)
+        null
+      }
+    }
+
+  override fun cambios(): Flow<Unit> = callbackFlow {
+    val observador =
+      object : ContentObserver(null) {
+        override fun onChange(selfChange: Boolean) {
+          trySend(Unit)
+        }
+      }
+    contexto.contentResolver.registerContentObserver(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, true, observador)
+    awaitClose { contexto.contentResolver.unregisterContentObserver(observador) }
+  }
+}
+
 /** La dirección del archivo para que suene. */
-fun uriDe(mediaStoreId: Long): Uri = ContentUris.withAppendedId(COLECCION, mediaStoreId)
+fun uriDe(numero: Long): Uri = ContentUris.withAppendedId(COLECCION, numero)
 
 /**
  * Lee lo que Android ya tiene indexado: lo que marca como música y dura 30 s o más. En el TECNO
@@ -49,7 +60,7 @@ fun uriDe(mediaStoreId: Long): Uri = ContentUris.withAppendedId(COLECCION, media
  * Lo que está en Música/Tonada entra siempre: es lo que la persona compartió con Tonada, aunque
  * sea una nota de voz de 10 segundos.
  */
-fun leerMediaStore(contexto: Context): List<Archivo> {
+private fun leerMediaStore(contexto: Context): List<Archivo> {
   val nueva = Build.VERSION.SDK_INT >= 29
   val columnas =
     listOfNotNull(
@@ -93,7 +104,7 @@ fun leerMediaStore(contexto: Context): List<Archivo> {
         val datos = nombreYArtista(c.getString(titulo), c.getString(artista), archivo)
         lista +=
           Archivo(
-            mediaStoreId = c.getLong(id),
+            numero = c.getLong(id),
             rutaRelativa = rutaRelativa,
             nombreArchivo = archivo,
             tamano = c.getLong(tamano),
@@ -109,22 +120,3 @@ fun leerMediaStore(contexto: Context): List<Archivo> {
     }
   return lista
 }
-
-/**
- * El nombre y el artista. Si el archivo no trae artista, se adivinan del nombre del archivo
- * («Los Kjarkas - Llorando se fue.mp3»).
- */
-internal fun nombreYArtista(tituloEtiqueta: String?, artistaEtiqueta: String?, archivo: String): Pair<String, String> {
-  val titulo = tituloEtiqueta.limpio()
-  val artista = artistaEtiqueta.limpio()
-  val adivinado = desdeNombre(archivo)
-  if (artista != null) return (titulo ?: adivinado.titulo).ifEmpty { archivo } to artista
-  // Sin etiqueta Android pone como título el nombre del archivo: ahí vale más lo adivinado.
-  val sinEtiqueta = titulo == null || titulo == archivo.substringBeforeLast('.')
-  return if (sinEtiqueta) adivinado.titulo.ifEmpty { archivo } to (adivinado.artista ?: ARTISTA_DESCONOCIDO)
-  else titulo to ARTISTA_DESCONOCIDO
-}
-
-/** Android escribe «<unknown>» cuando el archivo no trae el dato. */
-private fun String?.limpio(): String? =
-  this?.trim()?.takeIf { it.isNotEmpty() && it != MediaStore.UNKNOWN_STRING }?.let(::repararTexto)
