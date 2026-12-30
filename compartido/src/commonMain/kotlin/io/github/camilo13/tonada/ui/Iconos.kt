@@ -23,6 +23,21 @@ object Iconos {
       trazo("M18.2 6.5a7.8 7.8 0 0 1 0 11")
     }
 
+  val nube = icono("nube") { trazo("M7 18.5a4.5 4.5 0 0 1-.6-8.96 6 6 0 0 1 11.5 1.02A4 4 0 0 1 17.5 18.5z") }
+
+  val subirANube =
+    icono("subirANube") {
+      trazo("M7 18.5a4.5 4.5 0 0 1-.6-8.96 6 6 0 0 1 11.5 1.02A4 4 0 0 1 17.5 18.5")
+      trazo("M12 20.5v-7")
+      trazo("m9 16 3-3 3 3")
+    }
+
+  val quitarDeNube =
+    icono("quitarDeNube") {
+      trazo("M7 18.5a4.5 4.5 0 0 1-.6-8.96 6 6 0 0 1 11.5 1.02A4 4 0 0 1 17.5 18.5z")
+      trazo("M9.5 14h5")
+    }
+
   val sinVolumen =
     icono("sinVolumen") {
       trazo("M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z")

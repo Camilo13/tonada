@@ -13,13 +13,14 @@ import kotlin.io.path.readLines
 object Lugares {
   private val casa = Path.of(System.getProperty("user.home"))
   private val sistema = System.getProperty("os.name").lowercase()
+  val enWindows = "win" in sistema
 
   /** La base (♥, listas) y los ajustes. Con -Dtonada.datos=… se usa otra, para probar sin tocar la de verdad. */
   val datos: Path by lazy {
     val elegida = System.getProperty("tonada.datos")?.let(Path::of)
     val normal =
       when {
-        "win" in sistema -> (variable("LOCALAPPDATA") ?: casa.resolve("AppData/Local")).resolve("Tonada")
+        enWindows -> (variable("LOCALAPPDATA") ?: casa.resolve("AppData/Local")).resolve("Tonada")
         "mac" in sistema -> casa.resolve("Library/Application Support/Tonada")
         else -> (variable("XDG_DATA_HOME") ?: casa.resolve(".local/share")).resolve("tonada")
       }

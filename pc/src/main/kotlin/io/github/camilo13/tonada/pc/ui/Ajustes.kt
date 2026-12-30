@@ -40,6 +40,7 @@ import io.github.camilo13.tonada.reglas.TamanoLetra
 import io.github.camilo13.tonada.reglas.Tema
 import io.github.camilo13.tonada.reglas.formatoTamano
 import io.github.camilo13.tonada.ui.LocalTemaClaro
+import io.github.camilo13.tonada.ui.PanelDeCuenta
 import java.io.File
 import javax.swing.JFileChooser
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +63,7 @@ fun Ajustes(a: Apariencia, vista: Vista) {
       }
       Text("${resumen(vista.canciones)} · ${formatoTamano(vista.tamanoTotal)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    Parte("Tu cuenta") { PanelDeCuenta(v.tonada.cuenta, p, conDatosMoviles = false) }
     Parte("Cómo se ve") {
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (t in Tema.entries) FilterChip(a.tema == t, { alcance.launch { p.ponerTema(t) } }, { Text(t.nombre) })

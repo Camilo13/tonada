@@ -13,6 +13,8 @@ import io.github.camilo13.tonada.pc.ui.Aplicacion
 import io.github.camilo13.tonada.pc.ui.iconoDeVentana
 import io.github.camilo13.tonada.ui.FONDO_ENTRADA
 import java.awt.Dimension
+import java.security.KeyPairGenerator
+import javax.net.ssl.SSLContext
 import javax.swing.JOptionPane
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.createTempDirectory
@@ -66,6 +68,9 @@ private fun comprobar() {
       check(leerEtiquetas(carpeta.resolve("no-existe.mp3")) == null)
       tonada.preferencias.guardarVolumen(50)
       check(tonada.preferencias.leerVolumen() == 50)
+      // Lo que usa Google para hablar seguro. Sin el módulo jdk.crypto.ec, Java no avisa: solo falla al conectar.
+      check(SSLContext.getDefault().supportedSSLParameters.cipherSuites.any { "ECDHE" in it }) { "No puede hablar con Google" }
+      KeyPairGenerator.getInstance("EC").generateKeyPair()
       tonada.terminar()
     }
     println("Tonada $VERSION está completa")
