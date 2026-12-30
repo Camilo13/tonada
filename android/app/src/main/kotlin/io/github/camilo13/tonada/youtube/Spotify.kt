@@ -13,18 +13,6 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Una canción de Spotify: lo que hace falta para buscarla en YouTube Music. */
-data class CancionDeSpotify(val id: String, val titulo: String, val artistas: List<String>, val duracionMs: Long, val imagen: String? = null) {
-  /** «Feid, Ryan Castro», como se ve en la fila. */
-  val artista: String? get() = artistas.joinToString(", ").ifEmpty { null }
-}
-
-/**
- * Lo que trajo un enlace de Spotify: una canción ([canciones] trae solo esa), un álbum o una
- * lista. [de] es el artista del álbum o quien hizo la lista.
- */
-data class DeSpotify(val tipo: TipoDeSpotify, val id: String, val nombre: String, val de: String?, val imagen: String?, val canciones: List<CancionDeSpotify>)
-
 private val DATOS = Regex("<script id=\"__NEXT_DATA__\" type=\"application/json\">(.*?)</script>", RegexOption.DOT_MATCHES_ALL)
 
 private val CANCION_EN_LISTA = Regex("spotify:track:([A-Za-z0-9]{22})")

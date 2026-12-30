@@ -1,5 +1,7 @@
 package io.github.camilo13.tonada.reglas
 
+import kotlin.math.roundToLong
+
 /**
  * Lo que llega compartido desde WhatsApp, Archivos u otra app. Aquí van solo las decisiones
  * (qué es cada archivo, cómo se llama al guardarlo y qué se le dice a la persona); copiar los
@@ -169,7 +171,7 @@ fun textoGuardando(cual: Int, cuantos: Int, abrir: Boolean): String =
  */
 fun duracionesDeTramas(tiempos: List<Long>, frecuencia: Int): IntArray {
   if (tiempos.isEmpty()) return IntArray(0)
-  fun muestras(us: Long) = Math.round(us * frecuencia / 1_000_000.0)
+  fun muestras(us: Long) = (us * frecuencia / 1_000_000.0).roundToLong()
   val duraciones = IntArray(tiempos.size)
   for (i in 0 until tiempos.size - 1) duraciones[i] = (muestras(tiempos[i + 1]) - muestras(tiempos[i])).toInt().takeIf { it > 0 } ?: TRAMA_DE_AAC
   duraciones[tiempos.size - 1] = if (tiempos.size > 1) duraciones[tiempos.size - 2] else TRAMA_DE_AAC

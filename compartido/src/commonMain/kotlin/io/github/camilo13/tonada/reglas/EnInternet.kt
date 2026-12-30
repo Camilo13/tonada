@@ -107,9 +107,8 @@ private val HOSTS_DE_IMAGENES = listOf("ytimg.com", "googleusercontent.com", "gg
 
 /** Tonada solo baja imágenes de los servidores de YouTube (y de las carátulas de Spotify), y solo por https. */
 fun esImagenDeInternet(url: String): Boolean {
-  val direccion = runCatching { java.net.URI(url) }.getOrNull() ?: return false
-  val host = direccion.host?.lowercase() ?: return false
-  return direccion.scheme == "https" && HOSTS_DE_IMAGENES.any { host == it || host.endsWith(".$it") }
+  val host = enlaceHttps(url)?.servidor ?: return false
+  return HOSTS_DE_IMAGENES.any { host == it || host.endsWith(".$it") }
 }
 
 /** La segunda línea de la tarjeta de bajada cuando hay más en la fila: «Después: «X» y 2 más». */

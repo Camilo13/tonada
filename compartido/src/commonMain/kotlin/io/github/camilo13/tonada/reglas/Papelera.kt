@@ -1,11 +1,7 @@
 package io.github.camilo13.tonada.reglas
 
-import java.io.Reader
-import java.io.Writer
-import java.time.Instant
-import java.time.ZoneId
-import java.time.temporal.ChronoUnit
-import java.util.Properties
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.daysUntil
 
 /**
  * La papelera de Tonada: lo que se elimina desde la app se guarda una semana y después se borra
@@ -20,12 +16,12 @@ private const val DIA_MS = 24L * 60 * 60 * 1000
 fun vencida(eliminadaEn: Long, ahora: Long): Boolean = ahora - eliminadaEn >= DIAS_EN_PAPELERA * DIA_MS
 
 /** «Se borra del todo en 5 días», «mañana» u «hoy», por el calendario de [zona]. */
-fun textoQueda(eliminadaEn: Long, ahora: Long, zona: ZoneId = ZoneId.systemDefault()): String {
-  val vence = Instant.ofEpochMilli(eliminadaEn + DIAS_EN_PAPELERA * DIA_MS).atZone(zona).toLocalDate()
-  val hoy = Instant.ofEpochMilli(ahora).atZone(zona).toLocalDate()
-  return when (val dias = ChronoUnit.DAYS.between(hoy, vence)) {
-    in Long.MIN_VALUE..0L -> "Se borra del todo hoy"
-    1L -> "Se borra del todo mañana"
+fun textoQueda(eliminadaEn: Long, ahora: Long, zona: TimeZone = zonaDeAqui()): String {
+  val vence = enElCalendario(eliminadaEn + DIAS_EN_PAPELERA * DIA_MS, zona).date
+  val hoy = enElCalendario(ahora, zona).date
+  return when (val dias = hoy.daysUntil(vence)) {
+    in Int.MIN_VALUE..0 -> "Se borra del todo hoy"
+    1 -> "Se borra del todo mañana"
     else -> "Se borra del todo en $dias días"
   }
 }
@@ -61,39 +57,3 @@ data class DatosDeEliminada(
   val duracionMs: Long,
   val eliminadaEn: Long,
 )
-
-/** Se guarda como texto «clave=valor» (Properties), que se lee igual en cualquier versión. */
-fun escribirDatos(d: DatosDeEliminada, salida: Writer) {
-  val p = Properties()
-  p["cancion"] = d.cancionId
-  p["titulo"] = d.titulo
-  p["artista"] = d.artista
-  p["archivo"] = d.nombreArchivo
-  p["mime"] = d.mime
-  p["carpeta"] = d.carpeta
-  p["tamano"] = d.tamano.toString()
-  p["duracion"] = d.duracionMs.toString()
-  p["eliminada"] = d.eliminadaEn.toString()
-  p.store(salida, null)
-}
-
-/** null si falta algo: esa no se muestra (y se borra con las vencidas). */
-fun leerDatos(entrada: Reader): DatosDeEliminada? {
-  val p = Properties()
-  try {
-    p.load(entrada)
-  } catch (e: IllegalArgumentException) {
-    return null
-  }
-  return DatosDeEliminada(
-    cancionId = p.getProperty("cancion")?.takeIf { it.isNotBlank() } ?: return null,
-    titulo = p.getProperty("titulo") ?: return null,
-    artista = p.getProperty("artista") ?: return null,
-    nombreArchivo = p.getProperty("archivo")?.takeIf { it.isNotBlank() } ?: return null,
-    mime = p.getProperty("mime")?.takeIf { it.startsWith("audio/") } ?: "audio/mpeg",
-    carpeta = p.getProperty("carpeta").orEmpty(),
-    tamano = p.getProperty("tamano")?.toLongOrNull() ?: return null,
-    duracionMs = p.getProperty("duracion")?.toLongOrNull() ?: 0,
-    eliminadaEn = p.getProperty("eliminada")?.toLongOrNull() ?: return null,
-  )
-}

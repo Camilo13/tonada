@@ -1,5 +1,5 @@
-# Prueba cada cambio antes de unirlo: lo compartido, la app de Android y que lo compartido siga
-# compilando para iPhone. No firma ni publica nada: de eso se encarga apk.yml.
+# Prueba cada cambio antes de unirlo: lo compartido, la app de Android y que lo compartido
+# también funcione en iPhone. No firma ni publica nada: de eso se encarga apk.yml.
 name: Pruebas
 
 on:
@@ -18,8 +18,8 @@ concurrency:
 jobs:
   pruebas:
     name: ${{ matrix.nombre }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: ${{ matrix.en || 'ubuntu-latest' }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -28,8 +28,10 @@ jobs:
             tareas: :compartido:jvmTest :app:testDebugUnitTest
           - nombre: Lint de Android
             tareas: :app:lintDebug
-          - nombre: Compila para iPhone
-            tareas: :compartido:compileKotlinIosArm64 :compartido:compileTestKotlinIosArm64
+          # En un Mac prestado de GitHub: las mismas pruebas, en el simulador del iPhone.
+          - nombre: Compartido en iPhone
+            tareas: :compartido:compileKotlinIosArm64 :compartido:iosSimulatorArm64Test
+            en: macos-latest
     steps:
       - uses: actions/checkout@v7
 

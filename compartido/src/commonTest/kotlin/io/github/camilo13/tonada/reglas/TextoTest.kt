@@ -1,7 +1,7 @@
 package io.github.camilo13.tonada.reglas
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.Test
 
 /**
  * Valores «dorados»: salieron de correr las funciones de la versión web de Tonada (hasta la 1.5)
@@ -20,7 +20,7 @@ class TextoTest {
         "Ñandutí 🎵" to 286,
         "canción" to 130,
       )
-    for ((texto, valor) in esperados) assertEquals(texto, valor, tono(texto))
+    for ((texto, valor) in esperados) assertEquals(valor, tono(texto), texto)
   }
 
   @Test
@@ -104,5 +104,12 @@ class TextoTest {
     assertEquals("Canción", repararTexto("Canción"))
     assertEquals("Â¿Qué?", repararTexto("Â¿Qué?")) // no se puede arreglar del todo: queda igual
     assertEquals("DJ CRISTIAN 🔥 PLUS", repararTexto("DJ CRISTIAN 🔥 PLUS"))
+  }
+
+  @Test
+  fun `los tamanos redondean y llevan punto en los miles`() {
+    assertEquals("1 MB", formatoTamano(1_048_576))
+    assertEquals("1.023,5 KB", formatoTamano(1_048_064))
+    assertEquals("0,5 KB", formatoTamano(512))
   }
 }

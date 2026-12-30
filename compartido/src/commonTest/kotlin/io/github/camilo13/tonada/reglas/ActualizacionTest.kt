@@ -1,10 +1,10 @@
 package io.github.camilo13.tonada.reglas
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.Test
 
 class ActualizacionTest {
   private val base = "https://github.com/Camilo13/tonada/releases"
@@ -91,7 +91,7 @@ class ActualizacionTest {
   }
 
   @Test
-  fun `sobran las apk viejas, no la nueva ni lo que va bajando de ella`() {
+  fun `sobran las apk viejas no la nueva ni lo que va bajando de ella`() {
     assertTrue(sobra("Tonada-2.2.apk", "2.3"))
     assertTrue(sobra("Tonada-2.3.apk", "2.3"))
     assertTrue(sobra("Tonada-2.3.apk.parte", "2.3"))
@@ -104,14 +104,14 @@ class ActualizacionTest {
   }
 
   @Test
-  fun `solo se baja sola la apk de una publicacion, no la pagina`() {
+  fun `solo se baja sola la apk de una publicacion no la pagina`() {
     assertTrue(esEnlaceDeApk("$base/download/v2.3/Tonada.apk"))
     assertFalse(esEnlaceDeApk("$base/tag/v2.3"))
     assertFalse(esEnlaceDeApk("https://otro.com/Camilo13/tonada/releases/download/v2.3/Tonada.apk"))
   }
 
   @Test
-  fun `se ofrece solo si es la misma app, mas nueva y con la misma firma`() {
+  fun `se ofrece solo si es la misma app mas nueva y con la misma firma`() {
     val instalada = DatosDeApk("io.github.camilo13.tonada", 10_009, setOf("f680332c"))
     assertTrue(esActualizacion(instalada.copy(codigo = 10_012), instalada))
     assertFalse(esActualizacion(instalada.copy(codigo = 10_009), instalada))

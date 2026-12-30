@@ -12,9 +12,6 @@ import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQu
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 
-/** Una canción de YouTube Music, como sale en Buscar. [imagen] es su carátula, si trae. */
-data class EnInternet(val id: String, val titulo: String, val artista: String?, val duracionMs: Long, val imagen: String?)
-
 /**
  * Qué se busca en «En internet». Las canciones de YouTube Music traen el audio oficial con el
  * nombre y el artista limpios, pero los mixes de DJ casi nunca están ahí: son videos de YouTube.

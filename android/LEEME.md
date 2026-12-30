@@ -261,8 +261,7 @@ Con internet, Buscar trae debajo de lo tuyo **En internet**: canciones de YouTub
 
 | Carpeta | Qué tiene |
 | --- | --- |
-| `../compartido` | Lo que servirá también en PC y iPhone (ver [ARQUITECTURA.md](../ARQUITECTURA.md)): por ahora los modos, el aleatorio, la cola, el apagado y los colores. |
-| `app/src/main/kotlin/…/reglas` | Las demás reglas, en Kotlin y con pruebas: textos, enlaces, avisos. |
+| `../compartido` | Lo que servirá también en PC y iPhone (ver [ARQUITECTURA.md](../ARQUITECTURA.md)): por ahora todas las reglas (`reglas/`), en Kotlin y con pruebas: modos, orden, textos, enlaces, avisos. |
 | `…/datos` | La base (Room), la lectura de MediaStore, las consultas de la biblioteca, dónde iba y si hay versión nueva. |
 | `…/reproductor` | El servicio que suena aunque se cierre la pantalla (Media3), sus botones y el conteo. |
 | `…/importar` | Lo que llega por Compartir y Abrir con: revisarlo, guardarlo en Música/Tonada y avisar. |
