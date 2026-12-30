@@ -12,9 +12,11 @@ import android.os.StatFs
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import io.github.camilo13.tonada.datos.CARPETA_TONADA
+import io.github.camilo13.tonada.reglas.Formato
 import io.github.camilo13.tonada.reglas.nombreLibre
 import java.io.File
 import java.io.IOException
+import java.util.Locale
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 
@@ -38,6 +40,22 @@ fun hayEspacioPara(bytes: Long): Boolean {
  */
 suspend fun guardarEnMusica(contexto: Context, nombre: String, mime: String, llenar: (ParcelFileDescriptor) -> Unit): Long =
   if (Build.VERSION.SDK_INT >= 29) escribirEnMediaStore(contexto, nombre, mime, llenar) else escribirEnCarpeta(contexto, nombre, mime, llenar)
+
+/** Cómo quedó un archivo en MediaStore: el nombre (Android le pone « (1)» si ya había otro) y cuánto pesa. */
+fun nombreYTamano(contexto: Context, uri: Uri): Pair<String, Long>? =
+  try {
+    contexto.contentResolver.query(uri, arrayOf(MediaStore.Audio.Media.DISPLAY_NAME, MediaStore.Audio.Media.SIZE), null, null, null)?.use { c ->
+      if (c.moveToFirst() && !c.isNull(0)) c.getString(0) to c.getLong(1) else null
+    }
+  } catch (e: RuntimeException) {
+    null
+  }
+
+/** El tipo de un audio según la extensión de su nombre. */
+fun tipoDeAudio(nombreArchivo: String): String {
+  val extension = nombreArchivo.substringAfterLast('.', "").lowercase(Locale.ROOT)
+  return Formato.entries.firstOrNull { it.extension == extension }?.mime ?: "audio/mpeg"
+}
 
 /** Android 10 en adelante: Tonada puede poner sus archivos en Música sin pedir permiso. */
 @RequiresApi(29)

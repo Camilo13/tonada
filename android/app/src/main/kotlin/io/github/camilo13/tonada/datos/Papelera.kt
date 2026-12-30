@@ -9,15 +9,15 @@ import android.provider.MediaStore
 import android.util.Log
 import io.github.camilo13.tonada.importar.guardarEnMusica
 import io.github.camilo13.tonada.importar.hayEspacioPara
+import io.github.camilo13.tonada.importar.nombreYTamano
+import io.github.camilo13.tonada.importar.tipoDeAudio
 import io.github.camilo13.tonada.reglas.DatosDeEliminada
-import io.github.camilo13.tonada.reglas.Formato
 import io.github.camilo13.tonada.reglas.escribirDatos
 import io.github.camilo13.tonada.reglas.leerDatos
 import io.github.camilo13.tonada.reglas.vencida
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
-import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -176,7 +176,7 @@ class Papelera(private val contexto: Context, private val biblioteca: Biblioteca
               guardarEnMusica(contexto, d.nombreArchivo, d.mime) { destino ->
                 FileOutputStream(destino.fileDescriptor).buffered(64 * 1024).use { salida -> e.audio.inputStream().use { it.copyTo(salida) } }
               }
-            val (nombre, tamano) = nombreYTamano(uriDe(numero)) ?: (d.nombreArchivo to d.tamano)
+            val (nombre, tamano) = nombreYTamano(contexto, uriDe(numero)) ?: (d.nombreArchivo to d.tamano)
             biblioteca.apuntar(d.cancionId, numero, "$CARPETA_TONADA/", nombre, tamano)
           }
           e.carpeta.deleteRecursively()
@@ -225,18 +225,8 @@ class Papelera(private val contexto: Context, private val biblioteca: Biblioteca
         null
       }
     if (dicho != null && dicho.startsWith("audio/")) return dicho
-    val extension = nombreArchivo.substringAfterLast('.', "").lowercase(Locale.ROOT)
-    return Formato.entries.firstOrNull { it.extension == extension }?.mime ?: "audio/mpeg"
+    return tipoDeAudio(nombreArchivo)
   }
-
-  private fun nombreYTamano(uri: Uri): Pair<String, Long>? =
-    try {
-      contexto.contentResolver.query(uri, arrayOf(MediaStore.Audio.Media.DISPLAY_NAME, MediaStore.Audio.Media.SIZE), null, null, null)?.use { c ->
-        if (c.moveToFirst() && !c.isNull(0)) c.getString(0) to c.getLong(1) else null
-      }
-    } catch (e: RuntimeException) {
-      null
-    }
 
   private companion object {
     const val TAG = "TonadaPapelera"

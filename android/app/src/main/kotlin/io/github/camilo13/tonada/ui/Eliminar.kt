@@ -38,6 +38,7 @@ import io.github.camilo13.tonada.contenedor
 import io.github.camilo13.tonada.datos.Borrado
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.Copia
+import io.github.camilo13.tonada.datos.EstadoEnCuenta
 import io.github.camilo13.tonada.datos.Copiado
 import io.github.camilo13.tonada.reglas.DIAS_EN_PAPELERA
 import io.github.camilo13.tonada.reglas.NO_SE_PUDO_ELIMINAR
@@ -130,9 +131,10 @@ fun EliminarCancion(c: Cancion, cerrar: () -> Unit) {
       if (dio) empezar() else alcance.launch { noSePudo(null) }
     }
 
+  val enLaCuenta by contexto.contenedor.cuenta.canciones.collectAsStateWithLifecycle()
   when (paso) {
     Paso.PREGUNTAR ->
-      Confirmar(textoEliminar(c.titulo), detalleEliminar(c.rutaRelativa), "Eliminar", peligro = true, cerrar = cerrar, cerrarAlAceptar = false) {
+      Confirmar(textoEliminar(c.titulo), detalleEliminar(c.rutaRelativa, enLaCuenta[c.id] == EstadoEnCuenta.EN_LA_CUENTA), "Eliminar", peligro = true, cerrar = cerrar, cerrarAlAceptar = false) {
         val permisoViejo = Manifest.permission.WRITE_EXTERNAL_STORAGE
         if (Build.VERSION.SDK_INT < 29 && ContextCompat.checkSelfPermission(contexto, permisoViejo) != PackageManager.PERMISSION_GRANTED) {
           paso = Paso.TRABAJANDO

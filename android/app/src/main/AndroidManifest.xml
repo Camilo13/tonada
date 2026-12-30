@@ -20,7 +20,8 @@
     android:maxSdkVersion="28" />
   <!-- Internet, para preguntarle a GitHub si hay una versión nueva y bajarla (actualizar/), y para
        bajar de YouTube la canción de un video que comparten con Tonada (importar/DesdeYouTube.kt).
-       Las canciones, las listas y los ajustes nunca salen del celular. -->
+       Las canciones y las listas no salen del celular, a menos que la persona entre con su
+       cuenta: ahí van a su propio Google Drive (cuenta/). -->
   <uses-permission android:name="android.permission.INTERNET" />
   <!-- Saber si hay Wi-Fi: la versión nueva solo se baja sola sin gastar datos. -->
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -81,6 +82,15 @@
         <data android:mimeType="video/mp4" />
         <data android:mimeType="video/webm" />
       </intent-filter>
+      <!-- «Volver a Tonada», en la página final de entrar con Google. No trae nada: solo abre la app. -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data
+          android:host="cuenta"
+          android:scheme="${applicationId}" />
+      </intent-filter>
     </activity>
 
     <!-- El ícono del celular. Se llama como el de la Tonada vieja (la TWA tenía
@@ -117,6 +127,16 @@
       android:exported="false"
       android:foregroundServiceType="dataSync" />
 
+    <!-- Mientras la persona entra a su cuenta en el navegador, para que Android no congele a Tonada. -->
+    <service
+      android:name=".cuenta.ServicioDeEntrada"
+      android:exported="false"
+      android:foregroundServiceType="dataSync" />
+    <!-- Poner la cuenta al día de vez en cuando. Solo Android lo llama. -->
+    <service
+      android:name=".cuenta.AlDia"
+      android:exported="false"
+      android:permission="android.permission.BIND_JOB_SERVICE" />
     <!-- «No» y «Bajarla igual» en la notificación de «Ya tienes…». Solo las de Tonada llegan. -->
     <receiver
       android:name=".avisos.RespuestaDeAviso"

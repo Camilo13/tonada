@@ -88,6 +88,7 @@ import io.github.camilo13.tonada.actualizar.Novedad
 import io.github.camilo13.tonada.actualizar.RevisorDiario
 import io.github.camilo13.tonada.avisos.Avisos
 import io.github.camilo13.tonada.contenedor
+import io.github.camilo13.tonada.cuenta.AlDia
 import io.github.camilo13.tonada.datos.Apariencia
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.PERMISO_MUSICA
@@ -193,6 +194,7 @@ class MainActivity : ComponentActivity() {
 
   override fun onStop() {
     contenedor.avisos.enPantalla = false
+    contenedor.alcance.launch { AlDia.programar(contenedor) }
     super.onStop()
   }
 
@@ -326,6 +328,7 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
     val trabajo =
       alcance.launch {
         biblioteca.sincronizar()
+        contexto.contenedor.cuenta.pedir()
         biblioteca.cambios().debounce(1_500).collect { biblioteca.sincronizar() }
       }
     onStopOrDispose { trabajo.cancel() }

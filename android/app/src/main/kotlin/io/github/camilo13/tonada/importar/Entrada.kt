@@ -32,6 +32,8 @@ private const val TAG = "TonadaEntrada"
  * content:// que no sean de Tonada, y cualquier extra raro se ignora sin cerrar la app.
  */
 fun pedidoDe(contexto: Context, intent: Intent): Pedido? {
+  // «Volver a Tonada», de la página donde se entra a la cuenta: solo trae la app al frente.
+  if (intent.data?.scheme == contexto.packageName) return null
   val abrir =
     when (intent.action) {
       Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE -> false

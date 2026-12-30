@@ -11,6 +11,15 @@ import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import io.github.camilo13.tonada.actualizar.Actualizador
 import io.github.camilo13.tonada.avisos.Avisos
+import io.github.camilo13.tonada.cuenta.ArchivosDeAndroid
+import io.github.camilo13.tonada.cuenta.CajaDeAndroid
+import io.github.camilo13.tonada.cuenta.Cuenta
+import io.github.camilo13.tonada.cuenta.DelAparato
+import io.github.camilo13.tonada.cuenta.InternetDeJava
+import io.github.camilo13.tonada.cuenta.PuertaDeAndroid
+import io.github.camilo13.tonada.cuenta.google.ClaveDeGoogle
+import io.github.camilo13.tonada.cuenta.nombreDelCelular
+import io.github.camilo13.tonada.cuenta.redDe
 import io.github.camilo13.tonada.datos.BaseTonada
 import io.github.camilo13.tonada.datos.Biblioteca
 import io.github.camilo13.tonada.datos.EnYouTube
@@ -42,6 +51,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import okio.FileSystem
 import okio.Path.Companion.toOkioPath
 
 /**
@@ -71,6 +81,30 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
   val preferencias by lazy { Preferencias(almacen) }
   val biblioteca by lazy { Biblioteca(MusicaDelCelular(this), base, alcance) }
   val papelera by lazy { Papelera(this, biblioteca) }
+
+  /** La cuenta en Google Drive: la misma música en los demás aparatos. */
+  val cuenta by lazy {
+    Cuenta(
+        ClaveDeGoogle(BuildConfig.GOOGLE_ID, BuildConfig.GOOGLE_SECRETO),
+        DelAparato(
+          nombre = nombreDelCelular(),
+          archivos = ArchivosDeAndroid(this),
+          caja = CajaDeAndroid(this),
+          puerta = PuertaDeAndroid(this),
+          internet = InternetDeJava(),
+          red = { redDe(this) },
+          disco = FileSystem.SYSTEM,
+          carpeta = File(noBackupFilesDir, "de-la-cuenta").toOkioPath(),
+          // Al volver a Tonada ya se mira; con la app abierta en el bolsillo no hace falta.
+          cadaMs = null,
+        ),
+        biblioteca,
+        base.cuenta(),
+        preferencias,
+        alcance,
+      )
+      .also { it.empezar() }
+  }
   val avisos by lazy { Avisos(this).also { it.crearCanales() } }
   val importador by lazy { Importador(this, biblioteca, preferencias, alcance, avisos) }
 
