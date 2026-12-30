@@ -133,9 +133,10 @@ class ConsultasTest {
 
   @Test
   fun `agregar a una lista no repite y sigue despues de la ultima`() {
-    val p = nuevosPuestos("l", yaEstan = listOf("a", "b"), ids = listOf("b", "c", "c", "d"), desde = 7)
-    assertEquals(listOf(ListaCancion("l", 7, "c"), ListaCancion("l", 8, "d")), p)
-    assertTrue(nuevosPuestos("l", listOf("a"), listOf("a"), 1).isEmpty())
+    val p = nuevosPuestos("l", yaEstan = listOf("a", "b"), ids = listOf("b", "c", "c", "d"), desde = 7, cuando = 500)
+    // La hora de cada una es distinta: así el orden sigue igual al juntarla con la de otro aparato.
+    assertEquals(listOf(ListaCancion("l", 7, "c", 500), ListaCancion("l", 8, "d", 501)), p)
+    assertTrue(nuevosPuestos("l", listOf("a"), listOf("a"), 1, 500).isEmpty())
   }
 
   @Test

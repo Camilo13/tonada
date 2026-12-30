@@ -35,5 +35,29 @@ private val SEPARAR_ARCHIVOS =
     }
   }
 
+/**
+ * De la 3 a la 4: cuándo se hizo cada cambio y las tablas de la cuenta, para juntar lo de varios
+ * aparatos. Solo agrega. Las canciones que ya estaban en una lista conservan su orden: su puesto
+ * (0, 1, 2…) queda como la hora en que entraron, antes que cualquier cosa nueva.
+ */
+private val PARA_LA_CUENTA =
+  object : Migration(3, 4) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+      connection.execSQL("ALTER TABLE canciones ADD COLUMN `nombreEn` INTEGER NOT NULL DEFAULT 0")
+      connection.execSQL("ALTER TABLE canciones ADD COLUMN `favoritaCambio` INTEGER NOT NULL DEFAULT 0")
+      connection.execSQL("ALTER TABLE listas ADD COLUMN `cambiada` INTEGER NOT NULL DEFAULT 0")
+      connection.execSQL("ALTER TABLE lista_canciones ADD COLUMN `agregada` INTEGER NOT NULL DEFAULT 0")
+      connection.execSQL("UPDATE lista_canciones SET agregada = posicion")
+      connection.execSQL("CREATE TABLE IF NOT EXISTS `quitados` (`listaId` TEXT NOT NULL, `cancionId` TEXT NOT NULL, `cuando` INTEGER NOT NULL, PRIMARY KEY(`listaId`, `cancionId`))")
+      connection.execSQL(
+        "CREATE TABLE IF NOT EXISTS `en_cuenta` (`cancionId` TEXT NOT NULL, `huella` TEXT NOT NULL, `estado` TEXT NOT NULL, `cambio` INTEGER NOT NULL, PRIMARY KEY(`cancionId`), FOREIGN KEY(`cancionId`) REFERENCES `canciones`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+      )
+      connection.execSQL(
+        "CREATE TABLE IF NOT EXISTS `escuchas_de_otros` (`cancionId` TEXT NOT NULL, `aparato` TEXT NOT NULL, `veces` INTEGER NOT NULL, PRIMARY KEY(`cancionId`, `aparato`), FOREIGN KEY(`cancionId`) REFERENCES `canciones`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+      )
+      connection.execSQL("CREATE TABLE IF NOT EXISTS `mismas` (`id` TEXT NOT NULL, `es` TEXT NOT NULL, PRIMARY KEY(`id`))")
+    }
+  }
+
 /** Todas las que se escriben a mano, en orden. */
-internal val MIGRACIONES: Array<Migration> = arrayOf(SEPARAR_ARCHIVOS)
+internal val MIGRACIONES: Array<Migration> = arrayOf(SEPARAR_ARCHIVOS, PARA_LA_CUENTA)

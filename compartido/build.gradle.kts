@@ -5,6 +5,7 @@ plugins {
   alias(libs.plugins.kotlin.multiplatform)
   alias(libs.plugins.android.multiplatform.library)
   alias(libs.plugins.compose.compiler)
+  alias(libs.plugins.kotlin.serialization)
   alias(libs.plugins.ksp)
   alias(libs.plugins.room3)
 }
@@ -53,12 +54,15 @@ kotlin {
       implementation(libs.compose.foundation)
       implementation(libs.compose.material3)
       api(libs.kotlinx.datetime)
+      api(libs.okio)
+      implementation(libs.kotlinx.serialization.json)
     }
     commonTest.dependencies { implementation(libs.kotlin.test) }
     jvmTest.dependencies {
       implementation(libs.room3.testing)
       implementation(libs.sqlite.bundled)
       implementation(libs.kotlinx.coroutines.test)
+      implementation(libs.okio.fakefilesystem)
     }
   }
 }

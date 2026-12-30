@@ -41,12 +41,12 @@ interface CancionesDao {
     guardarArchivos(canciones.map { it.archivo() })
   }
 
-  @Query("UPDATE canciones SET favorita = :favorita, favoritaEn = :cuando WHERE id = :id")
+  @Query("UPDATE canciones SET favorita = :favorita, favoritaEn = CASE WHEN :favorita THEN :cuando ELSE 0 END, favoritaCambio = :cuando WHERE id = :id")
   suspend fun ponerFavorita(id: String, favorita: Boolean, cuando: Long)
 
   /** «Cambiar nombre o artista»: desde ahí ya no se toma del archivo. */
-  @Query("UPDATE canciones SET titulo = :titulo, artista = :artista, album = :album, editada = 1 WHERE id = :id")
-  suspend fun editar(id: String, titulo: String, artista: String, album: String?)
+  @Query("UPDATE canciones SET titulo = :titulo, artista = :artista, album = :album, editada = 1, nombreEn = :cuando WHERE id = :id")
+  suspend fun editar(id: String, titulo: String, artista: String, album: String?, cuando: Long)
 
   /** Volvió de la papelera: la canción apunta al archivo nuevo y vuelve a estar, con su ♥ y sus listas. */
   @Query("UPDATE archivos SET numero = :numero, rutaRelativa = :ruta, nombreArchivo = :nombre, tamano = :tamano, disponible = 1 WHERE cancionId = :id")
@@ -74,8 +74,8 @@ interface ListasDao {
   @Insert
   suspend fun crear(lista: Lista)
 
-  @Query("UPDATE listas SET nombre = :nombre WHERE id = :id")
-  suspend fun renombrar(id: String, nombre: String)
+  @Query("UPDATE listas SET nombre = :nombre, cambiada = :cuando WHERE id = :id")
+  suspend fun renombrar(id: String, nombre: String, cuando: Long)
 
   @Query("DELETE FROM lista_canciones WHERE listaId = :id")
   suspend fun vaciar(id: String)
@@ -83,11 +83,15 @@ interface ListasDao {
   @Query("DELETE FROM listas WHERE id = :id")
   suspend fun borrar(id: String)
 
-  /** Borra la lista y sus puestos. Las canciones siguen en el celular. */
+  @Upsert
+  suspend fun marcarQuitado(q: Quitado)
+
+  /** Borra la lista y sus puestos, y deja la marca. Las canciones siguen en el aparato. */
   @Transaction
-  suspend fun eliminar(id: String) {
+  suspend fun eliminar(id: String, cuando: Long) {
     vaciar(id)
     borrar(id)
+    marcarQuitado(Quitado(id, Quitado.LA_LISTA, cuando))
   }
 
   @Query("SELECT cancionId FROM lista_canciones WHERE listaId = :id")
@@ -101,14 +105,20 @@ interface ListasDao {
 
   /** Agrega al final las que no estaban. Devuelve cuántas entraron. */
   @Transaction
-  suspend fun agregar(id: String, ids: List<String>): Int {
-    val nuevos = nuevosPuestos(id, idsDe(id), ids, ultimoPuesto(id) + 1)
+  suspend fun agregar(id: String, ids: List<String>, cuando: Long): Int {
+    val nuevos = nuevosPuestos(id, idsDe(id), ids, ultimoPuesto(id) + 1, cuando)
     if (nuevos.isNotEmpty()) meter(nuevos)
     return nuevos.size
   }
 
   @Query("DELETE FROM lista_canciones WHERE listaId = :id AND cancionId = :cancionId")
-  suspend fun quitar(id: String, cancionId: String)
+  suspend fun sacar(id: String, cancionId: String)
+
+  @Transaction
+  suspend fun quitar(id: String, cancionId: String, cuando: Long) {
+    sacar(id, cancionId)
+    marcarQuitado(Quitado(id, cancionId, cuando))
+  }
 }
 
 /**
@@ -116,11 +126,23 @@ interface ListasDao {
  * (el esquema de cada versión queda en compartido/schemas): nunca se borra la base para empezar de cero.
  */
 @Database(
-  entities = [FilaDeCancion::class, ArchivoDeCancion::class, Lista::class, ListaCancion::class, EnYouTube::class],
-  version = 3,
+  entities =
+    [
+      FilaDeCancion::class,
+      ArchivoDeCancion::class,
+      Lista::class,
+      ListaCancion::class,
+      EnYouTube::class,
+      Quitado::class,
+      EnCuenta::class,
+      EscuchasDeOtro::class,
+      Misma::class,
+    ],
+  version = 4,
   exportSchema = true,
   // 2 (Tonada 2.7): la tabla en_youtube, para las mezclas del Inicio. Solo se agrega una tabla.
   // 3: la canción y su archivo van aparte (Migraciones.kt).
+  // 4: lo que necesita la cuenta para juntar lo de varios aparatos (Migraciones.kt).
   autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 @ConstructedBy(ConstructorDeBase::class)
@@ -130,6 +152,8 @@ abstract class BaseTonada : RoomDatabase() {
   abstract fun listas(): ListasDao
 
   abstract fun enYouTube(): EnYouTubeDao
+
+  abstract fun cuenta(): CuentaDao
 }
 
 /** Lo escribe Room para cada aparato. */

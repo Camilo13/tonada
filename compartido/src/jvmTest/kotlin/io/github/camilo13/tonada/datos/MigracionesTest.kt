@@ -66,6 +66,24 @@ class MigracionesTest {
   }
 
   @Test
+  fun `de la 3 a la 4 las listas conservan su orden y nada figura en la cuenta`() = runTest {
+    ayuda.createDatabase(2).apply {
+      conDatos()
+      close()
+    }
+    ayuda.runMigrationsAndValidate(3, MIGRACIONES.toList()).close()
+    ayuda.runMigrationsAndValidate(4, MIGRACIONES.toList()).close()
+    revisar()
+    val base = Room.databaseBuilder<BaseTonada>(archivo.toString()).abrir(BundledSQLiteDriver())
+    try {
+      assertEquals(listOf("b" to 0L, "a" to 1L), base.listas().puestos().first().map { it.cancionId to it.agregada })
+      assertTrue(base.cuenta().enCuenta().isEmpty())
+    } finally {
+      base.close()
+    }
+  }
+
+  @Test
   fun `desde la primera version tampoco`() = runTest {
     ayuda.createDatabase(1).apply {
       conDatos()
