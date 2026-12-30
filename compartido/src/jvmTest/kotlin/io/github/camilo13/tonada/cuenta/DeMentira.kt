@@ -101,14 +101,14 @@ class AlmacenDeMentira : Almacen {
     return archivos.getValue(g.ref).contenido.utf8()
   }
 
-  override suspend fun escribirCuaderno(aparato: String, anterior: Guardado?, texto: String): Guardado {
+  override suspend fun escribirCuaderno(aparato: Aparato, anterior: Guardado?, texto: String): Guardado {
     internet()
-    return poner(Clase.CUADERNO, aparato, "$aparato.json", texto.encodeUtf8(), anterior?.ref ?: "r${++numero}")
+    return poner(Clase.CUADERNO, aparato.id, "${aparato.id}.json", texto.encodeUtf8(), anterior?.ref ?: "r${++numero}")
   }
 }
 
 /** Un celular o un computador entero: su música en un disco de mentira y su base en la memoria. */
-class AparatoDeMentira(val nombre: String, val almacen: AlmacenDeMentira, private val reloj: Reloj) : MusicaDelAparato, ArchivosDelAparato {
+class AparatoDeMentira(val nombre: String, private val nube: Almacen, private val reloj: Reloj) : MusicaDelAparato, ArchivosDelAparato {
   val disco = FakeFileSystem()
   private val alcance = CoroutineScope(Dispatchers.Default)
   private val base = Room.inMemoryDatabaseBuilder<BaseTonada>().abrir(BundledSQLiteDriver())
@@ -129,10 +129,10 @@ class AparatoDeMentira(val nombre: String, val almacen: AlmacenDeMentira, privat
     biblioteca.sincronizar()
   }
 
-  suspend fun sincronizar(): Balance = sincronizador.sincronizar(almacen, reglas) {}
+  suspend fun sincronizar(): Balance = sincronizador.sincronizar(nube, reglas) {}
 
   /** Hasta que el internet aguante. Devuelve cuántas veces lo intentó. */
-  suspend fun insistir(cortarEn: () -> Int): Int {
+  suspend fun insistir(almacen: AlmacenDeMentira, cortarEn: () -> Int): Int {
     var intentos = 0
     while (true) {
       almacen.cortarEn = cortarEn()

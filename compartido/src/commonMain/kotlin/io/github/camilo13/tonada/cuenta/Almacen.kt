@@ -27,7 +27,7 @@ interface Almacen {
   suspend fun leerCuaderno(g: Guardado): String
 
   /** Reemplaza el cuaderno de [aparato]; [anterior] es el que ya había. */
-  suspend fun escribirCuaderno(aparato: String, anterior: Guardado?, texto: String): Guardado
+  suspend fun escribirCuaderno(aparato: Aparato, anterior: Guardado?, texto: String): Guardado
 }
 
 enum class Clase {
@@ -53,6 +53,8 @@ class PorSubir(val id: String, val nombre: String, val huella: String, val taman
 /** Por qué no se pudo, para decírselo a la persona y saber si vale la pena repetir. */
 enum class Motivo(val seRepiteSolo: Boolean) {
   SIN_INTERNET(true),
+  /** Hay internet, pero es de datos móviles y se eligió no gastarlos. */
+  SIN_WIFI(true),
   /** El almacén pidió ir más despacio, o está fallando. */
   ESPERAR(true),
   /** Se quitó el permiso o venció: hay que volver a entrar. */

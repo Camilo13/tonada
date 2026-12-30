@@ -160,7 +160,7 @@ class Sincronizador(
       val hoja = Hoja(FORMATO, aparato, unido)
       if (hoja != dice) {
         val texto = JSON.encodeToString(hoja)
-        val escrito = almacen.escribirCuaderno(aparato.id, mio, texto)
+        val escrito = almacen.escribirCuaderno(aparato, mio, texto)
         disco.write(copiaDe(escrito)) { writeUtf8(texto) }
         mio = escrito
         dice = hoja
