@@ -27,8 +27,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,9 +43,26 @@ import androidx.compose.ui.unit.sp
 import io.github.camilo13.tonada.datos.Apariencia
 import io.github.camilo13.tonada.datos.Vista
 import io.github.camilo13.tonada.pc.TonadaPc
+import io.github.camilo13.tonada.ui.Entrada
 import io.github.camilo13.tonada.ui.Iconos
 import io.github.camilo13.tonada.ui.Logo
+import io.github.camilo13.tonada.ui.TemaTonada
 import io.github.camilo13.tonada.ui.colorAcentoTexto
+
+/** Lo que hay en la ventana: la entrada con el logo, igual que en el celular, y detrás la app. */
+@Composable
+fun Aplicacion(tonada: TonadaPc) {
+  val apariencia by tonada.preferencias.apariencia.collectAsState(null)
+  val vista by tonada.biblioteca.vista.collectAsState()
+  var entrada by remember { mutableStateOf(true) }
+  Box(Modifier.fillMaxSize()) {
+    // Hasta leer los ajustes (un instante) no se dibuja, para no mostrar otro color.
+    apariencia?.let { a -> TemaTonada(a) { Ventana(tonada, a) } }
+    if (entrada) {
+      Entrada(acento = apariencia?.let { Color(it.acento.oscuro) }, listo = apariencia != null && vista != null) { entrada = false }
+    }
+  }
+}
 
 /** La ventana entera: a la izquierda a dónde ir, en el centro la página y abajo lo que suena. */
 @Composable

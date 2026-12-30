@@ -1,8 +1,7 @@
 package io.github.camilo13.tonada.pc
 
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -10,9 +9,9 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import io.github.camilo13.tonada.pc.audio.leerEtiquetas
-import io.github.camilo13.tonada.pc.ui.Ventana
+import io.github.camilo13.tonada.pc.ui.Aplicacion
 import io.github.camilo13.tonada.pc.ui.iconoDeVentana
-import io.github.camilo13.tonada.ui.TemaTonada
+import io.github.camilo13.tonada.ui.FONDO_ENTRADA
 import java.awt.Dimension
 import javax.swing.JOptionPane
 import kotlin.io.path.ExperimentalPathApi
@@ -33,7 +32,6 @@ fun main(args: Array<String>) {
   val tonada = TonadaPc()
   tonada.empezar()
   application {
-    val apariencia by tonada.preferencias.apariencia.collectAsState(null)
     val icono = remember { iconoDeVentana() }
     Window(
       onCloseRequest = {
@@ -45,9 +43,12 @@ fun main(args: Array<String>) {
       icon = icono,
       onPreviewKeyEvent = { tonada.teclado(it) },
     ) {
-      window.minimumSize = Dimension(760, 520)
-      // Hasta leer los ajustes (un instante) no se dibuja, para no mostrar otro color.
-      apariencia?.let { a -> TemaTonada(a) { Ventana(tonada, a) } }
+      remember {
+        window.minimumSize = Dimension(760, 520)
+        // Mientras se dibuja el primer cuadro: el fondo de la entrada, y no un destello blanco.
+        window.background = java.awt.Color(FONDO_ENTRADA.toArgb())
+      }
+      Aplicacion(tonada)
     }
   }
 }

@@ -107,12 +107,12 @@ fun Logo(color: Color, modifier: Modifier = Modifier) {
 }
 
 /** El fondo y el color del logo de la pantalla con que abre Android (res/values/colores.xml). */
-private val FONDO_ENTRADA = Color(0xFF0F1115)
+val FONDO_ENTRADA = Color(0xFF0F1115)
 private val BLANCO_ENTRADA = Color(0xFFF2F4F8)
 
 /**
- * La entrada, como la de Spotify: Android muestra el logo blanco mientras arranca la app y aquí
- * sigue el mismo logo, en el mismo lugar. Cuando llega el color elegido, el logo se pinta de ese
+ * La entrada, como la de Spotify, en el celular y en el computador. Android muestra el logo blanco
+ * mientras arranca la app y aquí sigue el mismo logo, en el mismo lugar. Cuando llega el color elegido, el logo se pinta de ese
  * color mientras las ondas y el sol laten una vez, y se va cuando la música está lista (nunca
  * antes de que termine el latido), o a los 2,5 s pase lo que pase. [acento] es null mientras se
  * leen los ajustes.
