@@ -34,7 +34,10 @@ dependencies {
 compose.desktop {
   application {
     mainClass = "io.github.camilo13.tonada.pc.MainKt"
-    jvmArgs += listOf("-Dtonada.version=$nombreVersion", "--enable-native-access=ALL-UNNAMED", "-Xmx512m", "-XX:+UseSerialGC")
+    jvmArgs += listOf("-Dtonada.version=$nombreVersion", "--enable-native-access=ALL-UNNAMED")
+    // Para un computador viejo: Java aparta mucha memoria de entrada si no se le dice que empiece
+    // con poca, y optimizar a fondo no le sirve a una ventana (el sonido lo hace FFmpeg).
+    jvmArgs += listOf("-Xms32m", "-Xmx512m", "-XX:+UseSerialGC", "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=20", "-XX:TieredStopAtLevel=1")
     nativeDistributions {
       // En Linux no hay un paquete que sirva en todos: va la carpeta armada con pc/instalar.sh.
       targetFormats(TargetFormat.Msi)

@@ -25,6 +25,7 @@ Guarda sus cosas en `~/.local/share/tonada` (Linux) o `%LOCALAPPDATA%\Tonada` (W
 | --- | --- |
 | `Main.kt`, `TonadaPc.kt` | Abre la ventana y arma las piezas: la base, la biblioteca y el reproductor |
 | `CarpetaDeMusica.kt` | Lee la carpeta, con las etiquetas de cada archivo, y vigila los cambios |
+| `LoYaLeido.kt` | Recuerda lo que decía cada archivo, para no abrirlos todos cada vez |
 | `Reproductor.kt` | La cola, los modos, el apagado y los conteos, con las reglas de `compartido/` |
 | `audio/Motor.kt` | El hilo que hace sonar una canción a la vez |
 | `audio/Decodificador.kt`, `audio/AudioAbierto.kt` | FFmpeg: abre el archivo, lo vuelve sonido y lee etiquetas y carátula |
@@ -45,6 +46,9 @@ JAVA_HOME=~/.local/share/jdk/21 ANDROID_HOME=~/Android/Sdk ./gradlew :pc:test
 No suena nada ni se abre ninguna ventana. Las pruebas del sonido usan tonos de 2 segundos en cada
 formato (`src/test/resources/sonidos`), y `VentanaTest` deja una foto de cada página en
 `build/capturas`. Con `-Ptonada.musica=~/Música` las dibuja con esa música.
+
+`Tonada --comprobar` arranca la app ya armada sin ventana y dice si le falta algo: GitHub lo corre en
+Linux y en Windows.
 
 ## Los instaladores
 

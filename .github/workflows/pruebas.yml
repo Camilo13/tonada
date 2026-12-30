@@ -52,3 +52,11 @@ jobs:
       - name: Probar
         shell: bash
         run: ./gradlew --no-daemon ${{ matrix.tareas }}
+
+      # Las pruebas corren con el Java de aquí; esto arranca la app con el que lleva adentro.
+      - name: Arrancar la app de PC ya armada
+        if: startsWith(matrix.nombre, 'PC')
+        shell: bash
+        run: |
+          app=pc/build/compose/binaries/main/app/Tonada
+          if [[ "$RUNNER_OS" == Windows ]]; then "$app/Tonada.exe" --comprobar; else "$app/bin/Tonada" --comprobar; fi
