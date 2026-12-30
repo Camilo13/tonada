@@ -1,15 +1,12 @@
 package io.github.camilo13.tonada.datos
 
-import android.content.Context
-import android.database.ContentObserver
-import android.provider.MediaStore
-import android.util.Log
+import io.github.camilo13.tonada.reglas.ahoraMs
+import kotlin.concurrent.Volatile
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -17,8 +14,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-import java.util.UUID
 
 /**
  * Todo lo que muestran las pantallas, ya agrupado y ordenado, de una sola vez. Se arma en
@@ -39,7 +34,7 @@ class Vista(
   private val porId: Map<String, Cancion> = canciones.associateBy { it.id }
 
   /** Por su número de MediaStore (colas guardadas por la Etapa 1, y lo que manden otras apps). */
-  private val porNumero: Map<Long, Cancion> by lazy { canciones.mapNotNull { c -> c.mediaStoreId?.let { it to c } }.toMap() }
+  private val porNumero: Map<Long, Cancion> by lazy { canciones.mapNotNull { c -> c.numero?.let { it to c } }.toMap() }
 
   fun cancion(id: String): Cancion? = porId[id]
 
@@ -50,7 +45,7 @@ class Vista(
 
   companion object {
     fun armar(todas: List<Cancion>, listas: List<Lista>, puestos: List<ListaCancion>): Vista {
-      val oibles = recienAgregadas(todas.filter { it.disponible && it.mediaStoreId != null })
+      val oibles = recienAgregadas(todas.filter { it.disponible })
       val porId = oibles.associateBy { it.id }
       val deLista = puestos.groupBy { it.listaId }
       return Vista(
@@ -72,12 +67,11 @@ class Vista(
 }
 
 /**
- * La biblioteca de Tonada: lo que Android ya tiene indexado (WhatsApp, Bluetooth, Snaptube,
- * Descargas, la tarjeta SD), sin elegir carpetas y sin copiar nada, más lo propio de Tonada
+ * La biblioteca de Tonada: la música del aparato, sin copiar nada, más lo propio de Tonada
  * (♥, conteos, listas) guardado en la base. Suena desde el archivo original.
  */
 class Biblioteca(
-  private val contexto: Context,
+  private val musica: MusicaDelAparato,
   private val base: BaseTonada,
   alcance: CoroutineScope,
 ) {
@@ -97,23 +91,15 @@ class Biblioteca(
   suspend fun vistaLista(): Vista = vista.value ?: vista.first { it != null }!!
 
   /**
-   * Pone la base al día con lo que hay hoy en el celular. Se llama al abrir la app: así
+   * Pone la base al día con la música que hay hoy en el aparato. Se llama al abrir la app: así
    * aparece la música nueva y se marcan las que ya no están. Nunca borra ♥, conteos ni listas.
    */
   suspend fun sincronizar() =
     sincronizando.withLock {
-      withContext(Dispatchers.IO) {
-        val archivos =
-          try {
-            leerMediaStore(contexto)
-          } catch (e: SecurityException) {
-            Log.w(TAG, "Sin permiso para leer la música", e)
-            return@withContext
-          }
-        val fusion = fusionar(canciones.todasAhora(), archivos) { UUID.randomUUID().toString() }
-        if (!fusion.vacia) canciones.sincronizar(fusion.antes, fusion.despues)
-        sincronizada = true
-      }
+      val archivos = musica.leer() ?: return@withLock
+      val fusion = fusionar(canciones.todasAhora(), archivos, ::nuevoId)
+      if (!fusion.vacia) canciones.sincronizar(fusion.antes, fusion.despues)
+      sincronizada = true
     }
 
   /**
@@ -125,17 +111,8 @@ class Biblioteca(
   /** La fila [id] ahora es el archivo [numero]. Solo dentro de [sinSincronizar]. */
   suspend fun apuntar(id: String, numero: Long, ruta: String, nombre: String, tamano: Long) = canciones.apuntar(id, numero, ruta, nombre, tamano)
 
-  /** Avisa cuando Android cambia algo de la música del celular (llegó o se borró una canción). */
-  fun cambios(): Flow<Unit> = callbackFlow {
-    val observador =
-      object : ContentObserver(null) {
-        override fun onChange(selfChange: Boolean) {
-          trySend(Unit)
-        }
-      }
-    contexto.contentResolver.registerContentObserver(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, true, observador)
-    awaitClose { contexto.contentResolver.unregisterContentObserver(observador) }
-  }
+  /** Avisa cuando cambia algo de la música del aparato (llegó o se borró una canción). */
+  fun cambios(): Flow<Unit> = musica.cambios()
 
   /**
    * Todas las canciones, leídas de la base. Justo después de [sincronizar] la [vista] todavía no
@@ -161,11 +138,11 @@ class Biblioteca(
   /** Marca o desmarca el ♥. Devuelve cómo quedó. */
   suspend fun alternarFavorita(id: String): Boolean {
     val ahora = !(cancion(id)?.favorita ?: return false)
-    canciones.ponerFavorita(id, ahora, if (ahora) System.currentTimeMillis() else 0)
+    canciones.ponerFavorita(id, ahora, if (ahora) ahoraMs() else 0)
     return ahora
   }
 
-  suspend fun registrarReproduccion(id: String) = canciones.registrarReproduccion(id, System.currentTimeMillis())
+  suspend fun registrarReproduccion(id: String) = canciones.registrarReproduccion(id, ahoraMs())
 
   /** «Cambiar nombre o artista». Desde ahí el nombre es el de la persona, no el del archivo. */
   suspend fun editarCancion(id: String, titulo: String, artista: String, album: String?) =
@@ -173,7 +150,7 @@ class Biblioteca(
 
   // ---------- Listas ----------
 
-  suspend fun crearLista(nombre: String): Lista = Lista(UUID.randomUUID().toString(), nombre, System.currentTimeMillis()).also { listas.crear(it) }
+  suspend fun crearLista(nombre: String): Lista = Lista(nuevoId(), nombre, ahoraMs()).also { listas.crear(it) }
 
   suspend fun renombrarLista(id: String, nombre: String) = listas.renombrar(id, nombre)
 
@@ -184,8 +161,7 @@ class Biblioteca(
   suspend fun agregarALista(id: String, ids: List<String>): Int = listas.agregar(id, ids)
 
   suspend fun quitarDeLista(id: String, cancionId: String) = listas.quitar(id, cancionId)
-
-  private companion object {
-    const val TAG = "Biblioteca"
-  }
 }
+
+/** Un id propio de Tonada, que no se repite en ningún aparato. */
+private fun nuevoId(): String = Uuid.random().toString()

@@ -2,8 +2,6 @@ plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
-  alias(libs.plugins.ksp)
-  alias(libs.plugins.room3)
 }
 
 // En GitHub Actions llegan por -PcodigoVersion=… y -PnombreVersion=…; en el computador, los de abajo.
@@ -62,12 +60,6 @@ android {
   }
 }
 
-// El esquema de la base queda en app/schemas (va a git): así cada cambio de versión se puede
-// revisar y probar su migración, y nunca se pierden los datos de una versión a otra.
-room3 {
-  schemaDirectory("$projectDir/schemas")
-}
-
 // Los tipos de compartido/ no pasan por el compilador de Compose, que entonces no sabe que no
 // cambian. Aquí se le dice, para que no redibuje de más.
 composeCompiler {
@@ -91,9 +83,7 @@ dependencies {
   implementation(libs.datastore.preferences)
   implementation(libs.kotlinx.coroutines.guava)
 
-  implementation(libs.room3.runtime)
   implementation(libs.sqlite.framework)
-  ksp(libs.room3.compiler)
 
   implementation(libs.navigation3.runtime)
   implementation(libs.navigation3.ui)

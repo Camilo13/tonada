@@ -149,7 +149,7 @@ private fun Contenido(
   val fondo = MaterialTheme.colorScheme.background
   var color by remember { mutableStateOf(Color.hsl(222f, 0.30f, 0.34f)) }
   val tuya = (c as? Sonando.Tuya)?.cancion
-  LaunchedEffect(c.id, tuya?.mediaStoreId) {
+  LaunchedEffect(c.id, tuya?.numero) {
     color =
       when (c) {
         is Sonando.Tuya -> colorDelReproductor(contexto, c.cancion)

@@ -51,7 +51,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** La carátula que trae el archivo de audio por dentro. */
-data class CaratulaDe(val mediaStoreId: Long)
+data class CaratulaDe(val numero: Long)
 
 /**
  * Saca la carátula del archivo, del tamaño en que se va a mostrar. Desde Android 10 la pide al
@@ -62,7 +62,7 @@ class CaratulaFetcher(private val dato: CaratulaDe, private val opciones: Option
   override suspend fun fetch(): FetchResult {
     val ancho = opciones.size.width.pxOrElse { GRANDE }.coerceIn(1, GRANDE)
     val alto = opciones.size.height.pxOrElse { GRANDE }.coerceIn(1, GRANDE)
-    val imagen = leerCaratula(opciones.context, dato.mediaStoreId, ancho, alto)
+    val imagen = leerCaratula(opciones.context, dato.numero, ancho, alto)
     return ImageFetchResult(image = imagen.asImage(), isSampled = true, dataSource = DataSource.DISK)
   }
 
@@ -71,7 +71,7 @@ class CaratulaFetcher(private val dato: CaratulaDe, private val opciones: Option
   }
 
   class Llave : Keyer<CaratulaDe> {
-    override fun key(data: CaratulaDe, options: Options): String = "caratula:${data.mediaStoreId}"
+    override fun key(data: CaratulaDe, options: Options): String = "caratula:${data.numero}"
   }
 
   private companion object {
@@ -115,7 +115,7 @@ private fun leerCaratula(contexto: Context, n: Long, ancho: Int, alto: Int): Bit
  */
 suspend fun colorDelReproductor(contexto: Context, c: Cancion): Color {
   val promedio =
-    c.mediaStoreId?.let { n -> withContext(Dispatchers.IO) { runCatching { promedioVivo(leerCaratula(contexto, n, 96, 96)) }.getOrNull() } }
+    c.numero?.let { n -> withContext(Dispatchers.IO) { runCatching { promedioVivo(leerCaratula(contexto, n, 96, 96)) }.getOrNull() } }
   return colorDeFondo(promedio, c.album ?: c.artista)
 }
 
@@ -183,7 +183,7 @@ fun Portada(c: Cancion, modifier: Modifier = Modifier, forma: Shape = RoundedCor
   val (fondo, tinta) = colorDe(c.album ?: c.artista, LocalTemaClaro.current)
   Box(modifier.clip(forma).background(fondo), contentAlignment = Alignment.Center) {
     Icon(Iconos.nota, null, Modifier.fillMaxSize(0.42f), tint = tinta)
-    c.mediaStoreId?.let { n ->
+    c.numero?.let { n ->
       AsyncImage(
         model = CaratulaDe(n),
         contentDescription = null,

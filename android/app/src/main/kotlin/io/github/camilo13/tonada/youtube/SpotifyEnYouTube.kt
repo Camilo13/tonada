@@ -43,7 +43,7 @@ class SpotifyEnYouTube(
   suspend fun video(c: CancionDeSpotify): EnInternet? {
     val llave = idDeSpotify(c.id)
     val guardado = ids.de(llave)
-    if (guardado?.video != null) return comoEnInternet(c, guardado.video, null).also { anotar(c, it) }
+    guardado?.video?.let { v -> return comoEnInternet(c, v, null).also { anotar(c, it) } }
     if (guardado != null && reloj() - guardado.buscada in 0 until VOLVER_A_BUSCAR_MS) return null
     if (enPausa()) throw NoSePudo(Motivo.ROBOT)
     val resultados =

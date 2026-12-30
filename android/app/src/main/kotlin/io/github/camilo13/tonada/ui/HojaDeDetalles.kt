@@ -140,7 +140,7 @@ private fun Etiqueta(texto: String) {
 
 /** «160 kbps»: lo que dice el archivo o, si no dice, el promedio por tamaño y duración. */
 private fun calidadDe(contexto: Context, c: Cancion): String? {
-  val numero = c.mediaStoreId ?: return null
+  val numero = c.numero ?: return null
   val dicho =
     try {
       MediaMetadataRetriever().run {
@@ -160,7 +160,7 @@ private fun calidadDe(contexto: Context, c: Cancion): String? {
 
 /** El enlace del video si la bajó Tonada de YouTube: va en la etiqueta PURL del .opus. */
 private fun videoDe(contexto: Context, c: Cancion): String? {
-  val numero = c.mediaStoreId ?: return null
+  val numero = c.numero ?: return null
   if (!c.nombreArchivo.endsWith(".opus", ignoreCase = true)) return null
   val purl =
     try {

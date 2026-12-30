@@ -261,7 +261,7 @@ Con internet, Buscar trae debajo de lo tuyo **En internet**: canciones de YouTub
 
 | Carpeta | Qué tiene |
 | --- | --- |
-| `../compartido` | Lo que servirá también en PC y iPhone (ver [ARQUITECTURA.md](../ARQUITECTURA.md)): por ahora todas las reglas (`reglas/`), en Kotlin y con pruebas: modos, orden, textos, enlaces, avisos. |
+| `../compartido` | Lo que servirá también en PC y iPhone (ver [ARQUITECTURA.md](../ARQUITECTURA.md)): las reglas (`reglas/`: modos, orden, textos, enlaces, avisos) y la biblioteca con su base (`datos/`), en Kotlin y con pruebas. |
 | `…/datos` | La base (Room), la lectura de MediaStore, las consultas de la biblioteca, dónde iba y si hay versión nueva. |
 | `…/reproductor` | El servicio que suena aunque se cierre la pantalla (Media3), sus botones y el conteo. |
 | `…/importar` | Lo que llega por Compartir y Abrir con: revisarlo, guardarlo en Música/Tonada y avisar. |
@@ -269,7 +269,7 @@ Con internet, Buscar trae debajo de lo tuyo **En internet**: canciones de YouTub
 | `…/avisos` | Las notificaciones: sus canales, el permiso y los botones (*Escuchar*, *Bajarla igual*, *Instalar*). |
 | `…/actualizar` | Revisar una vez al día, bajar la versión nueva con Wi-Fi y abrir el instalador. |
 | `…/ui` | Las pantallas (Compose + Navigation 3), las carátulas, los íconos y los colores. |
-| `app/schemas` | El esquema de cada versión de la base, para revisar y probar sus migraciones. |
+| `../compartido/schemas` | El esquema de cada versión de la base, para revisar y probar sus migraciones. |
 | `herramientas` | El script que mide si aguanta. |
 
 ## Compilar e instalar por cable

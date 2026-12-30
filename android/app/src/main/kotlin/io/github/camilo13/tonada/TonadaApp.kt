@@ -2,6 +2,8 @@ package io.github.camilo13.tonada
 
 import android.app.Application
 import android.content.Context
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -11,9 +13,11 @@ import io.github.camilo13.tonada.avisos.Avisos
 import io.github.camilo13.tonada.datos.BaseTonada
 import io.github.camilo13.tonada.datos.Biblioteca
 import io.github.camilo13.tonada.datos.EnYouTube
+import io.github.camilo13.tonada.datos.MusicaDelCelular
 import io.github.camilo13.tonada.datos.Papelera
 import io.github.camilo13.tonada.datos.Preferencias
 import io.github.camilo13.tonada.datos.Versiones
+import io.github.camilo13.tonada.datos.abrir
 import io.github.camilo13.tonada.importar.Importador
 import io.github.camilo13.tonada.inicio.Explorar
 import io.github.camilo13.tonada.inicio.FuentesDeYouTube
@@ -62,9 +66,9 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
     alcance.launch { preferencias.apariencia.collect { acento = it.acento } }
   }
 
-  val base by lazy { BaseTonada.abrir(this) }
+  val base by lazy { Room.databaseBuilder<BaseTonada>(this, "tonada.db").setQueryCoroutineContext(Dispatchers.IO).abrir(AndroidSQLiteDriver()) }
   val preferencias by lazy { Preferencias(this) }
-  val biblioteca by lazy { Biblioteca(this, base, alcance) }
+  val biblioteca by lazy { Biblioteca(MusicaDelCelular(this), base, alcance) }
   val papelera by lazy { Papelera(this, biblioteca) }
   val avisos by lazy { Avisos(this).also { it.crearCanales() } }
   val importador by lazy { Importador(this, biblioteca, preferencias, alcance, avisos) }

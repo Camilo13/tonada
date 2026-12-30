@@ -128,7 +128,7 @@ private val CARATULAS: Uri = "content://media/external/audio/albumart".toUri()
 fun Cancion.comoItem(): MediaItem =
   MediaItem.Builder()
     .setMediaId(id)
-    .setUri(uriDe(requireNotNull(mediaStoreId) { "La canción $id no tiene archivo" }))
+    .setUri(uriDe(requireNotNull(numero) { "La canción $id no tiene archivo" }))
     .setMediaMetadata(
       MediaMetadata.Builder()
         .setTitle(titulo)

@@ -20,7 +20,7 @@ fun otraVersion(nombre: String, artistas: List<String>, duracionMs: Long, tuyas:
   if (suyos.isEmpty() || duracionMs <= 0) return null
   fun deSusArtistas(t: Cancion) = suyos.any { a -> nombra(t.artista, a) || nombra(t.titulo, a) }
   return tuyas
-    .filter { it.disponible && it.mediaStoreId != null && kotlin.math.abs(it.duracionMs - duracionMs) <= OTRA_VERSION_MS }
+    .filter { it.disponible && kotlin.math.abs(it.duracionMs - duracionMs) <= OTRA_VERSION_MS }
     .filter { deSusArtistas(it) && mismoNombre(titulo, it.titulo) }
     .minByOrNull { kotlin.math.abs(it.duracionMs - duracionMs) }
 }

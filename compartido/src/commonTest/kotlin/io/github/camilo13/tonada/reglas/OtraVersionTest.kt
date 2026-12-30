@@ -2,9 +2,9 @@ package io.github.camilo13.tonada.reglas
 
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.youtube.CancionDeSpotify
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.Test
 
 class OtraVersionTest {
   private fun tuya(id: String, titulo: String, artista: String, ms: Long) =

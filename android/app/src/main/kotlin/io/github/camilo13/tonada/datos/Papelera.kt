@@ -86,7 +86,7 @@ class Papelera(private val contexto: Context, private val biblioteca: Biblioteca
   /** Primero la copia, para no perder nada aunque falle lo que sigue. */
   suspend fun copiar(c: Cancion): Copiado =
     withContext(Dispatchers.IO) {
-      val numero = c.mediaStoreId ?: return@withContext Copiado.NoSePudo
+      val numero = c.numero ?: return@withContext Copiado.NoSePudo
       if (!hayEspacioPara(c.tamano)) return@withContext Copiado.SinEspacio
       val carpeta = File(raiz, c.id)
       carpeta.deleteRecursively()
@@ -106,7 +106,7 @@ class Papelera(private val contexto: Context, private val biblioteca: Biblioteca
     }
 
   /** Para eliminarla del todo, sin copia (no había espacio y la persona dijo que sí). */
-  fun sinCopia(c: Cancion): Copia? = c.mediaStoreId?.let { Copia(c, it, null, "") }
+  fun sinCopia(c: Cancion): Copia? = c.numero?.let { Copia(c, it, null, "") }
 
   /** Borra el archivo del celular. Si no es de Tonada, Android pide permiso. */
   suspend fun borrar(copia: Copia): Borrado =

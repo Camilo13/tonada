@@ -398,7 +398,7 @@ class Importador(
         }
       }
     val numeros = pasos.filterIsInstance<Paso.Guardada>().map { it.numero }.toSet()
-    val nuevas = if (numeros.isNotEmpty() && leer) alDia().filter { it.mediaStoreId in numeros }.associateBy { it.mediaStoreId } else emptyMap()
+    val nuevas = if (numeros.isNotEmpty() && leer) alDia().filter { it.numero in numeros }.associateBy { it.numero } else emptyMap()
     val llegadas =
       pasos.ifEmpty { listOf(Paso.Otra(Llegada.NoLlego)) }.map {
         when (it) {
@@ -470,7 +470,7 @@ class Importador(
         when (r) {
           is Resultado.Guardada -> {
             guardadasAhora.value = guardadasAhora.value + llave
-            val nueva = if (leer) alDia().firstOrNull { it.mediaStoreId == r.numero } else null
+            val nueva = if (leer) alDia().firstOrNull { it.numero == r.numero } else null
             if (lista != null && nueva != null) agregarALista(lista, nueva)
             val aviso = avisoDeLlegada(listOf(Llegada.Nueva(nueva?.titulo ?: r.titulo)))
             Evento.Listo(aviso.texto, aviso.ms, nueva, false)
