@@ -4,6 +4,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
   alias(libs.plugins.kotlin.multiplatform)
   alias(libs.plugins.android.multiplatform.library)
+  alias(libs.plugins.compose.compiler)
   alias(libs.plugins.ksp)
   alias(libs.plugins.room3)
 }
@@ -46,8 +47,12 @@ kotlin {
   sourceSets {
     commonMain.dependencies {
       api(libs.room3.runtime)
+      api(libs.datastore.preferences.core)
       api(libs.kotlinx.coroutines.core)
-      implementation(libs.kotlinx.datetime)
+      api(libs.compose.runtime)
+      implementation(libs.compose.foundation)
+      implementation(libs.compose.material3)
+      api(libs.kotlinx.datetime)
     }
     commonTest.dependencies { implementation(libs.kotlin.test) }
     jvmTest.dependencies {

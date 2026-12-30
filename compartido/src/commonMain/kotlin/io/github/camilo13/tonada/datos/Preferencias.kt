@@ -1,13 +1,12 @@
 package io.github.camilo13.tonada.datos
 
-import android.content.Context
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import io.github.camilo13.tonada.reglas.Acento
 import io.github.camilo13.tonada.reglas.EnFila
 import io.github.camilo13.tonada.reglas.Modo
@@ -18,14 +17,10 @@ import io.github.camilo13.tonada.reglas.enLineaDeTexto
 import io.github.camilo13.tonada.reglas.filaComoTexto
 import io.github.camilo13.tonada.reglas.filaDeTexto
 import io.github.camilo13.tonada.youtube.EnInternet
-import io.github.camilo13.tonada.youtube.EstadoDeGuardia
-import io.github.camilo13.tonada.youtube.Guardia
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-
-private val Context.almacen by preferencesDataStore(name = "tonada")
 
 /**
  * Dónde iba la música: para seguir ahí al abrir de nuevo o al reanudar desde el panel. La cola
@@ -48,18 +43,18 @@ data class Apariencia(
 data class AjustesEnLinea(val conDatos: Boolean = true, val avisado: Boolean = false, val inicio: Boolean = true)
 
 /** Lo que no va en la base: dónde iba y cómo se ve. Las canciones, ♥, conteos y listas viven en Room. */
-class Preferencias(private val contexto: Context) {
+class Preferencias(private val almacen: DataStore<Preferences>) {
   val apariencia: Flow<Apariencia> =
-    contexto.almacen.data
+    almacen.data
       .map { Apariencia(Tema.leer(it[TEMA]), Acento.leer(it[ACENTO]), TamanoLetra.leer(it[LETRA])) }
       .distinctUntilChanged()
 
   val ajustesEnLinea: Flow<AjustesEnLinea> =
-    contexto.almacen.data.map { AjustesEnLinea(it[EN_LINEA_CON_DATOS] ?: true, it[AVISO_DE_DATOS] == true, it[INICIO_CON_INTERNET] ?: true) }.distinctUntilChanged()
+    almacen.data.map { AjustesEnLinea(it[EN_LINEA_CON_DATOS] ?: true, it[AVISO_DE_DATOS] == true, it[INICIO_CON_INTERNET] ?: true) }.distinctUntilChanged()
 
   /** Elegirlo (en Ajustes o en el aviso) cuenta como avisado: ahí mismo dice cuánto gasta. */
   suspend fun ponerEnLineaConDatos(si: Boolean) {
-    contexto.almacen.edit {
+    almacen.edit {
       it[EN_LINEA_CON_DATOS] = si
       it[AVISO_DE_DATOS] = true
     }
@@ -76,38 +71,48 @@ class Preferencias(private val contexto: Context) {
   suspend fun ponerLetra(l: TamanoLetra) = poner(LETRA, l.clave)
 
   /** Si ya se pidió el permiso de avisos al abrir (se pide una sola vez; después, en Ajustes). */
-  suspend fun pidioAvisos(): Boolean = contexto.almacen.data.first()[PIDIO_AVISOS] == true
+  suspend fun pidioAvisos(): Boolean = almacen.data.first()[PIDIO_AVISOS] == true
 
   suspend fun marcarPidioAvisos() = poner(PIDIO_AVISOS, true)
 
   /** La última notificación de versión que se mostró («2.3:lista»): no se repite. */
-  suspend fun versionAvisada(): String? = contexto.almacen.data.first()[VERSION_AVISADA]
+  suspend fun versionAvisada(): String? = almacen.data.first()[VERSION_AVISADA]
 
   suspend fun marcarVersionAvisada(marca: String) = poner(VERSION_AVISADA, marca)
 
   /** Una versión cuya APK no era una actualización de esta app: no se vuelve a bajar. */
-  suspend fun versionRechazada(): String? = contexto.almacen.data.first()[VERSION_RECHAZADA]
+  suspend fun versionRechazada(): String? = almacen.data.first()[VERSION_RECHAZADA]
 
   suspend fun rechazarVersion(version: String) = poner(VERSION_RECHAZADA, version)
 
   /** Lo que espera para bajar desde Buscar: si HiOS cierra Tonada a la mitad, sigue al abrir. */
   suspend fun guardarFila(fila: List<EnFila>) {
-    contexto.almacen.edit { if (fila.isEmpty()) it.remove(FILA) else it[FILA] = filaComoTexto(fila) }
+    almacen.edit { if (fila.isEmpty()) it.remove(FILA) else it[FILA] = filaComoTexto(fila) }
   }
 
-  suspend fun leerFila(): List<EnFila> = filaDeTexto(contexto.almacen.data.first()[FILA])
+  suspend fun leerFila(): List<EnFila> = filaDeTexto(almacen.data.first()[FILA])
 
-  /** La pausa que pidió YouTube: sigue aunque Android cierre Tonada. */
-  suspend fun guardarGuardia(e: EstadoDeGuardia) = poner(GUARDIA, Guardia.comoTexto(e))
+  /** La pausa que pidió YouTube, como la escribe Guardia: sigue aunque se cierre Tonada. */
+  suspend fun guardarGuardia(texto: String) = poner(GUARDIA, texto)
 
-  suspend fun leerGuardia(): EstadoDeGuardia = Guardia.deTexto(contexto.almacen.data.first()[GUARDIA])
+  suspend fun leerGuardia(): String? = almacen.data.first()[GUARDIA]
+
+  /** El volumen de Tonada en el computador, de 0 a 100. En el celular es el del celular. */
+  suspend fun guardarVolumen(volumen: Int) = poner(VOLUMEN, volumen.coerceIn(0, 100))
+
+  suspend fun leerVolumen(): Int = (almacen.data.first()[VOLUMEN] ?: 100).coerceIn(0, 100)
+
+  /** La carpeta de la música en el computador, o null si es la del sistema. */
+  val carpeta: Flow<String?> = almacen.data.map { it[CARPETA] }.distinctUntilChanged()
+
+  suspend fun ponerCarpeta(ruta: String) = poner(CARPETA, ruta)
 
   private suspend fun <T> poner(llave: Preferences.Key<T>, valor: T) {
-    contexto.almacen.edit { it[llave] = valor }
+    almacen.edit { it[llave] = valor }
   }
 
   suspend fun guardarDondeIba(d: DondeIba) {
-    contexto.almacen.edit { p ->
+    almacen.edit { p ->
       p[COLA] = d.cola.joinToString(",")
       p[INDICE] = d.indice
       p[POSICION] = d.posicionMs
@@ -117,7 +122,7 @@ class Preferencias(private val contexto: Context) {
   }
 
   suspend fun leerDondeIba(): DondeIba? {
-    val p = contexto.almacen.data.first()
+    val p = almacen.data.first()
     val cola = p[COLA]?.split(',')?.filter { it.isNotBlank() }.orEmpty()
     if (cola.isEmpty()) return null
     return DondeIba(
@@ -146,5 +151,7 @@ class Preferencias(private val contexto: Context) {
     val AVISO_DE_DATOS = booleanPreferencesKey("aviso_de_datos")
     val INICIO_CON_INTERNET = booleanPreferencesKey("inicio_con_internet")
     val GUARDIA = stringPreferencesKey("guardia_de_youtube")
+    val VOLUMEN = intPreferencesKey("volumen")
+    val CARPETA = stringPreferencesKey("carpeta_de_musica")
   }
 }

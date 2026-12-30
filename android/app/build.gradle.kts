@@ -60,12 +60,6 @@ android {
   }
 }
 
-// Los tipos de compartido/ no pasan por el compilador de Compose, que entonces no sabe que no
-// cambian. Aquí se le dice, para que no redibuje de más.
-composeCompiler {
-  stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-estables.conf"))
-}
-
 dependencies {
   implementation(project(":compartido"))
 
