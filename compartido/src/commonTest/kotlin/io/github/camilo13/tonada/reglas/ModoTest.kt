@@ -1,11 +1,11 @@
 package io.github.camilo13.tonada.reglas
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.Test
 
 class ModoTest {
   @Test
-  fun `el boton recorre en orden, aleatorio y repetir esta`() {
+  fun `el boton recorre en orden y aleatorio y repetir esta`() {
     assertEquals(Modo.ALEATORIO, Modo.EN_ORDEN.siguienteEnBoton())
     assertEquals(Modo.REPETIR_UNA, Modo.ALEATORIO.siguienteEnBoton())
     assertEquals(Modo.EN_ORDEN, Modo.REPETIR_UNA.siguienteEnBoton())

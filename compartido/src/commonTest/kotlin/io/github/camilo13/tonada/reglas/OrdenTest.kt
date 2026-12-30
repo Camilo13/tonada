@@ -1,11 +1,12 @@
 package io.github.camilo13.tonada.reglas
 
 import kotlin.random.Random
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
+import kotlin.test.Test
 
 class OrdenTest {
   @Test
@@ -23,7 +24,7 @@ class OrdenTest {
   fun `de verdad mezcla`() {
     val n = 30
     val distintos = (0 until 20).map { ordenQueEmpiezaPor(0, n, Random(it)).toList() }.toSet()
-    assertTrue("Salieron ${distintos.size} órdenes distintos de 20", distintos.size > 15)
+    assertTrue(distintos.size > 15, "Salieron ${distintos.size} órdenes distintos de 20")
     assertNotEquals((0 until n).toList(), ordenQueEmpiezaPor(0, n, Random(7)).toList())
   }
 
@@ -32,14 +33,14 @@ class OrdenTest {
     assertEquals(listOf(0), ordenQueEmpiezaPor(0, 1).toList())
   }
 
-  @Test(expected = IllegalArgumentException::class)
+  @Test
   fun `la cola vacia no se mezcla`() {
-    ordenQueEmpiezaPor(0, 0)
+    assertFailsWith<IllegalArgumentException> { ordenQueEmpiezaPor(0, 0) }
   }
 
-  @Test(expected = IllegalArgumentException::class)
+  @Test
   fun `la primera tiene que estar en la cola`() {
-    ordenQueEmpiezaPor(5, 3)
+    assertFailsWith<IllegalArgumentException> { ordenQueEmpiezaPor(5, 3) }
   }
 
   @Test

@@ -1,5 +1,7 @@
 package io.github.camilo13.tonada.reglas
 
+import kotlin.math.pow
+
 /** El modo de la pantalla (Ajustes → Modo). */
 enum class Tema(val clave: String, val nombre: String, val ayuda: String) {
   OSCURO("oscuro", "Oscuro", "Gasta menos batería"),
@@ -75,7 +77,7 @@ const val FONDO_CLARO = 0xFFF4F5F7
 fun contraste(a: Long, b: Long): Double {
   fun canal(c: Long, corrimiento: Int): Double {
     val x = ((c shr corrimiento) and 0xFF) / 255.0
-    return if (x <= 0.03928) x / 12.92 else Math.pow((x + 0.055) / 1.055, 2.4)
+    return if (x <= 0.03928) x / 12.92 else ((x + 0.055) / 1.055).pow(2.4)
   }
   fun luz(c: Long) = 0.2126 * canal(c, 16) + 0.7152 * canal(c, 8) + 0.0722 * canal(c, 0)
   val (mas, menos) = listOf(luz(a), luz(b)).sortedDescending()

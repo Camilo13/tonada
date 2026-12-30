@@ -37,4 +37,9 @@ dependencyResolutionManagement {
 
 rootProject.name = "Tonada"
 
+// Lo que se escribe una sola vez para todos los aparatos, y la app de cada uno (ver ARQUITECTURA.md).
+include(":compartido")
+
 include(":app")
+
+project(":app").projectDir = file("android/app")
