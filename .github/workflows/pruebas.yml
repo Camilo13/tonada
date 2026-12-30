@@ -1,0 +1,46 @@
+# Prueba cada cambio antes de unirlo: lo compartido, la app de Android y que lo compartido siga
+# compilando para iPhone. No firma ni publica nada: de eso se encarga apk.yml.
+name: Pruebas
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    name: ${{ matrix.nombre }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nombre: Compartido y Android
+            tareas: :compartido:jvmTest :app:testDebugUnitTest
+          - nombre: Lint de Android
+            tareas: :app:lintDebug
+          - nombre: Compila para iPhone
+            tareas: :compartido:compileKotlinIosArm64 :compartido:compileTestKotlinIosArm64
+    steps:
+      - uses: actions/checkout@v7
+
+      # Revisa que el gradle-wrapper.jar del repo sea el oficial de Gradle y no uno cambiado.
+      - uses: gradle/actions/wrapper-validation@v6
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Probar
+        run: ./gradlew --no-daemon ${{ matrix.tareas }}

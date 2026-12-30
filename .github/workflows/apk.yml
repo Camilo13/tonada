@@ -19,9 +19,6 @@ concurrency:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: android
     steps:
       - uses: actions/checkout@v7
 
@@ -54,7 +51,7 @@ jobs:
           chmod +x gradlew
           # AGP 9 solo arma las pruebas de la variante debug; son de Kotlin puro, así que
           # prueban lo mismo que irá en la APK.
-          ./gradlew --no-daemon testDebugUnitTest lintRelease assembleRelease \
+          ./gradlew --no-daemon :compartido:jvmTest :app:testDebugUnitTest :app:lintRelease :app:assembleRelease \
             -PnombreVersion="${{ steps.version.outputs.nombre }}" \
             -PcodigoVersion="${{ steps.version.outputs.codigo }}"
 
@@ -67,7 +64,7 @@ jobs:
         run: |
           echo "$LLAVE" | base64 -d > "$RUNNER_TEMP/tonada.p12"
           BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
-          "$BT/zipalign" -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/alineada.apk"
+          "$BT/zipalign" -p -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/alineada.apk"
           "$BT/apksigner" sign --ks "$RUNNER_TEMP/tonada.p12" --ks-type PKCS12 --ks-key-alias tonada \
             --ks-pass env:CLAVE --key-pass env:CLAVE --out "$GITHUB_WORKSPACE/Tonada.apk" "$RUNNER_TEMP/alineada.apk"
           rm -f "$RUNNER_TEMP/tonada.p12"
@@ -80,7 +77,6 @@ jobs:
 
       - name: Publicar en Releases
         if: github.ref_type == 'tag'
-        working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

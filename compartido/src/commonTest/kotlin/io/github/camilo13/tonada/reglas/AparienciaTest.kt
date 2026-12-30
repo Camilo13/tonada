@@ -1,12 +1,11 @@
 package io.github.camilo13.tonada.reglas
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.test.Test
 
-class AparienciaYListasTest {
+class AparienciaTest {
   @Test
   fun losModosYColoresGuardadosSeLeenYLosRarosVuelvenAlDeSiempre() {
     assertEquals(Tema.SOL, Tema.leer("sol"))
@@ -52,28 +51,13 @@ class AparienciaYListasTest {
   fun cadaColorSeLeeEnLosDosModos() {
     for (a in Acento.entries) {
       // Textos: 4,5:1 o más. Botones (el acento sobre el fondo): 3:1 o más.
-      assertTrue("${a.nombre} texto oscuro", contraste(a.oscuroTexto, FONDO_OSCURO) >= 4.5)
-      assertTrue("${a.nombre} sobre el botón oscuro", contraste(a.oscuroSobre, a.oscuro) >= 4.5)
-      assertTrue("${a.nombre} botón oscuro", contraste(a.oscuro, FONDO_OSCURO) >= 3.0)
-      assertTrue("${a.nombre} texto claro", contraste(a.claroTexto, FONDO_CLARO) >= 4.5)
-      assertTrue("${a.nombre} sobre el botón claro", contraste(a.claroSobre, a.claro) >= 4.5)
-      assertTrue("${a.nombre} botón claro", contraste(a.claro, FONDO_CLARO) >= 3.0)
+      assertTrue(contraste(a.oscuroTexto, FONDO_OSCURO) >= 4.5, "${a.nombre} texto oscuro")
+      assertTrue(contraste(a.oscuroSobre, a.oscuro) >= 4.5, "${a.nombre} sobre el botón oscuro")
+      assertTrue(contraste(a.oscuro, FONDO_OSCURO) >= 3.0, "${a.nombre} botón oscuro")
+      assertTrue(contraste(a.claroTexto, FONDO_CLARO) >= 4.5, "${a.nombre} texto claro")
+      assertTrue(contraste(a.claroSobre, a.claro) >= 4.5, "${a.nombre} sobre el botón claro")
+      assertTrue(contraste(a.claro, FONDO_CLARO) >= 3.0, "${a.nombre} botón claro")
     }
     assertEquals(21.0, contraste(0xFF000000, 0xFFFFFFFF), 0.01)
-  }
-
-  @Test
-  fun losAvisosDeAgregarDicenLoMismoQueLaWeb() {
-    assertEquals("Agregada a «Viaje»", avisoAgregadas(1, 1, "Viaje"))
-    assertEquals("Ya estaba en «Viaje»", avisoAgregadas(1, 0, "Viaje"))
-    assertEquals("Ya estaban en «Viaje»", avisoAgregadas(4, 0, "Viaje"))
-    assertEquals("3 canciones agregadas a «Viaje»", avisoAgregadas(4, 3, "Viaje"))
-    assertEquals("1 canción agregada a «Viaje»", avisoAgregadas(4, 1, "Viaje"))
-  }
-
-  @Test
-  fun unNombreVacioNoVale() {
-    assertEquals("Para el trabajo", limpiarNombre("  Para el trabajo "))
-    assertNull(limpiarNombre("   "))
   }
 }

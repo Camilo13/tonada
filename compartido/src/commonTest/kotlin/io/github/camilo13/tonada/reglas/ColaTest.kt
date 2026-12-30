@@ -1,7 +1,7 @@
 package io.github.camilo13.tonada.reglas
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.Test
 
 class ColaTest {
   @Test
@@ -23,7 +23,7 @@ class ColaTest {
   }
 
   @Test
-  fun `sin elegida, desde el principio`() {
+  fun `sin elegida empieza desde el principio`() {
     assertEquals(0 until 5_000, tramoDeLaCola(6_000, -1, 5_000))
   }
 }
