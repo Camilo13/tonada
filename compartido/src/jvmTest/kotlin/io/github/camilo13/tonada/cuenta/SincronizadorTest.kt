@@ -279,10 +279,10 @@ class SincronizadorTest {
             7 -> listas.randomOrNull(r)?.let { l -> a.dao.puestos().firstOrNull { it.listaId == l.id }?.let { p -> a.biblioteca.quitarDeLista(l.id, p.cancionId) } }
             8 -> if (r.nextInt(3) == 0) listas.randomOrNull(r)?.let { a.biblioteca.eliminarLista(it.id) } else una?.let { a.borrar(it.nombreArchivo) }
             9 -> una?.let { a.quitarDeLaCuenta(it.titulo) }
-            else -> a.insistir { r.nextInt(1, 12) }
+            else -> a.insistir(nube) { r.nextInt(1, 12) }
           }
         }
-        repeat(3) { tres.forEach { a -> a.insistir { r.nextInt(3, 30) } } }
+        repeat(3) { tres.forEach { a -> a.insistir(nube) { r.nextInt(3, 30) } } }
         val cambios = nube.cambios
         tres.forEach { it.sincronizar() }
         assertEquals(cambios, nube.cambios, "sigue escribiendo, semilla $semilla")
