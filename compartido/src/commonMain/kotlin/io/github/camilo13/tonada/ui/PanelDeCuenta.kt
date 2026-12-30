@@ -81,7 +81,7 @@ fun PanelDeCuenta(e: EstadoDeCuenta, reglas: ReglasDeCuenta, conDatosMoviles: Bo
       Fase.SIN_CLAVE -> Text("Esta versión de Tonada no trae la clave de Google, así que no puede usar una cuenta.", color = suave)
       Fase.AFUERA -> {
         Text(
-          "Entra con tu cuenta de Google y la música que guardes con Tonada aparece en tus otros aparatos, con tus ♥ y tus listas. Queda en tu Google Drive, en una carpeta que se llama Tonada. Lo demás que tengas en Drive, Tonada no lo puede ver.",
+          "Entra con tu cuenta de Google y la música que guardes con Tonada aparece en tus otros aparatos, con tus ♥\uFE0E y tus listas. Queda en tu Google Drive, en una carpeta que se llama Tonada. Lo demás que tengas en Drive, Tonada no lo puede ver.",
           color = suave,
         )
         e.aviso?.let { Text(it.texto, color = MaterialTheme.colorScheme.error) }
@@ -164,7 +164,7 @@ private fun Salir(salir: () -> Unit) {
     AlertDialog(
       onDismissRequest = { seguro = false },
       title = { Text("¿Salir de la cuenta?") },
-      text = { Text("La música que está en este aparato se queda, con tus ♥ y tus listas. La de tu cuenta sigue en tu Google Drive.") },
+      text = { Text("La música que está en este aparato se queda, con tus ♥\uFE0E y tus listas. La de tu cuenta sigue en tu Google Drive.") },
       confirmButton = {
         TextButton(
           onClick = {

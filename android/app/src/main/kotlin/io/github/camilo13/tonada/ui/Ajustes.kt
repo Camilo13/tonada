@@ -108,6 +108,9 @@ fun PantallaAjustes(vista: Vista, apariencia: Apariencia, sinRestriccion: Boolea
         Text("Ajustes", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 16.dp))
       }
     }
+    item(key = "cuenta") {
+      Seccion("Tu cuenta") { PanelDeCuenta(contexto.contenedor.cuenta, preferencias, conDatosMoviles = true, Modifier.padding(horizontal = 16.dp)) }
+    }
     item(key = "modo") {
       Seccion("Modo") {
         OpcionesTema(apariencia.tema) { t -> alcance.launch { preferencias.ponerTema(t) } }
@@ -143,9 +146,6 @@ fun PantallaAjustes(vista: Vista, apariencia: Apariencia, sinRestriccion: Boolea
         ) { si -> alcance.launch { preferencias.ponerInicioConInternet(si) } }
         LoQueSonoEnLinea()
       }
-    }
-    item(key = "cuenta") {
-      Seccion("Tu cuenta") { PanelDeCuenta(contexto.contenedor.cuenta, preferencias, conDatosMoviles = true, Modifier.padding(horizontal = 16.dp)) }
     }
     item(key = "musica") { Seccion("Tu música") { TuMusica(vista) } }
     item(key = "acerca") { Seccion("Acerca de Tonada") { Acerca() } }
