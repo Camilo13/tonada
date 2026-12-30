@@ -179,7 +179,8 @@ fun fusionar(actuales: List<Cancion>, archivos: List<Archivo>, nuevoId: () -> St
           album = if (previa.editada) previa.album else a.album,
           albumId = a.albumId,
           pista = a.pista,
-          duracionMs = a.duracionMs,
+          // Android 8 y 9 no saben cuánto dura un .opus: dicen 0, y la cuenta sí lo sabe.
+          duracionMs = if (a.duracionMs > 0) a.duracionMs else previa.duracionMs,
           disponible = true,
         )
       }

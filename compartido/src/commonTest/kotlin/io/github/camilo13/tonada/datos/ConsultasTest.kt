@@ -33,6 +33,13 @@ class ConsultasTest {
   }
 
   @Test
+  fun `si el sistema no sabe cuanto dura se queda lo que ya se sabia`() {
+    val a = archivo(1, "a")
+    assertTrue(fusionar(listOf(cancion("x", a)), listOf(a.copy(duracionMs = 0)), ids()).vacia)
+    assertEquals(150_000, fusionar(listOf(cancion("x", a)), listOf(a.copy(duracionMs = 150_000)), ids()).despues.single().duracionMs)
+  }
+
+  @Test
   fun `si Android le cambia el numero se reconoce por el archivo y conserva el corazon`() {
     val vieja = cancion("x", archivo(1, "a")).copy(favorita = true, reproducciones = 9)
     val f = fusionar(listOf(vieja), listOf(archivo(50, "a", tamano = 1000)), ids())

@@ -114,6 +114,8 @@ class Papelera(private val contexto: Context, private val biblioteca: Biblioteca
       val uri = uriDe(copia.numero)
       val resolver = contexto.contentResolver
       try {
+        // Hasta Android 9, MediaStore solo lo olvida: el archivo se queda y la canción volvería a salir.
+        if (Build.VERSION.SDK_INT < 29 && rutaVieja(uri)?.let { it.exists() && !it.delete() } == true) return@withContext Borrado.NoSePudo
         resolver.delete(uri, null, null)
         when {
           !existe(uri) -> Borrado.Listo
@@ -128,6 +130,10 @@ class Papelera(private val contexto: Context, private val biblioteca: Biblioteca
         }
       }
     }
+
+  /** Dónde está el archivo de verdad. Solo sirve hasta Android 9; después, las apps no usan rutas. */
+  private fun rutaVieja(uri: Uri): File? =
+    contexto.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0)?.let(::File) else null }
 
   /** Después de que la persona le dijo que sí a Android: si ya no está, se borró. */
   suspend fun despuesDelPermiso(copia: Copia): Boolean =
