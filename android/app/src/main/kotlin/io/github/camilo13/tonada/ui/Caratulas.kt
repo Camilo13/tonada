@@ -19,11 +19,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.scale
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -114,65 +112,33 @@ private fun leerCaratula(contexto: Context, n: Long, ancho: Int, alto: Int): Bit
  * o el artista.
  */
 suspend fun colorDelReproductor(contexto: Context, c: Cancion): Color {
-  val promedio =
-    c.numero?.let { n -> withContext(Dispatchers.IO) { runCatching { promedioVivo(leerCaratula(contexto, n, 96, 96)) }.getOrNull() } }
-  return colorDeFondo(promedio, c.album ?: c.artista)
+  val pixeles =
+    c.numero?.let { n -> withContext(Dispatchers.IO) { runCatching { pixelesDe(leerCaratula(contexto, n, 96, 96)) }.getOrNull() } }
+  return colorDeFondo(pixeles, c.album ?: c.artista)
 }
 
 /** Lo mismo con una canción en línea, con la carátula de YouTube Music (la misma que se ve, en pequeño). */
 suspend fun colorDelReproductor(contexto: Context, e: EnInternet): Color {
-  val promedio =
+  val pixeles =
     e.imagen?.let { url ->
       // Sin runCatching: si pasan a otra canción, la cancelación tiene que seguir de largo (si
       // no, se pintaría el color de respaldo un instante antes del bueno).
       try {
         val pedido = ImageRequest.Builder(contexto).data(ImagenDeInternet(url)).size(96, 96).allowHardware(false).build()
         val imagen = (SingletonImageLoader.get(contexto).execute(pedido) as? SuccessResult)?.image
-        imagen?.let { withContext(Dispatchers.Default) { promedioVivo(it.toBitmap()) } }
+        imagen?.let { withContext(Dispatchers.Default) { pixelesDe(it.toBitmap()) } }
       } catch (x: CancellationException) {
         throw x
       } catch (_: Exception) {
         null
       }
     }
-  return colorDeFondo(promedio, e.artista ?: e.titulo)
+  return colorDeFondo(pixeles, e.artista ?: e.titulo)
 }
 
-/** El color del reproductor con el promedio de la carátula; sin carátula, uno fijo según [respaldo]. */
-private fun colorDeFondo(promedio: IntArray?, respaldo: String?): Color {
-  if (promedio == null) return Color.hsl(tono(respaldo).toFloat(), 0.35f, 0.38f)
-  val hsl = FloatArray(3)
-  ColorUtils.RGBToHSL(promedio[0], promedio[1], promedio[2], hsl)
-  return Color.hsl(hsl[0], minOf(0.6f, hsl[1]), 0.42f)
-}
-
-/** La carátula en 12×12, promediada: los colores vivos pesan más que los grises. */
-private fun promedioVivo(imagen: Bitmap): IntArray {
-  val chica = imagen.copy(Bitmap.Config.ARGB_8888, false).scale(12, 12)
-  val pixeles = IntArray(144).also { chica.getPixels(it, 0, 12, 0, 0, 12, 12) }
-  var r = 0.0
-  var g = 0.0
-  var b = 0.0
-  var peso = 0.0
-  for (p in pixeles) {
-    val pr = p shr 16 and 0xFF
-    val pg = p shr 8 and 0xFF
-    val pb = p and 0xFF
-    val w = 1 + (maxOf(pr, pg, pb) - minOf(pr, pg, pb)) / 32.0
-    r += pr * w
-    g += pg * w
-    b += pb * w
-    peso += w
-  }
-  return intArrayOf((r / peso).toInt(), (g / peso).toInt(), (b / peso).toInt())
-}
-
-/** El color de fondo de una carátula que no hay y el de su nota (más claro en el modo sol). */
-fun colorDe(texto: String?, claro: Boolean = false): Pair<Color, Color> {
-  val t = tono(texto).toFloat()
-  return if (claro) Color.hsl(t, 0.40f, 0.84f) to Color.hsl(t, 0.40f, 0.32f)
-  else Color.hsl(t, 0.30f, 0.25f) to Color.hsl(t, 0.40f, 0.70f)
-}
+/** La carátula en 12×12, para sacar su color. */
+private fun pixelesDe(imagen: Bitmap): IntArray =
+  IntArray(144).also { imagen.copy(Bitmap.Config.ARGB_8888, false).scale(12, 12).getPixels(it, 0, 12, 0, 0, 12, 12) }
 
 /**
  * La carátula de una canción. Mientras carga, o si no tiene, un cuadro del color de su álbum
@@ -205,22 +171,6 @@ enum class ArteEspecial(val icono: ImageVector, val giro: Float, val sombra: Flo
   RECIENTES(Iconos.recientes, giro = -12f, sombra = 0.35f),
   MAS(Iconos.estrella, giro = 35f, sombra = 0.22f),
   CARPETA(Iconos.carpeta, giro = 0f, sombra = 0f, tonal = true),
-}
-
-/**
- * Corre el tono de un color unos grados en la rueda de colores y lo oscurece [sombra] sin que se
- * ensucie: baja la luz pero sube un poco lo vivo. Si el tono caería en el amarillo o el oliva
- * (de 45 a 100 grados, que oscuros se ven sucios), se corre para el otro lado.
- */
-fun girarTono(c: Color, grados: Float, sombra: Float = 0f): Color {
-  val hsv = FloatArray(3)
-  android.graphics.Color.colorToHSV(c.toArgb(), hsv)
-  val destino = ((hsv[0] + grados) % 360f + 360f) % 360f
-  val giro = if (destino in 45f..100f) -grados else grados
-  hsv[0] = ((hsv[0] + giro) % 360f + 360f) % 360f
-  hsv[2] *= 1f - sombra
-  hsv[1] = minOf(1f, hsv[1] + sombra * 0.35f)
-  return Color(android.graphics.Color.HSVToColor(hsv))
 }
 
 /**

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,7 +19,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,8 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -71,7 +67,6 @@ import io.github.camilo13.tonada.reglas.TEXTO_SOLO_CON_WIFI
 import io.github.camilo13.tonada.reglas.alEscucharEnLinea
 import io.github.camilo13.tonada.reglas.estadoEnInternet
 import io.github.camilo13.tonada.reglas.idEnLinea
-import io.github.camilo13.tonada.reglas.letraDe
 import io.github.camilo13.tonada.reglas.plural
 import io.github.camilo13.tonada.reglas.textoNoSeBusco
 import io.github.camilo13.tonada.reproductor.ColaQueCrece
@@ -80,21 +75,6 @@ import io.github.camilo13.tonada.youtube.CancionDeSpotify
 import io.github.camilo13.tonada.youtube.EnInternet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-
-/**
- * El texto que más se lee sobre [fondo] (o sobre un degradado de [fondo] a [otro]): blanco o casi
- * negro, el que tenga más contraste con el lado que peor se lee. El de encima del color de la app
- * (onPrimary) no sirve sobre sus tonos girados y oscurecidos.
- */
-fun tintaSobre(fondo: Color, otro: Color = fondo): Color {
-  fun contraste(a: Float, b: Float) = (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
-  val luces = listOf(fondo.luminance(), otro.luminance())
-  val blanco = luces.minOf { contraste(1f, it) }
-  val oscuro = luces.minOf { contraste(OSCURO.luminance(), it) }
-  return if (blanco >= oscuro) Color.White else OSCURO
-}
-
-private val OSCURO = Color(0xFF15171C)
 
 // ---------- Para que suene lo de internet ----------
 
@@ -336,71 +316,18 @@ fun CaratulaDeArtista(nombre: String, imagen: String?, modifier: Modifier) {
   }
 }
 
-/** «Giovanny Ayala» → «GA»; «Alzate» → «A». */
-fun iniciales(nombre: String): String =
-  nombre.split(' ', '-', '&').map { it.trim() }.filter { it.isNotEmpty() && it.first().isLetterOrDigit() }.take(2).joinToString("") { letraDe(it) }.ifEmpty { letraDe(nombre) }
-
 private const val POCAS = 4
 
 // ---------- Explorar ----------
-
-enum class PestanaExplorar(val nombre: String) {
-  GENEROS("Géneros"),
-  ARTISTAS("Artistas"),
-  MOMENTOS("Momentos"),
-}
-
-/** «Salió: Vallenato» mientras se arma lo de Sorpréndeme, y al sonar. */
-sealed interface EstadoSorpresa {
-  data object Nada : EstadoSorpresa
-
-  data class Buscando(val salio: String) : EstadoSorpresa
-
-  data class Salio(val salio: String) : EstadoSorpresa
-}
 
 /** Explorar, al final del Inicio: Sorpréndeme y los géneros, artistas y momentos. */
 fun LazyListScope.explorar(sorpresa: EstadoSorpresa, alSorprender: () -> Unit, tusArtistas: List<String>, unoAlAzar: () -> String?) {
   item(key = "explorar") {
     Seccion("Explorar", "Para cuando quieres algo distinto") {
-      TarjetaSorprendeme(sorpresa, alSorprender)
+      TarjetaSorprendeme(sorpresa, Modifier.padding(horizontal = 16.dp), alSorprender)
     }
   }
   item(key = "explorar-pestanas") { PestanasExplorar(tusArtistas, unoAlAzar) }
-}
-
-@Composable
-private fun TarjetaSorprendeme(estado: EstadoSorpresa, alTocar: () -> Unit) {
-  val acento = MaterialTheme.colorScheme.primary
-  val hasta = girarTono(acento, 40f)
-  val tinta = tintaSobre(acento, hasta)
-  Row(
-    Modifier.fillMaxWidth()
-      .padding(horizontal = 16.dp)
-      .clip(MaterialTheme.shapes.medium)
-      .background(Brush.horizontalGradient(listOf(acento, hasta)))
-      .clickable(enabled = estado !is EstadoSorpresa.Buscando, onClick = alTocar)
-      .padding(16.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Box(Modifier.size(48.dp).clip(CircleShape).background(tinta.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-      if (estado is EstadoSorpresa.Buscando) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp, color = tinta)
-      else Icon(Iconos.aleatorio, null, Modifier.size(26.dp), tint = tinta)
-    }
-    Spacer(Modifier.width(14.dp))
-    Column(Modifier.weight(1f)) {
-      Text(if (estado is EstadoSorpresa.Salio) "Sorpréndeme otra vez" else "Sorpréndeme", color = tinta, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-      Text(
-        when (estado) {
-          EstadoSorpresa.Nada -> "Un toque y suena algo que no elegiste"
-          is EstadoSorpresa.Buscando -> "Salió: ${estado.salio}…"
-          is EstadoSorpresa.Salio -> "Salió: ${estado.salio}"
-        },
-        color = tinta.copy(alpha = 0.88f),
-        fontSize = 14.sp,
-      )
-    }
-  }
 }
 
 @Composable
@@ -413,38 +340,10 @@ private fun PestanasExplorar(tusArtistas: List<String>, unoAlAzar: () -> String?
     }
     Spacer(Modifier.height(12.dp))
     when (pestana) {
-      PestanaExplorar.GENEROS -> Baldosas(GENEROS) { nav.ir(Ruta.Rincon(it.nombre, it.consulta)) }
-      PestanaExplorar.MOMENTOS -> Baldosas(MOMENTOS, giro = 180f) { nav.ir(Ruta.Rincon(it.nombre, it.consulta)) }
+      PestanaExplorar.GENEROS -> Baldosas(GENEROS, Modifier.padding(horizontal = 16.dp)) { nav.ir(Ruta.Rincon(it.nombre, it.consulta)) }
+      PestanaExplorar.MOMENTOS -> Baldosas(MOMENTOS, Modifier.padding(horizontal = 16.dp), giro = 180f) { nav.ir(Ruta.Rincon(it.nombre, it.consulta)) }
       PestanaExplorar.ARTISTAS -> BuscarArtista(tusArtistas, unoAlAzar)
     }
-  }
-}
-
-/** Los géneros o los momentos en baldosas de dos en dos, cada una de un tono del color de la app. */
-@Composable
-fun Baldosas(rincones: List<Rincon>, giro: Float = 0f, alTocar: (Rincon) -> Unit) {
-  val acento = MaterialTheme.colorScheme.primary
-  FlowRow(
-    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-    maxItemsInEachRow = 2,
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-  ) {
-    rincones.forEachIndexed { i, r ->
-      val fondo = girarTono(acento, giro + 30f * i, 0.2f + 0.04f * (i % 3))
-      Box(
-        Modifier.weight(1f)
-          .heightIn(min = 64.dp)
-          .clip(RoundedCornerShape(8.dp))
-          .background(fondo)
-          .clickable { alTocar(r) }
-          .padding(horizontal = 14.dp, vertical = 12.dp),
-        contentAlignment = Alignment.CenterStart,
-      ) {
-        Text(r.nombre, color = tintaSobre(fondo), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-      }
-    }
-    if (rincones.size % 2 == 1) Spacer(Modifier.weight(1f))
   }
 }
 

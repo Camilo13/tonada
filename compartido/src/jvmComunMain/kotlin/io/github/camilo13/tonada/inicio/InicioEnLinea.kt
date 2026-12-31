@@ -4,6 +4,8 @@ import io.github.camilo13.tonada.youtube.Motivo
 import io.github.camilo13.tonada.youtube.NoSePudo
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -15,7 +17,7 @@ import kotlinx.coroutines.launch
 
 /**
  * «Para ti» en el Inicio: lo de la última vez se muestra al abrir, sin esperar a internet. Se
- * renueva por detrás con Wi-Fi cada 12 horas, o cuando bajan el dedo arriba. Si falla, se queda lo
+ * renueva por detrás con Wi-Fi cada 12 horas, o cuando lo piden (en el celular, bajando el dedo). Si falla, se queda lo
  * que había y no se vuelve a probar solo hasta dentro de un rato.
  */
 class InicioEnLinea(
@@ -100,7 +102,8 @@ class InicioEnLinea(
       archivo.parentFile?.mkdirs()
       val temporal = File(archivo.path + ".tmp")
       temporal.writeText(p.comoJson())
-      if (!temporal.renameTo(archivo)) temporal.delete()
+      // renameTo no reemplaza en Windows: con él, allá solo se guardaría la primera vez.
+      Files.move(temporal.toPath(), archivo.toPath(), StandardCopyOption.REPLACE_EXISTING)
     } catch (_: IOException) {
       // Sin guardarlo, igual se ve mientras la app está abierta.
     }

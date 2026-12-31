@@ -30,9 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,7 +49,6 @@ import io.github.camilo13.tonada.contenedor
 import io.github.camilo13.tonada.datos.Biblioteca
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.Vista
-import io.github.camilo13.tonada.datos.parecida
 import io.github.camilo13.tonada.inicio.Explorar
 import io.github.camilo13.tonada.inicio.GENEROS
 import io.github.camilo13.tonada.inicio.Mezcla
@@ -65,11 +62,8 @@ import io.github.camilo13.tonada.inicio.tituloDeMezcla
 import io.github.camilo13.tonada.reglas.COMO_TRAER_ME_GUSTA
 import io.github.camilo13.tonada.reglas.EnlaceDeSpotify
 import io.github.camilo13.tonada.reglas.EstadoEnInternet
-import io.github.camilo13.tonada.reglas.LISTA_QUE_NO_SE_VE
 import io.github.camilo13.tonada.reglas.MAXIMO_DE_SPOTIFY
 import io.github.camilo13.tonada.reglas.SOLO_LAS_PRIMERAS
-import io.github.camilo13.tonada.reglas.SPOTIFY_CAMBIO
-import io.github.camilo13.tonada.reglas.SPOTIFY_NO_LA_TIENE
 import io.github.camilo13.tonada.reglas.TipoDeSpotify
 import io.github.camilo13.tonada.reglas.artistasDe
 import io.github.camilo13.tonada.reglas.cancionDeSpotify
@@ -84,7 +78,6 @@ import io.github.camilo13.tonada.reglas.soloLasPrimerasDeYouTube
 import io.github.camilo13.tonada.reglas.textoDeListaCompartida
 import io.github.camilo13.tonada.reglas.textoDeSpotify
 import io.github.camilo13.tonada.reglas.textoNoSeBusco
-import io.github.camilo13.tonada.reglas.tituloParaBuscar
 import io.github.camilo13.tonada.youtube.CancionDeSpotify
 import io.github.camilo13.tonada.youtube.DeSpotify
 import io.github.camilo13.tonada.youtube.EnInternet
@@ -92,49 +85,9 @@ import io.github.camilo13.tonada.youtube.ListaCompartida
 import io.github.camilo13.tonada.youtube.ListaEnInternet
 import io.github.camilo13.tonada.youtube.MAXIMO_DE_LISTA
 import io.github.camilo13.tonada.youtube.Motivo
-import io.github.camilo13.tonada.youtube.NoSePudo
-import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-/** Cómo va lo que se trae para una página de internet. */
-sealed interface Traido<out T> {
-  data object Cargando : Traido<Nothing>
-
-  data class Listo<T>(val valor: T) : Traido<T>
-
-  data class Fallo(val motivo: Motivo) : Traido<Nothing>
-}
-
-/**
- * Lo de una página: lo de hoy sin esperar, o se trae (y se vuelve a traer al tocar Reintentar o
- * al volver el internet). Devuelve también cómo reintentar.
- */
-@Composable
-fun <T : Any> rememberTraido(llave: String, hayInternet: Boolean, ya: () -> T?, traer: suspend () -> T): Pair<Traido<T>, () -> Unit> {
-  var intento by remember { mutableIntStateOf(0) }
-  var estado by remember(llave) { mutableStateOf<Traido<T>>(ya()?.let { Traido.Listo(it) } ?: Traido.Cargando) }
-  LaunchedEffect(llave, intento, hayInternet) {
-    if (estado is Traido.Listo) return@LaunchedEffect
-    if (!hayInternet) {
-      estado = Traido.Fallo(Motivo.SIN_INTERNET)
-      return@LaunchedEffect
-    }
-    estado = Traido.Cargando
-    estado =
-      try {
-        Traido.Listo(traer())
-      } catch (e: NoSePudo) {
-        Traido.Fallo(e.motivo)
-      } catch (e: CancellationException) {
-        throw e
-      } catch (_: RuntimeException) {
-        Traido.Fallo(Motivo.CAMBIO)
-      }
-  }
-  return estado to { intento++ }
-}
 
 /** Mientras se trae, o por qué no se pudo, con Reintentar. */
 fun LazyListScope.mientras(estado: Traido<*>, reintentar: () -> Unit, trayendo: String = "Trayendo de YouTube Music…", textoDeFalla: (Motivo) -> String = ::textoNoSeBusco) {
@@ -224,7 +177,7 @@ fun PantallaMezcla(vista: Vista, video: String, margen: PaddingValues) {
   val paraTi by contenedor.inicioEnLinea.paraTi.collectAsStateWithLifecycle()
   val guardada = paraTi?.mezcla(video)
   // Si el Inicio se renovó y ya no está, se trae de nuevo (un día en la memoria).
-  val (traida, reintentar) = rememberTraido("mezcla:$video", red.hayInternet && guardada == null, { guardada?.canciones ?: contenedor.explorar.yaTraido("mezcla:$video") as? List<EnInternet> }) { contenedor.explorar.mezcla(video) }
+  val (traida, reintentar) = rememberTraido(Explorar.llaveDeMezcla(video), red.hayInternet && guardada == null, { guardada?.canciones ?: contenedor.explorar.yaTraido(Explorar.llaveDeMezcla(video)) as? List<EnInternet> }) { contenedor.explorar.mezcla(video) }
   val canciones = guardada?.canciones ?: (traida as? Traido.Listo)?.valor.orEmpty()
   val m = guardada ?: Mezcla("esta canción", "", video, null, canciones)
   val (filas, fraccion, alBoton) = rememberFilasDePagina(canciones, vista)
@@ -279,20 +232,11 @@ fun PantallaRincon(vista: Vista, nombre: String, consulta: String, margen: Paddi
         CabeceraEnInternet(if (esGenero) "Género" else "Momento", nombre, "De muchos artistas, de YouTube Music", { Baldosa(nombre, it) }) {
           // La radio de una canción al azar del género: unas 25, de muchos artistas.
           BotonAlAzar(if (armando) "Armando la mezcla…" else "Mezcla al azar", habilitado = canciones.isNotEmpty() && !armando) {
-            val semilla = canciones.random()
             armando = true
             alcance.launch {
-              val mezcla =
-                try {
-                  explorar.mezcla(semilla.id)
-                } catch (e: CancellationException) {
-                  throw e
-                } catch (_: Exception) {
-                  // Sin la mezcla (sin internet, el robot o YouTube cambió algo) suenan estas al azar.
-                  canciones.shuffled()
-                }
+              val mezcla = explorar.mezclaAlAzar(canciones)
               armando = false
-              sonar.sonar(conLasTuyas(mezcla.ifEmpty { canciones.shuffled() }, vista.canciones), 0, "Mezcla al azar: $nombre")
+              sonar.sonar(conLasTuyas(mezcla, vista.canciones), 0, "Mezcla al azar: $nombre")
             }
           }
           BotonEscuchar("Escuchar", canciones.isNotEmpty()) { sonar.sonar(lista(filas), 0, nombre) }
@@ -385,17 +329,9 @@ fun PantallaArtistaDeInternet(vista: Vista, nombre: String, margen: PaddingValue
           BotonAlAzar(if (armando) "Armando la mezcla…" else "Su mezcla", habilitado = suyas.isNotEmpty() && !armando) {
             armando = true
             alcance.launch {
-              val mezcla =
-                try {
-                  explorar.mezcla(suyas.first().id)
-                } catch (e: CancellationException) {
-                  throw e
-                } catch (_: Exception) {
-                  // Sin la mezcla (sin internet, el robot o YouTube cambió algo) suenan estas al azar.
-                  suyas.shuffled()
-                }
+              val mezcla = explorar.mezclaAlAzar(suyas, suyas.first())
               armando = false
-              sonar.sonar(conLasTuyas(mezcla.ifEmpty { suyas.shuffled() }, vista.canciones), 0, "Mezcla de $titulo")
+              sonar.sonar(conLasTuyas(mezcla, vista.canciones), 0, "Mezcla de $titulo")
             }
           }
           BotonGuardarLasQueFaltan(filas)

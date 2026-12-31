@@ -88,14 +88,10 @@ import io.github.camilo13.tonada.reglas.formatoTamano
 import io.github.camilo13.tonada.reglas.letraDe
 import io.github.camilo13.tonada.reglas.nombreDeVideo
 import io.github.camilo13.tonada.reglas.plural
-import io.github.camilo13.tonada.reglas.textoNoSeBusco
+import io.github.camilo13.tonada.reglas.saludo
 import io.github.camilo13.tonada.reproductor.comoItem
-import io.github.camilo13.tonada.youtube.Motivo
-import io.github.camilo13.tonada.youtube.NoSePudo
-import kotlin.coroutines.cancellation.CancellationException
 import io.github.camilo13.tonada.youtube.TipoDeBusqueda
 import io.github.camilo13.tonada.youtube.hayRed
-import java.util.Calendar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -111,15 +107,6 @@ private fun Cabecera(titulo: String, boton: (@Composable () -> Unit)? = null) {
   ) {
     Text(titulo, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
     boton?.invoke()
-  }
-}
-
-private fun saludo(): String {
-  val hora = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-  return when (hora) {
-    in 5..11 -> "Buenos días"
-    in 12..18 -> "Buenas tardes"
-    else -> "Buenas noches"
   }
 }
 
@@ -153,29 +140,11 @@ fun PantallaInicio(vista: Vista, sinRestriccion: Boolean, margen: PaddingValues)
   val filasNoTienes = rememberFilas(p?.noTienes.orEmpty(), vista.canciones)
   val bajada by contenedor.importador.bajada.collectAsStateWithLifecycle()
   var todasNoTienes by rememberSaveable { mutableStateOf(false) }
-  var sorpresa by remember { mutableStateOf<EstadoSorpresa>(EstadoSorpresa.Nada) }
+  val sorpresa = remember { Sorprendeme(contenedor.explorar, alcance) }
   val tusArtistas = remember(vista) { artistasTuyos(tuyas).take(10) }
   val paraSorprender = remember(tusArtistas, p) { tusArtistas + p?.parecidos.orEmpty().map { it.artista.nombre } }
-  fun sorprender() {
-    val r = contenedor.explorar.sorprender(paraSorprender)
-    sorpresa = EstadoSorpresa.Buscando(r.nombre)
-    alcance.launch {
-      try {
-        val canciones = contenedor.explorar.canciones(r)
-        sorpresa = EstadoSorpresa.Salio(r.nombre)
-        sonar.sonar(conLasTuyas(canciones.shuffled(), vista.canciones), 0, "Sorpréndeme: salió ${r.nombre}")
-      } catch (e: NoSePudo) {
-        sorpresa = EstadoSorpresa.Nada
-        acciones.decir(textoNoSeBusco(e.motivo), 5_000)
-      } catch (e: CancellationException) {
-        throw e
-      } catch (_: RuntimeException) {
-        // NewPipe puede romperse de formas raras cuando YouTube cambia.
-        sorpresa = EstadoSorpresa.Nada
-        acciones.decir(textoNoSeBusco(Motivo.CAMBIO), 5_000)
-      }
-    }
-  }
+  fun sorprender() =
+    sorpresa.sorprender(paraSorprender, { canciones, origen -> sonar.sonar(conLasTuyas(canciones, vista.canciones), 0, origen) }) { acciones.decir(it, 5_000) }
   PullToRefreshBox(
     isRefreshing = renovando,
     onRefresh = {
@@ -204,7 +173,7 @@ fun PantallaInicio(vista: Vista, sinRestriccion: Boolean, margen: PaddingValues)
             "Aquí aparecen las canciones que ya tienes en el celular: las de WhatsApp, Bluetooth, Descargas o la tarjeta. Cuando llegue alguna, se verá sola.",
           )
         }
-        if (conInternet) explorar(sorpresa, ::sorprender, emptyList()) { (GENEROS + MOMENTOS).map { it.nombre }.randomOrNull() }
+        if (conInternet) explorar(sorpresa.estado, ::sorprender, emptyList()) { (GENEROS + MOMENTOS).map { it.nombre }.randomOrNull() }
         return@LazyColumn
       }
       item(key = "accesos") { Accesos(vista) }
@@ -252,7 +221,7 @@ fun PantallaInicio(vista: Vista, sinRestriccion: Boolean, margen: PaddingValues)
           }
         }
       }
-      if (conInternet) explorar(sorpresa, ::sorprender, tusArtistas) { paraSorprender.randomOrNull() }
+      if (conInternet) explorar(sorpresa.estado, ::sorprender, tusArtistas) { paraSorprender.randomOrNull() }
       item(key = "pie") {
         Text(
           "${plural(vista.canciones.size, "canción", "canciones")} en el celular · ${formatoTamano(vista.tamanoTotal)}",
