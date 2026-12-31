@@ -9,12 +9,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -24,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -37,9 +41,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +57,7 @@ import io.github.camilo13.tonada.reglas.Apagado
 import io.github.camilo13.tonada.reglas.Modo
 import io.github.camilo13.tonada.reglas.ahoraMs
 import io.github.camilo13.tonada.reglas.formatoTiempo
+import io.github.camilo13.tonada.reglas.plural
 import io.github.camilo13.tonada.ui.Iconos
 import io.github.camilo13.tonada.ui.colorAcentoTexto
 import kotlinx.coroutines.delay
@@ -78,7 +84,7 @@ private fun LoQueSuena(c: EnLaCola?, vista: Vista?, modifier: Modifier) {
       Text("Elige una canción", color = MaterialTheme.colorScheme.onSurfaceVariant)
       return@Row
     }
-    PortadaDe(c, Modifier.size(60.dp))
+    Box(Modifier.clip(RoundedCornerShape(4.dp)).clickable(onClickLabel = "Ver en grande") { v.grande = !v.grande }) { PortadaDe(c, Modifier.size(60.dp)) }
     Spacer(Modifier.width(12.dp))
     Column(Modifier.weight(1f, fill = false)) {
       Text(c.titulo, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
@@ -92,25 +98,32 @@ private fun LoQueSuena(c: EnLaCola?, vista: Vista?, modifier: Modifier) {
       )
     }
     Spacer(Modifier.width(4.dp))
-    val tuya = c.tuya
-    if (tuya == null) {
-      c.deInternet?.let { d -> filasDeInternet(listOf(d), vista?.canciones.orEmpty()).forEach { f -> BotonDeInternet(f) { v.alBoton(f) } } }
-      return@Row
-    }
-    BotonIcono(
-      if (tuya.favorita) Iconos.corazonLleno else Iconos.corazon,
-      if (tuya.favorita) "Quitar de Me gusta" else "Me gusta",
-      { v.alternarFavorita(tuya) },
-      color = if (tuya.favorita) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    MeGustaOGuardar(c, vista)
   }
+}
+
+/** El ♥ si es de tu música; ⬇ si es de internet. */
+@Composable
+internal fun MeGustaOGuardar(c: EnLaCola, vista: Vista?) {
+  val v = LocalVentana.current
+  val tuya = c.tuya
+  if (tuya == null) {
+    c.deInternet?.let { d -> filasDeInternet(listOf(d), vista?.canciones.orEmpty()).forEach { f -> BotonDeInternet(f) { v.alBoton(f) } } }
+    return
+  }
+  BotonIcono(
+    if (tuya.favorita) Iconos.corazonLleno else Iconos.corazon,
+    if (tuya.favorita) "Quitar de Me gusta" else "Me gusta",
+    { v.alternarFavorita(tuya) },
+    color = if (tuya.favorita) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+  )
 }
 
 /** La carátula de una de la cola, sea tuya o de internet. */
 @Composable
-private fun PortadaDe(c: EnLaCola, modifier: Modifier) {
+internal fun PortadaDe(c: EnLaCola, modifier: Modifier, grande: Boolean = false, forma: Shape = RoundedCornerShape(4.dp)) {
   val tuya = c.tuya
-  if (tuya != null) Portada(tuya, modifier) else PortadaDeInternet(c.deInternet?.imagen, c.artista, modifier)
+  if (tuya != null) Portada(tuya, modifier, grande, forma) else PortadaDeInternet(c.deInternet?.imagen, c.artista, modifier, grande, forma)
 }
 
 @Composable
@@ -299,30 +312,55 @@ private fun Reloj(a: Apagado) {
   }
 }
 
-/** A la derecha: la que suena y las que siguen. Se puede saltar a una o quitarla. */
+/** A la derecha: la que suena y las que siguen. Se puede saltar a una, quitarla o vaciar la cola. */
 @Composable
 fun PanelDeCola(e: EstadoDelReproductor, vista: Vista, modifier: Modifier) {
   val v = LocalVentana.current
   val r = v.tonada.reproductor
   Column(modifier.background(MaterialTheme.colorScheme.surface).padding(start = 12.dp, top = 12.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      Text("Lo que sigue", Modifier.weight(1f).padding(start = 8.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+      Text("La cola", Modifier.weight(1f).padding(start = 8.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold)
       BotonIcono(Iconos.cerrar, "Cerrar", { v.colaAbierta = false })
     }
-    val filas = if (e.cola.ids.isEmpty()) emptyList() else listOf(e.cola.actual) + e.cola.faltan
-    LazyColumn(Modifier.weight(1f)) {
-      itemsIndexed(filas) { i, donde ->
-        val c = e.cual(e.cola.ids[donde], vista) ?: return@itemsIndexed
-        Row(Modifier.fillMaxWidth().clickable { r.saltarA(donde) }.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-          PortadaDe(c, Modifier.size(38.dp))
-          Spacer(Modifier.width(10.dp))
-          Column(Modifier.weight(1f)) {
-            Text(c.titulo, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (i == 0) colorAcentoTexto else MaterialTheme.colorScheme.onSurface)
-            Text(c.artista, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-          }
-          BotonIcono(Iconos.cerrar, "Quitar de la cola", { r.quitarDeLaCola(donde) }, tamano = 16.dp)
+    val faltan = e.cola.faltan
+    val estado = rememberLazyListState()
+    Box(Modifier.weight(1f)) {
+      LazyColumn(state = estado) {
+        val suena = e.cual(e.cola.idActual, vista)
+        if (suena == null) {
+          item { Nota("No hay nada sonando.") }
+          return@LazyColumn
         }
+        item { Letrero("Sonando ahora", e.origen?.let { "Desde $it" }) }
+        item { FilaDeCola(suena, esta = true, { r.saltarA(e.cola.actual) }) { r.quitarDeLaCola(e.cola.actual) } }
+        item { Letrero(if (faltan.isEmpty()) "No hay más canciones en la cola" else "A continuación · ${plural(faltan.size, "canción", "canciones")}") { if (e.cola.ids.size > 1) TextButton({ r.vaciarLaCola() }) { Text("Vaciar") } } }
+        items(faltan) { donde -> e.cual(e.cola.ids[donde], vista)?.let { c -> FilaDeCola(c, esta = false, { r.saltarA(donde) }) { r.quitarDeLaCola(donde) } } }
       }
+      BarraDeDesplazamiento(estado, Modifier.align(Alignment.CenterEnd))
     }
+  }
+}
+
+@Composable
+private fun Letrero(texto: String, sub: String? = null, boton: @Composable () -> Unit = {}) {
+  Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = 8.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f)) {
+      Text(texto, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      if (sub != null) Text(sub, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+    }
+    boton()
+  }
+}
+
+@Composable
+private fun FilaDeCola(c: EnLaCola, esta: Boolean, alTocar: () -> Unit, quitar: () -> Unit) {
+  Row(Modifier.fillMaxWidth().clickable(onClick = alTocar).padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    PortadaDe(c, Modifier.size(38.dp))
+    Spacer(Modifier.width(10.dp))
+    Column(Modifier.weight(1f)) {
+      Text(c.titulo, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (esta) colorAcentoTexto else MaterialTheme.colorScheme.onSurface)
+      Text(c.artista, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    BotonIcono(Iconos.cerrar, "Quitar de la cola", quitar, tamano = 16.dp)
   }
 }

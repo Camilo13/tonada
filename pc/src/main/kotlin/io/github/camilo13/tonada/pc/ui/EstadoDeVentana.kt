@@ -17,6 +17,7 @@ import io.github.camilo13.tonada.inicio.Tuyas
 import io.github.camilo13.tonada.inicio.textoNoSeRenovo
 import io.github.camilo13.tonada.pc.ComoSeElimino
 import io.github.camilo13.tonada.pc.ParaSonar
+import io.github.camilo13.tonada.pc.Tecla
 import io.github.camilo13.tonada.pc.TonadaPc
 import io.github.camilo13.tonada.pc.abrirEnElNavegador
 import io.github.camilo13.tonada.pc.rutaDe
@@ -143,6 +144,9 @@ class EstadoDeVentana(val tonada: TonadaPc, private val alcance: CoroutineScope)
 
   var dialogo by mutableStateOf<Dialogo?>(null)
   var colaAbierta by mutableStateOf(false)
+
+  /** El reproductor grande, encima de la página. */
+  var grande by mutableStateOf(false)
   var busqueda by mutableStateOf("")
 
   /** En Canciones: por nombre o lo último que llegó. */
@@ -167,11 +171,20 @@ class EstadoDeVentana(val tonada: TonadaPc, private val alcance: CoroutineScope)
   val avisos = SnackbarHostState()
 
   fun ir(p: Pagina) {
+    grande = false
     if (p != pagina) historia += Paso(p, ++cuantosPasos)
   }
 
   fun volver() {
     if (puedeVolver) historia.removeAt(historia.lastIndex)
+  }
+
+  fun alTeclear(t: Tecla) {
+    when (t) {
+      // Con algo encima, Escape cierra eso.
+      Tecla.ESCAPE -> if (dialogo == null) grande = false
+      Tecla.VOLVER -> if (grande) grande = false else volver()
+    }
   }
 
   /** El sistema no avisa cuando se va o vuelve la red: se le pregunta cada tanto, sin gastar nada. */

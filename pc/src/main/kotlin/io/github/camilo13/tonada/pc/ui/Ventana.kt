@@ -1,5 +1,8 @@
 package io.github.camilo13.tonada.pc.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -43,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.camilo13.tonada.datos.Apariencia
 import io.github.camilo13.tonada.datos.Vista
+import io.github.camilo13.tonada.pc.EnLaCola
 import io.github.camilo13.tonada.pc.TonadaPc
 import io.github.camilo13.tonada.ui.Entrada
 import io.github.camilo13.tonada.ui.Iconos
@@ -65,21 +69,19 @@ fun Aplicacion(tonada: TonadaPc) {
   }
 }
 
-/** La ventana entera: a la izquierda a dónde ir, en el centro la página y abajo lo que suena. */
+/**
+ * La ventana entera: a la izquierda a dónde ir, en el centro la página y abajo lo que suena.
+ * [alAbrir]: para que las pruebas la abran en otra página.
+ */
 @Composable
-fun Ventana(tonada: TonadaPc, apariencia: Apariencia, inicial: Pagina = Pagina.Inicio, buscado: String = "") {
+fun Ventana(tonada: TonadaPc, apariencia: Apariencia, alAbrir: EstadoDeVentana.() -> Unit = {}) {
   val alcance = rememberCoroutineScope()
-  val estado =
-    remember(tonada) {
-      EstadoDeVentana(tonada, alcance).apply {
-        ir(inicial)
-        busqueda = buscado
-      }
-    }
+  val estado = remember(tonada) { EstadoDeVentana(tonada, alcance).apply(alAbrir) }
   val vista by tonada.biblioteca.vista.collectAsState()
   val reproductor by tonada.reproductor.estado.collectAsState()
   LaunchedEffect(estado) { tonada.reproductor.mensajes.collect { estado.decir(it) } }
   LaunchedEffect(estado) { estado.mirarLaRed() }
+  LaunchedEffect(estado) { tonada.teclas.collect(estado::alTeclear) }
   val comoSeDejo = rememberSaveableStateHolder()
   LaunchedEffect(estado) {
     tonada.bajadas.avisos.collect { a ->
@@ -96,10 +98,15 @@ fun Ventana(tonada: TonadaPc, apariencia: Apariencia, inicial: Pagina = Pagina.I
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
       Column {
         Row(Modifier.weight(1f)) {
-          Lateral(vista, Modifier.width(232.dp).fillMaxHeight())
           Box(Modifier.weight(1f).fillMaxHeight()) {
-            // Cada página empieza arriba, y al volver a una sigue donde iba.
-            vista?.let { comoSeDejo.SaveableStateProvider(estado.paso) { PaginaActual(estado.pagina, it, reproductor.cola.idActual, apariencia) } }
+            Row {
+              Lateral(vista, Modifier.width(232.dp).fillMaxHeight())
+              Box(Modifier.weight(1f)) {
+                // Cada página empieza arriba, y al volver a una sigue donde iba.
+                vista?.let { comoSeDejo.SaveableStateProvider(estado.paso) { PaginaActual(estado.pagina, it, reproductor.cola.idActual, apariencia) } }
+              }
+            }
+            EnGrande(estado.grande, reproductor.cual(reproductor.cola.idActual, vista), reproductor.origen, vista)
             SnackbarHost(estado.avisos, Modifier.align(Alignment.BottomCenter).padding(12.dp).width(420.dp))
           }
           if (estado.colaAbierta) vista?.let { PanelDeCola(reproductor, it, Modifier.width(320.dp).fillMaxHeight()) }
@@ -110,6 +117,17 @@ fun Ventana(tonada: TonadaPc, apariencia: Apariencia, inicial: Pagina = Pagina.I
       }
       Dialogos(vista)
     }
+  }
+}
+
+/** El reproductor grande sube desde abajo, encima de la página. */
+@Composable
+private fun EnGrande(abierto: Boolean, suena: EnLaCola?, origen: String?, vista: Vista?) {
+  // Si se cierra porque ya no suena nada, baja con la última.
+  var ultima by remember { mutableStateOf(suena) }
+  if (suena != null) ultima = suena
+  AnimatedVisibility(abierto && suena != null, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
+    ultima?.let { ReproductorGrande(it, origen, vista, Modifier.fillMaxSize()) }
   }
 }
 

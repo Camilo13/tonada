@@ -208,7 +208,7 @@ fun FilaCancion(c: Cancion, suena: Boolean, alTocar: () -> Unit, numero: Int? = 
 }
 
 @Composable
-private fun MenuDeCancion(c: Cancion, abierto: Boolean, enLista: String?, cerrar: () -> Unit) {
+internal fun MenuDeCancion(c: Cancion, abierto: Boolean, enLista: String?, cerrar: () -> Unit) {
   val v = LocalVentana.current
   @Composable
   fun opcion(icono: ImageVector, texto: String, hacer: () -> Unit) {

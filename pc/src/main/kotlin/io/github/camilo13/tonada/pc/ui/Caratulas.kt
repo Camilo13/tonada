@@ -13,8 +13,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +40,7 @@ import io.github.camilo13.tonada.inicio.GENEROS
 import io.github.camilo13.tonada.inicio.MOMENTOS
 import io.github.camilo13.tonada.inicio.Mezcla
 import io.github.camilo13.tonada.inicio.Rincon
+import io.github.camilo13.tonada.pc.EnLaCola
 import io.github.camilo13.tonada.pc.audio.leerCaratula
 import io.github.camilo13.tonada.pc.rutaDe
 import io.github.camilo13.tonada.reglas.esImagenDeInternet
@@ -45,6 +49,7 @@ import io.github.camilo13.tonada.ui.Iconos
 import io.github.camilo13.tonada.ui.LocalTemaClaro
 import io.github.camilo13.tonada.ui.colorDe
 import io.github.camilo13.tonada.ui.colorDeBaldosa
+import io.github.camilo13.tonada.ui.colorDeFondo
 import io.github.camilo13.tonada.ui.girarTono
 import io.github.camilo13.tonada.ui.iniciales
 import io.github.camilo13.tonada.ui.tintaSobre
@@ -124,8 +129,19 @@ private object Caratulas {
 /** La carátula de una canción o, si no trae, un cuadro del color de su álbum con una nota. */
 @Composable
 fun Portada(c: Cancion, modifier: Modifier = Modifier, grande: Boolean = false, forma: Shape = RoundedCornerShape(4.dp)) {
-  val imagen by produceState(Caratulas.yaLeida(c, grande), c.id, c.tamano, grande) { value = Caratulas.leer(c, grande) }
-  Marco(imagen, c.album ?: c.artista, modifier, forma)
+  Marco(imagenDe(c, grande), c.album ?: c.artista, modifier, forma)
+}
+
+@Composable
+private fun imagenDe(c: Cancion, grande: Boolean): ImageBitmap? =
+  imagenQueLlega(listOf(c.id, c.tamano, grande), { Caratulas.yaLeida(c, grande) }) { Caratulas.leer(c, grande) }
+
+/** El color de la carátula de lo que suena, para el fondo del reproductor grande. */
+@Composable
+fun colorDeLaPortada(c: EnLaCola): Color {
+  val tuya = c.tuya
+  val imagen = if (tuya != null) imagenDe(tuya, grande = false) else imagenDeInternet(c.deInternet?.imagen, grande = false)
+  return remember(imagen, c.id) { colorDeFondo(imagen?.let { i -> IntArray(i.width * i.height).also(i::readPixels) }, tuya?.album ?: c.artista) }
 }
 
 /** La carátula de una de internet; mientras llega (o si no hay), un cuadro de color con una nota. */
@@ -137,7 +153,15 @@ fun PortadaDeInternet(url: String?, deQuien: String?, modifier: Modifier = Modif
 @Composable
 private fun imagenDeInternet(url: String?, grande: Boolean): ImageBitmap? {
   val internet = LocalVentana.current.tonada.internet
-  return produceState(Caratulas.yaTraida(url, grande), url, grande) { value = url?.let { Caratulas.traer(it, grande, internet::caratula) } }.value
+  return imagenQueLlega(listOf(url, grande), { Caratulas.yaTraida(url, grande) }) { url?.let { Caratulas.traer(it, grande, internet::caratula) } }
+}
+
+/** La que ya está o, si hay que leerla, null mientras llega. Al cambiar de [cual] no se queda la de antes ni un instante. */
+@Composable
+private fun imagenQueLlega(cual: Any, ya: () -> ImageBitmap?, leer: suspend () -> ImageBitmap?): ImageBitmap? {
+  var imagen by remember(cual) { mutableStateOf(ya()) }
+  LaunchedEffect(cual) { if (imagen == null) imagen = leer() }
+  return imagen
 }
 
 /** Un artista de internet en redondo: su foto si la trae; mientras, sus iniciales. */

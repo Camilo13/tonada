@@ -38,6 +38,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -128,6 +129,9 @@ class TonadaPc(
       val aqui = GuardarEnPc(nuestra, audios, internet::hayRed, datos.resolve("de-paso"))
       DesdeYouTube(aqui, direcciones, internet::deSpotify, spotifyEnYouTube, internet::trozo, internet::imagen, avance)
     }
+
+  /** Lo que se teclea y le toca a la ventana. */
+  val teclas = MutableSharedFlow<Tecla>(extraBufferCapacity = 4)
 
   /** Lo que se elimina, una semana. */
   val papelera = Papelera(datos.resolve("papelera"), nuestra, biblioteca) { reproductor.sacar(it.id).join() }
