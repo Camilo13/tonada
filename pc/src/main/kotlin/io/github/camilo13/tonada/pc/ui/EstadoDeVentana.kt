@@ -11,6 +11,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.Lista
 import io.github.camilo13.tonada.datos.Vista
+import io.github.camilo13.tonada.inicio.Mezcla
+import io.github.camilo13.tonada.inicio.Rincon
+import io.github.camilo13.tonada.inicio.Tuyas
+import io.github.camilo13.tonada.inicio.textoNoSeRenovo
 import io.github.camilo13.tonada.pc.ParaSonar
 import io.github.camilo13.tonada.pc.TonadaPc
 import io.github.camilo13.tonada.pc.rutaDe
@@ -19,6 +23,7 @@ import io.github.camilo13.tonada.reglas.EnlaceDeSpotify
 import io.github.camilo13.tonada.reglas.EstadoEnInternet
 import io.github.camilo13.tonada.reglas.VIDEO_QUE_NO_SE_PUEDE
 import io.github.camilo13.tonada.reglas.avisoAgregadas
+import io.github.camilo13.tonada.reglas.enlaceDeLista
 import io.github.camilo13.tonada.reglas.laTienes
 import io.github.camilo13.tonada.reglas.limpiarNombre
 import io.github.camilo13.tonada.reglas.nombreDeVideo
@@ -26,6 +31,7 @@ import io.github.camilo13.tonada.reglas.plural
 import io.github.camilo13.tonada.reglas.textoNoSeBusco
 import io.github.camilo13.tonada.ui.BusquedaEnLinea
 import io.github.camilo13.tonada.ui.FilaDeInternet
+import io.github.camilo13.tonada.ui.Sorprendeme
 import io.github.camilo13.tonada.youtube.CancionDeSpotify
 import io.github.camilo13.tonada.youtube.EnInternet
 import io.github.camilo13.tonada.youtube.Motivo
@@ -35,8 +41,12 @@ import java.awt.Desktop
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
 
 /** Lo que puede verse en el centro de la ventana. */
 sealed interface Pagina {
@@ -73,6 +83,15 @@ sealed interface Pagina {
 
   /** Un álbum o una lista de Spotify. */
   data class DeSpotify(val enlace: EnlaceDeSpotify) : Pagina
+
+  /** Una de «Tus mezclas». */
+  data class DeMezcla(val mezcla: Mezcla) : Pagina
+
+  /** Un género o un momento de Explorar. */
+  data class DeRincon(val rincon: Rincon) : Pagina
+
+  /** Un artista de YouTube Music, lo tengas o no. */
+  data class ArtistaDeInternet(val nombre: String) : Pagina
 }
 
 /** La ventanita que está abierta encima. */
@@ -93,10 +112,17 @@ sealed interface Dialogo {
 
 /** Dónde está la ventana y lo que se puede hacer desde cualquier parte de ella. */
 class EstadoDeVentana(val tonada: TonadaPc, private val alcance: CoroutineScope) {
-  private val historia = mutableStateListOf<Pagina>(Pagina.Inicio)
+  /** Una página abierta. Al volver a ella se ve como se dejó, y [numero] es para recordar eso. */
+  private class Paso(val pagina: Pagina, val numero: Int)
+
+  private var cuantosPasos = 0
+  private val historia = mutableStateListOf(Paso(Pagina.Inicio, 0))
 
   val pagina: Pagina
-    get() = historia.last()
+    get() = historia.last().pagina
+
+  val paso: Int
+    get() = historia.last().numero
 
   val puedeVolver: Boolean
     get() = historia.size > 1
@@ -104,6 +130,18 @@ class EstadoDeVentana(val tonada: TonadaPc, private val alcance: CoroutineScope)
   var dialogo by mutableStateOf<Dialogo?>(null)
   var colaAbierta by mutableStateOf(false)
   var busqueda by mutableStateOf("")
+
+  /** En Canciones: por nombre o lo último que llegó. */
+  var nuevasPrimero by mutableStateOf(false)
+
+  /** Si hay internet; null mientras se sabe. */
+  var hayRed by mutableStateOf<Boolean?>(null)
+    private set
+
+  val ajustesEnLinea = tonada.preferencias.ajustesEnLinea.stateIn(alcance, SharingStarted.Eagerly, null)
+
+  /** Sorpréndeme, del Inicio. Vive aquí para que siga buscando si cambian de página. */
+  val sorprendeme by lazy { Sorprendeme(tonada.explorar, alcance) }
 
   /** Lo que se está buscando en internet. Vive aquí para que al volver a Buscar siga ahí. */
   val enLinea = BusquedaEnLinea(tonada.internet.buscador, alcance, tonada.internet::hayRed)
@@ -115,11 +153,19 @@ class EstadoDeVentana(val tonada: TonadaPc, private val alcance: CoroutineScope)
   val avisos = SnackbarHostState()
 
   fun ir(p: Pagina) {
-    if (p != pagina) historia += p
+    if (p != pagina) historia += Paso(p, ++cuantosPasos)
   }
 
   fun volver() {
     if (puedeVolver) historia.removeAt(historia.lastIndex)
+  }
+
+  /** El sistema no avisa cuando se va o vuelve la red: se le pregunta cada tanto, sin gastar nada. */
+  suspend fun mirarLaRed() {
+    while (true) {
+      hayRed = withContext(Dispatchers.IO) { tonada.internet.hayRed() }
+      delay(3_000)
+    }
   }
 
   suspend fun avisar(texto: String, boton: String? = null, alTocarlo: () -> Unit = {}) {
@@ -174,8 +220,8 @@ class EstadoDeVentana(val tonada: TonadaPc, private val alcance: CoroutineScope)
   }
 
   fun eliminarLista(lista: Lista) = hacer {
-    historia.removeAll { it == Pagina.DeLista(lista.id) }
-    if (historia.isEmpty()) historia += Pagina.Inicio
+    historia.removeAll { it.pagina == Pagina.DeLista(lista.id) }
+    if (historia.isEmpty()) historia += Paso(Pagina.Inicio, ++cuantosPasos)
     tonada.biblioteca.eliminarLista(lista.id)
     "Eliminaste la lista «${lista.nombre}»"
   }
@@ -189,17 +235,25 @@ class EstadoDeVentana(val tonada: TonadaPc, private val alcance: CoroutineScope)
   // ---------- Lo de internet ----------
 
   /** Suena la de [i] y siguen las demás. Las que tienes, aunque sea en otra versión, suenan de tu música. */
-  fun oir(filas: List<FilaDeInternet>, i: Int, spotify: Map<String, CancionDeSpotify> = emptyMap()) {
+  fun oir(filas: List<FilaDeInternet>, i: Int, origen: String?, spotify: Map<String, CancionDeSpotify> = emptyMap()) {
     val r = tonada.reproductor
     if (spotify.isEmpty()) {
-      r.tocarDeInternet(filas.map(::paraSonar), i)
+      r.tocarDeInternet(filas.map(::paraSonar), i, origen)
       return
     }
     // Cada una de Spotify hay que buscarla en YouTube Music: se van buscando mientras suena.
     val pasos = filas.drop(i).map { f -> suspend { if (f.tuya ?: f.otra != null) paraSonar(f) else spotify[f.cancion.id]?.let { tonada.spotifyEnYouTube.video(it) }?.let { ParaSonar(it) } } }
     if (filas.getOrNull(i)?.let { it.tuya ?: it.otra } == null) decir("Buscándola en YouTube Music…")
-    r.tocarBuscando(pasos, { decir("No encontré ninguna de esas canciones en YouTube Music.") }) { e -> decir(textoNoSeBusco(e.motivo)) }
+    r.tocarBuscando(pasos, origen, { decir("No encontré ninguna de esas canciones en YouTube Music.") }) { e -> decir(textoNoSeBusco(e.motivo)) }
   }
+
+  /** Una mezcla recién armada, desde la primera. */
+  fun oirMezcla(canciones: List<EnInternet>, origen: String, vista: Vista) {
+    tonada.reproductor.tocarDeInternet(canciones.map { ParaSonar(it, laTienes(vista.canciones, it)) }, 0, origen)
+  }
+
+  /** «Traer mezclas nuevas» en el Inicio. */
+  fun renovarInicio(tuyas: Tuyas) = tonada.inicioEnLinea.renovar(tuyas) { motivo -> motivo?.let { decir(textoNoSeRenovo(it)) } }
 
   private fun paraSonar(f: FilaDeInternet) = ParaSonar(f.cancion, f.tuya ?: f.otra)
 
@@ -219,6 +273,12 @@ class EstadoDeVentana(val tonada: TonadaPc, private val alcance: CoroutineScope)
     }
   }
 
+  /** Todas a la fila para guardar, una tras otra. */
+  fun guardar(filas: List<FilaDeInternet>) {
+    tonada.bajadas.guardar(filas.map { EnFila(it.cancion.id, it.cancion.titulo) })
+    decir("${plural(filas.size, "canción", "canciones")} a la fila.")
+  }
+
   /**
    * «Las que no tengo»: a la fila en su orden, y van quedando en una lista de Tonada con el mismo
    * nombre. Las que ya tienes también entran, sin bajarlas, cuando les llega el turno.
@@ -236,7 +296,7 @@ class EstadoDeVentana(val tonada: TonadaPc, private val alcance: CoroutineScope)
       val v = runInterruptible(Dispatchers.IO) { tonada.direcciones.video(id) }
       val (titulo, artista) = nombreDeVideo(v.titulo, v.canal)
       val e = EnInternet(id, titulo, artista, v.duracionMs, imagenDeVideo(id))
-      tonada.reproductor.tocarDeInternet(listOf(ParaSonar(e, laTienes(tonada.biblioteca.vista.value?.canciones.orEmpty(), e))), 0)
+      tonada.reproductor.tocarDeInternet(listOf(ParaSonar(e, laTienes(tonada.biblioteca.vista.value?.canciones.orEmpty(), e))), 0, "Un enlace de YouTube")
     } catch (e: NoSePudo) {
       decir(if (e.motivo == Motivo.NO_SE_PUEDE) VIDEO_QUE_NO_SE_PUEDE else textoNoSeBusco(e.motivo))
     }
@@ -249,7 +309,7 @@ class EstadoDeVentana(val tonada: TonadaPc, private val alcance: CoroutineScope)
     traidas[p]
       ?: runInterruptible(Dispatchers.IO) {
           when (p) {
-            is Pagina.DeYouTube -> deYouTube(p.lista, tonada.internet.lista(p.lista))
+            is Pagina.DeYouTube -> deYouTube(p.lista, tonada.internet.descubrir.listaCompartida(enlaceDeLista(p.lista)))
             is Pagina.DeSpotify -> deSpotify(tonada.internet.deSpotify(p.enlace))
             else -> error("Esa página no es de internet")
           }

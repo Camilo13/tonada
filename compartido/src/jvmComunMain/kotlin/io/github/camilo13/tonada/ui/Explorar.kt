@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -128,13 +129,16 @@ fun TarjetaSorprendeme(estado: EstadoSorpresa, modifier: Modifier = Modifier, al
   }
 }
 
+/** El color de la baldosa [i]: uno de los tonos del color de la app. [giro] separa unas filas de otras. */
+fun colorDeBaldosa(acento: Color, i: Int, giro: Float = 0f): Color = girarTono(acento, giro + 30f * i, 0.2f + 0.04f * (i % 3))
+
 /** Los géneros o los momentos en baldosas, [porFila] en cada fila, cada una de un tono del color de la app. */
 @Composable
 fun Baldosas(rincones: List<Rincon>, modifier: Modifier = Modifier, porFila: Int = 2, giro: Float = 0f, alTocar: (Rincon) -> Unit) {
   val acento = MaterialTheme.colorScheme.primary
   FlowRow(modifier.fillMaxWidth(), maxItemsInEachRow = porFila, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     rincones.forEachIndexed { i, r ->
-      val fondo = girarTono(acento, giro + 30f * i, 0.2f + 0.04f * (i % 3))
+      val fondo = colorDeBaldosa(acento, i, giro)
       Box(
         Modifier.weight(1f)
           .heightIn(min = 64.dp)

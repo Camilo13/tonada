@@ -77,7 +77,7 @@ class ReproductorTest {
     tres()
     val t = abrir(ParlantesDeMentira(msPorPedazo = 20))
     esperar("leer la carpeta") { t.canciones().size == 3 }
-    t.reproductor.tocar(t.canciones(), 1, Modo.REPETIR_TODO)
+    t.reproductor.tocar(t.canciones(), 1, modo = Modo.REPETIR_TODO)
     esperar("empezar la b") { t.suena == "b" && t.reproductor.posicionMs > 100 }
     t.reproductor.playPausa()
     esperar("la pausa") { !t.reproductor.estado.value.sonando }
@@ -113,7 +113,7 @@ class ReproductorTest {
     tres()
     val t = abrir(ParlantesDeMentira(msPorPedazo = 50))
     esperar("leer la carpeta") { t.canciones().size == 3 }
-    t.reproductor.tocar(t.canciones(), 0, Modo.REPETIR_UNA)
+    t.reproductor.tocar(t.canciones(), 0, modo = Modo.REPETIR_UNA)
     esperar("contar la escucha") { t.canciones().first { it.titulo == "a" }.reproducciones >= 1 }
     assertEquals("a", t.biblioteca.vista.value?.recientes?.first()?.titulo)
   }

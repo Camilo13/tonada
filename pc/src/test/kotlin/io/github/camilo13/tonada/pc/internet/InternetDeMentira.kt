@@ -1,11 +1,15 @@
 package io.github.camilo13.tonada.pc.internet
 
 import io.github.camilo13.tonada.reglas.EnlaceDeSpotify
+import io.github.camilo13.tonada.reglas.listaDeYouTube
+import io.github.camilo13.tonada.youtube.ArtistaEnInternet
 import io.github.camilo13.tonada.youtube.Buscador
 import io.github.camilo13.tonada.youtube.ConexionHttp
 import io.github.camilo13.tonada.youtube.DeSpotify
+import io.github.camilo13.tonada.youtube.Descubridor
 import io.github.camilo13.tonada.youtube.EnInternet
 import io.github.camilo13.tonada.youtube.ListaCompartida
+import io.github.camilo13.tonada.youtube.ListaEnInternet
 import io.github.camilo13.tonada.youtube.Motivo
 import io.github.camilo13.tonada.youtube.NoSePudo
 import io.github.camilo13.tonada.youtube.PaginaEnInternet
@@ -35,6 +39,9 @@ class InternetDeMentira(private val audio: ByteArray = deRecurso("tono.webm"), p
   val rechazos = AtomicInteger(0)
   @Volatile var listas = mapOf<String, ListaCompartida>()
   @Volatile var deSpotify = mapOf<EnlaceDeSpotify, DeSpotify>()
+  @Volatile var artistas = listOf<ArtistaEnInternet>()
+  @Volatile var albumes = listOf<ListaEnInternet>()
+  @Volatile var deLaGente = listOf<ListaEnInternet>()
   @Volatile var imagen: ByteArray? = null
 
   val leidos = CopyOnWriteArrayList<String>()
@@ -67,7 +74,21 @@ class InternetDeMentira(private val audio: ByteArray = deRecurso("tono.webm"), p
 
   override fun caratula(url: String): ByteArray = imagen ?: throw java.io.IOException("Sin imagen")
 
-  override fun lista(id: String) = listas[id] ?: throw NoSePudo(Motivo.NO_SE_PUEDE)
+  /** Lo de Explorar: las listas salen por su id; lo demás, siempre lo mismo. */
+  override val descubrir =
+    object : Descubridor {
+      override fun mezcla(video: String) = resultados
+
+      override fun deLista(lista: String) = listaCompartida(lista).canciones
+
+      override fun listaCompartida(lista: String) = listas[listaDeYouTube(lista)] ?: throw NoSePudo(Motivo.NO_SE_PUEDE)
+
+      override fun artistas(texto: String) = artistas
+
+      override fun albumes(texto: String) = albumes
+
+      override fun listasDeLaGente(texto: String) = deLaGente
+    }
 
   override fun deSpotify(enlace: EnlaceDeSpotify) = deSpotify[enlace] ?: throw NoSePudo(Motivo.NO_SE_PUEDE)
 

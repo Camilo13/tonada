@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,6 +79,8 @@ fun Ventana(tonada: TonadaPc, apariencia: Apariencia, inicial: Pagina = Pagina.I
   val vista by tonada.biblioteca.vista.collectAsState()
   val reproductor by tonada.reproductor.estado.collectAsState()
   LaunchedEffect(estado) { tonada.reproductor.mensajes.collect { estado.decir(it) } }
+  LaunchedEffect(estado) { estado.mirarLaRed() }
+  val comoSeDejo = rememberSaveableStateHolder()
   LaunchedEffect(estado) {
     tonada.bajadas.avisos.collect { a ->
       val (cancion, otraVez) = a.cancion to a.otraVez
@@ -95,7 +98,8 @@ fun Ventana(tonada: TonadaPc, apariencia: Apariencia, inicial: Pagina = Pagina.I
         Row(Modifier.weight(1f)) {
           Lateral(vista, Modifier.width(232.dp).fillMaxHeight())
           Box(Modifier.weight(1f).fillMaxHeight()) {
-            vista?.let { PaginaActual(estado.pagina, it, reproductor.cola.idActual, apariencia) }
+            // Cada página empieza arriba, y al volver a una sigue donde iba.
+            vista?.let { comoSeDejo.SaveableStateProvider(estado.paso) { PaginaActual(estado.pagina, it, reproductor.cola.idActual, apariencia) } }
             SnackbarHost(estado.avisos, Modifier.align(Alignment.BottomCenter).padding(12.dp).width(420.dp))
           }
           if (estado.colaAbierta) vista?.let { PanelDeCola(reproductor, it, Modifier.width(320.dp).fillMaxHeight()) }
