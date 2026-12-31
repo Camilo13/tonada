@@ -94,13 +94,18 @@ jobs:
           cp $tonos/tono.wav "$musica/Cumbias/Aniceto Molina - El campanero.wav"
           cp $tonos/tono.opus "$musica/tono.opus"
       - name: Usarla
-        run: xcodebuild test-without-building -project iphone/Tonada.xcodeproj -scheme Tonada -destination "id=$IPHONE" -derivedDataPath iphone/build/xcode -resultBundlePath iphone/build/pruebas.xcresult
+        # Recién prendido, el iPhone sigue ocupado un rato. Y la que falle se repite una vez: a veces el Mac va tan lento que no
+        # alcanza a mirar la pantalla. Las dos veces quedan en el registro.
+        run: |
+          sleep 40
+          xcodebuild test-without-building -project iphone/Tonada.xcodeproj -scheme Tonada -destination "id=$IPHONE" -derivedDataPath iphone/build/xcode -resultBundlePath iphone/build/pruebas.xcresult -retry-tests-on-failure -test-iterations 2
       - name: Sacar las fotos
         if: always()
         run: |
           xcrun simctl io "$IPHONE" screenshot iphone/build/al-final.png || true
-          xcrun simctl spawn "$IPHONE" log show --last 10m --style compact --predicate 'process == "Tonada"' > iphone/build/tonada.log || true
+          xcrun simctl spawn "$IPHONE" log show --last 15m --style compact --predicate 'process == "Tonada" OR process == "SafariViewService"' > iphone/build/tonada.log || true
           xcrun xcresulttool export attachments --path iphone/build/pruebas.xcresult --output-path iphone/build/fotos || true
+          mkdir -p iphone/build/videos && mv iphone/build/fotos/*.mp4 iphone/build/videos/ || true
           find ~/Library/Logs/DiagnosticReports -name 'Tonada*' -exec cp {} iphone/build/ \; || true
       - uses: actions/upload-artifact@v7
         if: always()
@@ -111,6 +116,13 @@ jobs:
             iphone/build/al-final.png
             iphone/build/tonada.log
             iphone/build/Tonada*
+          if-no-files-found: ignore
+      # Aparte, porque pesan. Solo hay de las que fallaron.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: videos-del-iphone
+          path: iphone/build/videos
           if-no-files-found: ignore
 
   # Sin firma: se la pone SideStore al instalarla. Cómo, en iphone/LEEME.md.
