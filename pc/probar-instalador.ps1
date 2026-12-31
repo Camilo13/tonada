@@ -24,7 +24,10 @@ if ($LASTEXITCODE -ne 0) { throw 'No se armó la nueva' }
 Move-Item "$armado\*.msi" $nueva
 
 Instalar '/i' $vieja
-if (-not (Test-Path $programa)) { throw "No quedó en $programa" }
+if (-not (Test-Path $programa)) {
+  Get-ChildItem $env:LOCALAPPDATA -Recurse -Depth 3 -Filter Tonada.exe -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "Está en $($_.FullName)" }
+  throw "No quedó en $programa"
+}
 New-Item -ItemType Directory -Force $datos | Out-Null
 Set-Content "$datos\prueba.txt" 'mis listas'
 

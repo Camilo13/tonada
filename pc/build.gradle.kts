@@ -58,7 +58,8 @@ compose.desktop {
         perUserInstall = true
         // Queda en AppData/Local/Programs/Tonada. Sin esto quedaría en AppData/Local/Tonada, donde están los ♥ y
         // las listas, y el instalador borra esa carpeta entera al actualizar o desinstalar.
-        installationPath = "Programs\\Tonada"
+        // Con /: la otra barra se pierde en el camino y quedaría en «ProgramsTonada».
+        installationPath = "Programs/Tonada"
         // Siempre el mismo: así una versión nueva reemplaza la instalada.
         upgradeUuid = "8d2f6f0e-6a0b-4b3c-9d0e-5f1c7b1a9e42"
         iconFile.set(project.file("iconos/tonada.ico"))
