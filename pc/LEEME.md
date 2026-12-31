@@ -87,6 +87,8 @@ Linux y en Windows.
 Los arma GitHub (`../.github/workflows/apk.yml`) con cada versión:
 
 - **Linux**: `Tonada-Linux.tar.gz`. Se descomprime y se corre `./instalar.sh`, que la pone en el menú
-  sin pedir contraseña. `./instalar.sh quitar` la quita.
+  sin pedir contraseña. Sale en «Abrir con» de los audios, pero se siguen abriendo con el programa de
+  siempre. `./instalar.sh quitar` la quita.
 - **Windows**: `Tonada-Windows.msi`. Como no está firmado (el certificado se paga), Windows muestra
-  «Windows protegió su PC»: *Más información → Ejecutar de todas formas*.
+  «Windows protegió su PC»: *Más información → Ejecutar de todas formas*. No se asocia con los audios:
+  Windows la dejaría como la que los abre, sin preguntar.
