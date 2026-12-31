@@ -26,8 +26,9 @@ import kotlinx.coroutines.launch
 
 /**
  * Mientras la persona entra a su cuenta en el navegador, Tonada queda detrás esperando la
- * respuesta. Android congela a los pocos segundos las apps que no se ven, y ahí se perdería: con
- * esta notificación no. Se apaga sola apenas entra o se arrepiente.
+ * respuesta. Android congela a los pocos segundos las apps que no se ven: con esta notificación, en
+ * casi todos los celulares, no. Es el respaldo de [PuertaDeAndroid], para cuando el navegador la tapa
+ * del todo. Se apaga sola apenas entra o se arrepiente.
  */
 class ServicioDeEntrada : Service() {
   private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

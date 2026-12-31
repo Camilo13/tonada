@@ -24,7 +24,7 @@ import okio.IOException
  *
  * [volver] es a dónde lleva el botón «Volver a Tonada» de la página final, si hace falta.
  */
-class PuertaDelNavegador(private val abrir: (String) -> Unit, private val volver: String? = null) : Puerta {
+class PuertaDelNavegador(private val abrir: suspend (String) -> Unit, private val volver: String? = null) : Puerta {
   override suspend fun entrar(permiso: PermisoDeGoogle): String =
     Ventanilla(volver).use { v ->
       val pedido = permiso.pedido(v.direccion)

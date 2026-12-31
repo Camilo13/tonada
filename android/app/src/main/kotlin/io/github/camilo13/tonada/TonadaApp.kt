@@ -82,6 +82,8 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
   val biblioteca by lazy { Biblioteca(MusicaDelCelular(this), base, alcance) }
   val papelera by lazy { Papelera(this, biblioteca) }
 
+  val puertaDeCuenta by lazy { PuertaDeAndroid(this) }
+
   /** La cuenta en Google Drive: la misma música en los demás aparatos. */
   val cuenta by lazy {
     Cuenta(
@@ -90,7 +92,7 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
           nombre = nombreDelCelular(),
           archivos = ArchivosDeAndroid(this),
           caja = CajaDeAndroid(this),
-          puerta = PuertaDeAndroid(this),
+          puerta = puertaDeCuenta,
           internet = InternetDeJava(),
           red = { redDe(this) },
           disco = FileSystem.SYSTEM,

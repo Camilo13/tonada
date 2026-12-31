@@ -94,6 +94,11 @@ y solo entonces pasan a la música.
 **La llave** que da Google se guarda cifrada en Android (con el Keystore del sistema) y, en el PC, en un
 archivo que solo puede leer el usuario. Nunca va en una copia de seguridad.
 
+**Entrar en Android** abre la página de Google en una ventana de Chrome que deja ver a Tonada detrás (Custom Tab de
+altura parcial). No es adorno: tapada del todo, un TECNO con Android 14 congela a Tonada a los 5 segundos,
+aunque tenga un servicio en primer plano, y la página se queda cargando porque nadie contesta en `127.0.0.1`. Si
+el navegador no sabe hacer esa ventana, al volver a Tonada se termina de entrar.
+
 **Cuándo sincroniza**: al abrir, 15 segundos después de un cambio, al volver a la app y, en el PC, cada
 10 minutos. Android además la despierta un minuto después de salir y cada seis horas (`AlDia.kt`).
 
@@ -105,4 +110,5 @@ vencidos, Drive lleno, sesiones perdidas. No hace falta ninguna cuenta.
 
 El 30 de diciembre de 2026 se probó además con Google de verdad, entre la app de PC en Linux y un Android 9
 simulado: entrar, subir y bajar (también una de 12 MB, por partes), los ♥ y las listas en los dos sentidos,
-oír sin internet, quitar de la cuenta y salir.
+oír sin internet, quitar de la cuenta y salir. Y en un TECNO con Android 14: entrar, subir 21
+canciones, salir y volver a entrar sin que se subieran otra vez.
