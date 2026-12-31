@@ -169,18 +169,20 @@ fun fusionar(actuales: List<Cancion>, archivos: List<Archivo>, nuevoId: () -> St
           agregada = a.agregada,
         )
       } else {
+        // Android 8 y 9 no leen los .opus: dicen que duran 0 y no saben de quién son. La cuenta sí lo sabe.
+        val sinLeer = a.duracionMs <= 0 && previa.duracionMs > 0
+        val comoEstaba = previa.editada || sinLeer
         previa.copy(
           numero = a.numero,
           rutaRelativa = a.rutaRelativa,
           nombreArchivo = a.nombreArchivo,
           tamano = a.tamano,
-          titulo = if (previa.editada) previa.titulo else a.titulo,
-          artista = if (previa.editada) previa.artista else a.artista,
-          album = if (previa.editada) previa.album else a.album,
+          titulo = if (comoEstaba) previa.titulo else a.titulo,
+          artista = if (comoEstaba) previa.artista else a.artista,
+          album = if (comoEstaba) previa.album else a.album,
           albumId = a.albumId,
-          pista = a.pista,
-          // Android 8 y 9 no saben cuánto dura un .opus: dicen 0, y la cuenta sí lo sabe.
-          duracionMs = if (a.duracionMs > 0) a.duracionMs else previa.duracionMs,
+          pista = if (sinLeer) previa.pista else a.pista,
+          duracionMs = if (sinLeer) previa.duracionMs else a.duracionMs,
           disponible = true,
         )
       }
