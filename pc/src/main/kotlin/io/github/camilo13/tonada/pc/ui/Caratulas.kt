@@ -40,11 +40,11 @@ import io.github.camilo13.tonada.inicio.GENEROS
 import io.github.camilo13.tonada.inicio.MOMENTOS
 import io.github.camilo13.tonada.inicio.Mezcla
 import io.github.camilo13.tonada.inicio.Rincon
-import io.github.camilo13.tonada.pc.EnLaCola
 import io.github.camilo13.tonada.pc.audio.leerCaratula
 import io.github.camilo13.tonada.pc.rutaDe
 import io.github.camilo13.tonada.reglas.esImagenDeInternet
 import io.github.camilo13.tonada.reglas.imagenGrande
+import io.github.camilo13.tonada.reproductor.EnLaCola
 import io.github.camilo13.tonada.ui.Iconos
 import io.github.camilo13.tonada.ui.LocalTemaClaro
 import io.github.camilo13.tonada.ui.colorDe

@@ -21,6 +21,7 @@ import io.github.camilo13.tonada.inicio.InicioEnLinea
 import io.github.camilo13.tonada.inicio.Recomendador
 import io.github.camilo13.tonada.pc.audio.Parlantes
 import io.github.camilo13.tonada.pc.audio.Salida
+import io.github.camilo13.tonada.pc.audio.SonidoDePc
 import io.github.camilo13.tonada.pc.internet.AudiosEnLinea
 import io.github.camilo13.tonada.pc.internet.Bajadas
 import io.github.camilo13.tonada.pc.internet.GuardarEnPc
@@ -29,6 +30,8 @@ import io.github.camilo13.tonada.pc.internet.MusicaDeInternet
 import io.github.camilo13.tonada.pc.internet.horaDe
 import io.github.camilo13.tonada.reglas.VersionNueva
 import io.github.camilo13.tonada.reglas.YOUTUBE_PIDE_COMPROBAR
+import io.github.camilo13.tonada.reproductor.Reproductor
+import io.github.camilo13.tonada.reproductor.esSuelta
 import io.github.camilo13.tonada.youtube.DireccionesDeAudio
 import io.github.camilo13.tonada.youtube.Guardia
 import io.github.camilo13.tonada.youtube.SpotifyEnYouTube
@@ -127,7 +130,7 @@ class TonadaPc(
     InicioEnLinea(datos.resolve("inicio.json").toFile(), recomendador, alcance, enPausa = ::enPausa)
   }
 
-  val reproductor = Reproductor(biblioteca, preferencias, alcance, audios, { textoDePausa(guardia.pausaHasta()) }, abrirSalida)
+  val reproductor = Reproductor(biblioteca, preferencias, alcance, { textoDePausa(guardia.pausaHasta()) }) { avisar -> SonidoDePc(audios, abrirSalida, avisar) }
 
   /** Lo que se guarda de internet en tu música. */
   val bajadas =

@@ -6,6 +6,7 @@ import io.github.camilo13.tonada.datos.Vista
 import io.github.camilo13.tonada.reglas.Llegada
 import io.github.camilo13.tonada.reglas.ahoraMs
 import io.github.camilo13.tonada.reglas.avisoDeLlegada
+import io.github.camilo13.tonada.reproductor.PREFIJO_SUELTA
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -17,12 +18,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-
-/** Una canción que se abrió con Tonada sin estar en la música: suena desde donde está. */
-private const val PREFIJO_SUELTA = "archivo:"
-
-val Cancion.esSuelta: Boolean
-  get() = id.startsWith(PREFIJO_SUELTA)
 
 /** Lo que pasó al guardar. [canciones]: por la ruta de donde vino, la que quedó (o ya estaba) en tu música. */
 class Guardadas(val texto: String, val canciones: Map<Path, Cancion>)

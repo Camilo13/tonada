@@ -1,14 +1,10 @@
-package io.github.camilo13.tonada.pc
+package io.github.camilo13.tonada.reproductor
 
 import io.github.camilo13.tonada.datos.Biblioteca
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.DondeIba
 import io.github.camilo13.tonada.datos.Preferencias
 import io.github.camilo13.tonada.datos.Vista
-import io.github.camilo13.tonada.pc.audio.Aviso
-import io.github.camilo13.tonada.pc.audio.Motor
-import io.github.camilo13.tonada.pc.audio.Salida
-import io.github.camilo13.tonada.pc.internet.AudiosEnLinea
 import io.github.camilo13.tonada.reglas.Apagado
 import io.github.camilo13.tonada.reglas.ContadorDeFallas
 import io.github.camilo13.tonada.reglas.Modo
@@ -18,11 +14,10 @@ import io.github.camilo13.tonada.reglas.ahoraMs
 import io.github.camilo13.tonada.reglas.idEnLinea
 import io.github.camilo13.tonada.reglas.umbralDeEscucha
 import io.github.camilo13.tonada.reglas.videoEnLinea
-import io.github.camilo13.tonada.reproductor.ColaDeReproduccion
 import io.github.camilo13.tonada.youtube.EnInternet
 import io.github.camilo13.tonada.youtube.Motivo
 import io.github.camilo13.tonada.youtube.NoSePudo
-import java.io.Closeable
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,7 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** Lo que la ventana muestra del reproductor. La posición va aparte: cambia a cada instante. */
+/** Lo que se muestra del reproductor. La posición va aparte: cambia a cada instante. */
 data class EstadoDelReproductor(
   val cola: ColaDeReproduccion = ColaDeReproduccion(),
   val sonando: Boolean = false,
@@ -56,9 +51,15 @@ data class EstadoDelReproductor(
     id?.let { i -> vista?.cancion(i)?.let { EnLaCola(i, it.titulo, it.artista, it.duracionMs, tuya = it) } ?: enLinea[i]?.let { EnLaCola(i, it.titulo, it.artista.orEmpty(), it.duracionMs, deInternet = it) } ?: sueltas[i]?.let { EnLaCola(i, it.titulo, it.artista, it.duracionMs, suelta = it) } }
 }
 
+/** Una canción que se abrió con Tonada sin estar en la música: suena desde donde está. */
+const val PREFIJO_SUELTA = "archivo:"
+
+val Cancion.esSuelta: Boolean
+  get() = id.startsWith(PREFIJO_SUELTA)
+
 /** Una de la cola, venga de donde venga. */
 data class EnLaCola(val id: String, val titulo: String, val artista: String, val duracionMs: Long, val tuya: Cancion? = null, val deInternet: EnInternet? = null, val suelta: Cancion? = null) {
-  /** La que está en un archivo de este computador. */
+  /** La que está en un archivo de este aparato. */
   val archivo: Cancion?
     get() = tuya ?: suelta
 }
@@ -70,19 +71,18 @@ data class ParaSonar(val cancion: EnInternet, val tuya: Cancion? = null) {
 }
 
 /**
- * El reproductor del computador: la cola, los modos, el apagado y los conteos, con las mismas
- * reglas que en el celular. El sonido lo hace [Motor]. Todo pasa por un solo turno, así dos clics
+ * El reproductor del computador y del iPhone: la cola, los modos, el apagado y los conteos, con las
+ * mismas reglas que en Android, donde lo lleva Media3. El sonido lo hace [Sonido]. Todo pasa por un solo turno, así dos clics
  * seguidos no se cruzan.
  */
 class Reproductor(
   private val biblioteca: Biblioteca,
   private val preferencias: Preferencias,
   private val alcance: CoroutineScope,
-  private val audios: AudiosEnLinea,
   /** Por qué YouTube no da canciones por un rato, y hasta cuándo. */
   private val textoDePausa: () -> String,
-  abrirSalida: () -> Salida,
-) : Closeable {
+  sonidoDelAparato: (avisar: (Aviso) -> Unit) -> Sonido,
+) : AutoCloseable {
   private val turno = Dispatchers.Default.limitedParallelism(1)
   private val uno = Mutex()
   private val _estado = MutableStateFlow(EstadoDelReproductor())
@@ -93,7 +93,7 @@ class Reproductor(
   /** Lo que hay que decirle a la persona: que una canción no suena, o que no hay parlantes. */
   val mensajes: SharedFlow<String> = _mensajes.asSharedFlow()
 
-  private val motor = Motor(abrirSalida) { a -> hacer { alAvisar(a) } }
+  private val sonido = sonidoDelAparato { a -> hacer { alAvisar(a) } }
   private val fallas = ContadorDeFallas()
 
   // Solo se tocan en el turno.
@@ -115,11 +115,11 @@ class Reproductor(
   private var guardaVolumen: Job? = null
 
   val posicionMs: Long
-    get() = pendienteMs ?: motor.posicionMs
+    get() = pendienteMs ?: sonido.posicionMs
 
   /** Está sonando, pero falta que llegue de internet lo que sigue. */
   val cargando: Boolean
-    get() = motor.cargando
+    get() = sonido.cargando
 
   private fun hacer(bloque: suspend () -> Unit): Job = alcance.launch(turno) { uno.withLock { bloque() } }
 
@@ -135,7 +135,7 @@ class Reproductor(
   /** Vuelve a donde iba la última vez, en pausa. */
   fun recuperar() = hacer {
     val volumen = preferencias.leerVolumen()
-    motor.volumen = volumen / 100f
+    sonido.volumen = volumen / 100f
     _estado.update { it.copy(volumen = volumen) }
     val d = preferencias.leerDondeIba() ?: return@hacer
     val vista = biblioteca.vistaLista()
@@ -148,7 +148,7 @@ class Reproductor(
     ponerCola(ColaDeReproduccion.de(ids, ids.indexOf(elegida).coerceAtLeast(0), d.modo), sonar = false, desdeMs = if (sigue) d.posicionMs else 0)
   }
 
-  // ---------- Lo que se toca en la ventana ----------
+  // ---------- Lo que se toca en la pantalla ----------
 
   /** Una cola nueva que empieza por la de [inicio]. [origen]: de dónde sale. Con [modo], cambia el modo («Mezclar»). */
   fun tocar(canciones: List<Cancion>, inicio: Int, origen: String? = null, modo: Modo? = null): Job {
@@ -238,11 +238,11 @@ class Reproductor(
     when {
       antes != null -> ponerCola(antes, sonar = e.sonando)
       pendienteMs != null -> pendienteMs = 0
-      else -> motor.irA(0)
+      else -> sonido.irA(0)
     }
   }
 
-  fun irA(ms: Long) = hacer { if (pendienteMs != null) pendienteMs = ms else motor.irA(ms) }
+  fun irA(ms: Long) = hacer { if (pendienteMs != null) pendienteMs = ms else sonido.irA(ms) }
 
   fun saltarA(posicion: Int) = hacer {
     val cola = _estado.value.cola
@@ -315,7 +315,7 @@ class Reproductor(
 
   fun ponerVolumen(volumen: Int) {
     val v = volumen.coerceIn(0, 100)
-    motor.volumen = v / 100f
+    sonido.volumen = v / 100f
     _estado.update { it.copy(volumen = v) }
     // Al arrastrar la barra llegan muchos: se guarda cuando se queda quieta.
     guardaVolumen?.cancel()
@@ -354,11 +354,11 @@ class Reproductor(
     val volumen = _estado.value.volumen / 100f
     for (paso in 1..Apagado.PASOS_AL_BAJAR) {
       delay(Apagado.MS_POR_PASO)
-      motor.volumen = volumen * (1 - paso / Apagado.PASOS_AL_BAJAR.toFloat())
+      sonido.volumen = volumen * (1 - paso / Apagado.PASOS_AL_BAJAR.toFloat())
     }
     hacer { pausar() }.join()
     delay(300)
-    motor.volumen = _estado.value.volumen / 100f
+    sonido.volumen = _estado.value.volumen / 100f
   }
 
   // ---------- Por dentro ----------
@@ -367,12 +367,12 @@ class Reproductor(
     val e = _estado.value
     if (e.cola.idActual == null) return
     if (lista != e.cola.idActual) return ponerCola(e.cola, sonar = true, desdeMs = pendienteMs ?: 0)
-    motor.seguir()
+    sonido.seguir()
     _estado.update { it.copy(sonando = true) }
   }
 
   private suspend fun pausar() {
-    motor.pausar()
+    sonido.pausar()
     _estado.update { it.copy(sonando = false) }
     guardar()
   }
@@ -386,14 +386,14 @@ class Reproductor(
     val video = videoEnLinea(id).takeIf { c == null && id in _estado.value.enLinea }
     lista = c?.id
     when {
-      c != null -> abierta = motor.abrir(rutaDe(c.rutaRelativa, c.nombreArchivo), desdeMs, sonar)
+      c != null -> abierta = sonido.abrir(c, desdeMs, sonar)
       video != null && sonar -> {
         lista = id
-        abierta = motor.abrir({ audios.abrir(video) }, desdeMs, sonar = true)
+        abierta = sonido.abrirDeInternet(video, desdeMs)
       }
       else -> {
         abierta = 0
-        motor.parar()
+        sonido.parar()
         // En pausa no se le pide nada a YouTube: se abre al darle play.
         if (video != null) pendienteMs = desdeMs
       }
@@ -429,13 +429,13 @@ class Reproductor(
             null -> return saltarLaQueFallo(titulo)
           }
         // Las siguientes de internet tampoco saldrían: se queda aquí, y sigue al darle play.
-        pendienteMs = motor.posicionMs
+        pendienteMs = sonido.posicionMs
         _estado.update { it.copy(sonando = false) }
         _mensajes.tryEmit(aviso)
       }
       Aviso.SinParlantes -> {
         _estado.update { it.copy(sonando = false) }
-        _mensajes.tryEmit("No encontré parlantes ni audífonos en este computador.")
+        _mensajes.tryEmit(SIN_PARLANTES)
       }
     }
   }
@@ -450,9 +450,9 @@ class Reproductor(
   /** Cada segundo: cuenta lo que se ha oído y, de vez en cuando, guarda dónde va. */
   private suspend fun latir() {
     if (!_estado.value.sonando) return
-    if (motor.cargando) return
-    if (motor.posicionMs > LATIDO_MS) fallas.sono()
-    if (motor.posicionMs > PREPARAR_DESDE_MS) prepararLaQueSigue()
+    if (sonido.cargando) return
+    if (sonido.posicionMs > LATIDO_MS) fallas.sono()
+    if (sonido.posicionMs > PREPARAR_DESDE_MS) prepararLaQueSigue()
     oidoMs += LATIDO_MS
     val c = lista?.let { biblioteca.cancion(it) }
     if (!contada && c != null && oidoMs >= umbralDeEscucha(c.duracionMs)) {
@@ -467,7 +467,7 @@ class Reproductor(
     val cola = _estado.value.cola
     val sigue = cola.faltan.firstOrNull()?.let { cola.ids[it] }?.takeIf { it in _estado.value.enLinea && it != preparada } ?: return
     preparada = sigue
-    videoEnLinea(sigue)?.let(audios::preparar)
+    videoEnLinea(sigue)?.let(sonido::prepararDeInternet)
   }
 
   private suspend fun guardar() {
@@ -486,9 +486,10 @@ class Reproductor(
     close()
   }
 
-  override fun close() = motor.close()
+  override fun close() = sonido.close()
 
   private companion object {
+    const val SIN_PARLANTES = "No encontré parlantes ni audífonos en este computador."
     const val VOLVER_AL_PRINCIPIO_MS = 3_000L
     const val LATIDO_MS = 1_000L
     const val GUARDAR_CADA = 10
