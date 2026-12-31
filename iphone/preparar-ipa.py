@@ -2,7 +2,7 @@
 """Deja lista para instalar la app que armó GitHub: le pone la clave de Google de local.properties,
 que no puede estar en el repositorio ni en un archivo que cualquiera descarga.
 
-    python3 iphone/preparar-ipa.py Tonada.ipa Tonada-lista.ipa
+    python3 iphone/preparar-ipa.py Tonada-iPhone.ipa Tonada-lista.ipa
 
 La que sale es solo para tus aparatos: no la publiques.
 """
