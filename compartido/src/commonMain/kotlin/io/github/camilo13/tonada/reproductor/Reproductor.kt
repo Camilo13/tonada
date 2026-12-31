@@ -72,8 +72,8 @@ data class ParaSonar(val cancion: EnInternet, val tuya: Cancion? = null) {
 
 /**
  * El reproductor del computador y del iPhone: la cola, los modos, el apagado y los conteos, con las
- * mismas reglas que en Android, donde lo lleva Media3. El sonido lo hace [Sonido]. Todo pasa por un solo turno, así dos clics
- * seguidos no se cruzan.
+ * mismas reglas que en Android, donde lo lleva Media3. El sonido lo hace [Sonido]. Todo pasa por un
+ * solo turno, así dos clics seguidos no se cruzan.
  */
 class Reproductor(
   private val biblioteca: Biblioteca,
@@ -433,9 +433,9 @@ class Reproductor(
         _estado.update { it.copy(sonando = false) }
         _mensajes.tryEmit(aviso)
       }
-      Aviso.SinParlantes -> {
+      is Aviso.SinParlantes -> {
         _estado.update { it.copy(sonando = false) }
-        _mensajes.tryEmit(SIN_PARLANTES)
+        _mensajes.tryEmit(a.texto)
       }
     }
   }
@@ -476,7 +476,7 @@ class Reproductor(
     preferencias.guardarDondeIba(DondeIba(cola.ids, cola.actual, posicionMs, cola.modo, enLinea.values.toList()))
   }
 
-  /** Al cerrar la ventana: guarda dónde iba y suelta los parlantes. */
+  /** Al cerrar Tonada: guarda dónde iba y suelta los parlantes. */
   suspend fun terminar() {
     hacer {
         guardar()
@@ -489,7 +489,6 @@ class Reproductor(
   override fun close() = sonido.close()
 
   private companion object {
-    const val SIN_PARLANTES = "No encontré parlantes ni audífonos en este computador."
     const val VOLVER_AL_PRINCIPIO_MS = 3_000L
     const val LATIDO_MS = 1_000L
     const val GUARDAR_CADA = 10

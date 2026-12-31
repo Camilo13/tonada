@@ -10,7 +10,8 @@ sealed interface Aviso {
   /** [motivo]: por qué no llegó, si venía de internet. null si el audio no sirve. */
   data class NoSuena(val cual: Int, val motivo: Motivo? = null) : Aviso
 
-  data object SinParlantes : Aviso
+  /** No hay por dónde sonar. [texto]: qué decirle a la persona. */
+  data class SinParlantes(val texto: String) : Aviso
 }
 
 /**

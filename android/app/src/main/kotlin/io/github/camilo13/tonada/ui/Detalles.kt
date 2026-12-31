@@ -23,8 +23,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,14 +31,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -88,7 +83,7 @@ private fun Coleccion(
           Degradado(semilla, color = colorArriba)
           Column {
             BarraSuperior(canciones, opciones)
-            CabeceraColeccion(tipo, titulo, sub, canciones, origen, estado.aleatorio && estado.origen == origen, arte)
+            CabeceraColeccion(tipo, titulo, sub, canciones.isNotEmpty(), estado.aleatorio && estado.origen == origen, { acciones.mezclar(canciones, origen) }, { acciones.reproducir(canciones, 0, origen) }, arte)
           }
         }
       }
@@ -114,9 +109,6 @@ private fun Coleccion(
   }
 }
 
-/** Una opción del ⋮ de arriba. */
-class Opcion(val icono: ImageVector, val texto: String, val peligro: Boolean = false, val accion: () -> Unit)
-
 /**
  * Volver y el ⋮ con lo que se puede hacer con todas las canciones de aquí, más las [extras]
  * de una lista de la persona (agregar canciones, cambiar el nombre, eliminarla).
@@ -124,38 +116,15 @@ class Opcion(val icono: ImageVector, val texto: String, val peligro: Boolean = f
 @Composable
 private fun BarraSuperior(canciones: List<Cancion>, extras: List<Opcion>) {
   val acciones = LocalAcciones.current
-  var abierto by remember { mutableStateOf(false) }
-  val opciones =
-    extras +
-      if (canciones.isEmpty()) emptyList()
-      else
-        listOf(
-          Opcion(Iconos.despues, "Que suenen después de la actual") { acciones.sonarDespues(canciones) },
-          Opcion(Iconos.cola, "Añadir todas a la cola") { acciones.aLaCola(canciones) },
-          Opcion(Iconos.listaMas, "Agregar todas a una lista") { acciones.capa = Capa.ElegirLista(canciones.map { it.id }) },
-        )
-  Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-    IconButton(onClick = { acciones.navegador.volver() }) { Icon(Iconos.atras, "Volver") }
-    Spacer(Modifier.weight(1f))
-    if (opciones.isNotEmpty()) {
-      Box {
-        IconButton(onClick = { abierto = true }) { Icon(Iconos.mas, "Más opciones") }
-        DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
-          opciones.forEach { o ->
-            val color = if (o.peligro) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-            DropdownMenuItem(
-              text = { Text(o.texto, color = color) },
-              leadingIcon = { Icon(o.icono, null, tint = if (o.peligro) color else MaterialTheme.colorScheme.onSurfaceVariant) },
-              onClick = {
-                abierto = false
-                o.accion()
-              },
-            )
-          }
-        }
-      }
-    }
-  }
+  val todas =
+    if (canciones.isEmpty()) emptyList()
+    else
+      listOf(
+        Opcion(Iconos.despues, "Que suenen después de la actual") { acciones.sonarDespues(canciones) },
+        Opcion(Iconos.cola, "Añadir todas a la cola") { acciones.aLaCola(canciones) },
+        Opcion(Iconos.listaMas, "Agregar todas a una lista") { acciones.capa = Capa.ElegirLista(canciones.map { it.id }) },
+      )
+  BarraSuperior(acciones.navegador::volver, extras + todas)
 }
 
 @Composable

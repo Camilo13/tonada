@@ -36,7 +36,7 @@ class MotorTest {
       m.abrir(sonido("wav"), 0, sonar = true)
       esperar("el aviso") { avisos.isNotEmpty() }
       Thread.sleep(200)
-      assertEquals(listOf<Aviso>(Aviso.SinParlantes), avisos.toList())
+      assertEquals(listOf<Aviso>(Motor.SIN_PARLANTES), avisos.toList())
     }
   }
 

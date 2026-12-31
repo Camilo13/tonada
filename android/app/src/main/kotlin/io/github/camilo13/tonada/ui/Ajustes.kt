@@ -1,28 +1,20 @@
 package io.github.camilo13.tonada.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,14 +26,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -158,24 +146,6 @@ private fun Notificaciones() {
     }
 }
 
-/** Un ajuste que se prende o se apaga. El toque lo recibe toda la fila; el interruptor solo lo muestra. */
-@Composable
-private fun Interruptor(titulo: String, prendido: Boolean, texto: String, arriba: Dp, alCambiar: (Boolean) -> Unit) {
-  Row(
-    Modifier.fillMaxWidth()
-      .toggleable(value = prendido, role = Role.Switch, onValueChange = alCambiar)
-      .padding(start = 16.dp, end = 16.dp, top = arriba, bottom = 4.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-      Text(titulo, fontWeight = FontWeight.SemiBold)
-      Text(texto, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    Spacer(Modifier.width(16.dp))
-    Switch(checked = prendido, onCheckedChange = null)
-  }
-}
-
 /** Lo que se le cuenta a YouTube Music para armar el Inicio, dicho en Ajustes. */
 private const val INICIO_CON_INTERNET_PRENDIDO =
   "Con internet, el Inicio trae mezclas hechas con lo que más escuchas y Explorar. Para eso busca en YouTube Music, sin cuenta, el artista y el nombre de algunas de tus canciones; nada más sale del celular."
@@ -212,30 +182,13 @@ private fun LoQueSonoEnLinea() {
 @Composable
 private fun TuMusica(vista: Vista) {
   Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Dato("Canciones", "${plural(vista.canciones.size, "canción", "canciones")} · ${formatoTamano(vista.tamanoTotal)}")
-    Dato("Para escuchar todo", formatoDuracionLarga(vista.duracionTotalMs))
-    Dato("Tus listas", plural(vista.listas.size, "lista", "listas"))
+    DatoDeAjustes("Canciones", "${plural(vista.canciones.size, "canción", "canciones")} · ${formatoTamano(vista.tamanoTotal)}")
+    DatoDeAjustes("Para escuchar todo", formatoDuracionLarga(vista.duracionTotalMs))
+    DatoDeAjustes("Tus listas", plural(vista.listas.size, "lista", "listas"))
     Text(
       "Las canciones suenan desde donde ya están (WhatsApp, Bluetooth, Descargas o la tarjeta): Tonada no las copia ni ocupa más espacio.",
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-  }
-}
-
-@Composable
-private fun Dato(nombre: String, valor: String) {
-  Column {
-    // En un renglón si caben; con la letra grande el dato baja al siguiente en vez de partir palabras.
-    FlowRow(
-      Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
-      verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-      Text(nombre, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-      Text(valor, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-    }
-    Spacer(Modifier.height(12.dp))
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
   }
 }
 
@@ -261,33 +214,3 @@ private fun Acerca() {
   }
 }
 
-/** Lo que falta y el botón para arreglarlo. */
-@Composable
-private fun NotaConBoton(icono: ImageVector, texto: String, boton: String, alTocar: () -> Unit) {
-  Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Text(texto, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Button(onClick = alTocar) {
-      Icon(icono, null, Modifier.size(20.dp))
-      Spacer(Modifier.width(8.dp))
-      Text(boton)
-    }
-  }
-}
-
-/** Una buena noticia con ícono, del color de la app (con el acento en Rosa, también es rosa). */
-@Composable
-private fun Nota(icono: ImageVector, texto: String) {
-  val color = colorAcentoTexto
-  Row(
-    Modifier.fillMaxWidth()
-      .padding(horizontal = 16.dp)
-      .clip(RoundedCornerShape(12.dp))
-      .background(color.copy(alpha = if (LocalTemaClaro.current) 0.10f else 0.14f))
-      .padding(14.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Icon(icono, null, Modifier.size(22.dp), tint = color)
-    Spacer(Modifier.width(12.dp))
-    Text(texto, color = color, fontWeight = FontWeight.SemiBold)
-  }
-}
