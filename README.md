@@ -40,8 +40,9 @@ te ayuda a encontrar y guardar más. Sin cuenta, ninguna canción tuya sale del 
   color que quieras: azul, naranja, verde, morado, rosa o turquesa.
 
 Lo de cada una de las otras está en [pc/LEEME.md](pc/LEEME.md) y en [iphone/LEEME.md](iphone/LEEME.md). Con
-una cuenta de Google la música es la misma en todos los aparatos: [CUENTA.md](CUENTA.md) explica cómo, y por
-qué por ahora solo le abre a quien hizo Tonada.
+tu cuenta de Google la música es la misma en todos los aparatos y queda en tu propio Drive:
+[CUENTA.md](CUENTA.md) explica cómo, y [la página de privacidad](https://camilo13.github.io/tonada/privacidad.html),
+qué hace Tonada con tus datos.
 
 ## Instalarla en Android
 

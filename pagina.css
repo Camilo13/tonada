@@ -464,6 +464,55 @@ h3 {
   color: var(--tinta);
 }
 
+/* ---------- Privacidad (privacidad.html) ---------- */
+
+.hoja {
+  background: var(--dia);
+}
+
+.hoja .dia {
+  padding-top: 2.5rem;
+}
+
+.escrito h1 {
+  max-width: none;
+  margin-top: 1.5rem;
+}
+
+.escrito h2 {
+  margin-top: 3rem;
+  font-size: 1.75rem;
+  line-height: 1.2;
+  font-weight: 800;
+}
+
+.escrito h3 {
+  margin-top: 1.75rem;
+  font-size: 1.25rem;
+}
+
+.escrito p,
+.escrito ul {
+  margin-top: 0.75rem;
+  max-width: 40rem;
+  color: var(--tinta-tenue);
+}
+
+.escrito ul {
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.escrito a,
+.escrito strong {
+  color: var(--tinta);
+}
+
+.escrito .fecha {
+  font-size: 0.9375rem;
+}
+
 /* ---------- Lo que se mueve ---------- */
 
 /* Al abrir, las ondas del logo laten una vez de adentro hacia afuera y el sol brilla, como en la

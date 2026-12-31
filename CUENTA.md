@@ -20,25 +20,44 @@ persona, en una carpeta que se llama «Tonada». Sin cuenta, Tonada funciona igu
 
 ## Crear el acceso de Google (una sola vez)
 
-Google exige que cada app tenga su propio «acceso». Es gratis y no pide tarjeta. Lo tiene que crear el
-dueño de la app, con su cuenta.
+Google exige que cada app tenga su propio «acceso». Es gratis y no pide tarjeta. Lo crea el dueño de la
+app, con su cuenta, y con ese mismo entran todos: cada persona con la suya y a su propio Drive.
 
-1. Abrir <https://console.cloud.google.com/auth/overview/personal>. Es la página del modo **Personal**: solo
-   entra la cuenta que creó la app, el permiso no vence cada 7 días y no sale el aviso de app sin
-   verificar. Desde el «Comenzar» normal esa opción no aparece.
-2. Dejar **Crear un proyecto nuevo** (Google lo llama `personal-mode-app`), tipo **App de escritorio**, nombre
-   `Tonada`, aceptar la política y **Continuar**. Sirve el mismo acceso para el computador y para
-   Android, porque los dos entran desde el navegador.
-3. Copiar el *ID de cliente* y el *secreto*, o descargar el JSON, **antes de cerrar esa ventana**: Google no
-   vuelve a mostrar el secreto.
-4. En <https://console.cloud.google.com/apis/library/drive.googleapis.com>, con ese proyecto elegido
-   arriba, tocar **Habilitar**.
-5. En <https://console.cloud.google.com/auth/branding>, cambiar el nombre de la aplicación a `Tonada`: es el
-   que se ve al dar el permiso. Sin logotipo, porque con él Google puede pedir verificar la app.
+1. **El proyecto.** En <https://console.cloud.google.com/projectcreate>, nombre `Tonada`, **Crear**, y dejarlo
+   elegido arriba.
+2. **La app.** En <https://console.cloud.google.com/auth/overview>, **Comenzar**: nombre `Tonada`, el correo de
+   asistencia (se le muestra a quien entra), público **Externo**, el correo de contacto y aceptar la política.
+3. **La clave.** En <https://console.cloud.google.com/auth/clients>, **Crear cliente**, tipo **App de
+   escritorio**. Sirve la misma para todos los aparatos, porque todos entran desde el navegador. Copiar el
+   *ID de cliente* y el *secreto*, o descargar el JSON, **antes de cerrar esa ventana**: el secreto no se
+   vuelve a mostrar.
+4. **Drive.** En <https://console.cloud.google.com/apis/library/drive.googleapis.com>, **Habilitar**.
+5. **El permiso.** En <https://console.cloud.google.com/auth/scopes>, agregar `…/auth/drive.file` y guardar. Tiene
+   que quedar entre los que **no** son confidenciales, y ser el único.
+6. **La página.** En <https://console.cloud.google.com/auth/branding>, dominio autorizado `camilo13.github.io`,
+   página principal `https://camilo13.github.io/tonada/` y privacidad
+   `https://camilo13.github.io/tonada/privacidad.html`. Sin logotipo, porque con él Google pide verificar la app.
+7. **Abrirla.** En <https://console.cloud.google.com/auth/audience>, **Publicar app**. Mientras diga «Prueba» solo
+   entran los que se anoten a mano, y el permiso se les vence a los 7 días.
 
-**Personal no se puede cambiar después.** Para que entren otras personas hay que crear otro proyecto desde
-<https://console.cloud.google.com/auth/overview>, con público **Externo**, y publicarlo. Es un acceso
-distinto, y Tonada solo ve en Drive lo que guardó con el suyo: la música habría que subirla otra vez.
+Como `drive.file` no es un permiso confidencial, no aplican ni el aviso de «app sin verificar» ni el tope de
+100 personas ([público](https://support.google.com/cloud/answer/15549945),
+[permisos de Drive](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)). Lo que sí
+puede pasar es que la página de Google no diga «Tonada» sino un dominio, hasta
+[verificar la marca](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification),
+que es otro trámite y pide un dominio propio.
+
+### Si se cambia de clave
+
+Tonada solo ve en Drive lo que guardó con su clave. Al estrenar otra, cada aparato pide **«Entrar otra
+vez»** y vuelve a subir su música; los ♥, las listas y los conteos no se pierden, porque también están en el
+aparato. La carpeta «Tonada» de antes se queda en Drive, y se puede borrar a mano cuando todos los
+aparatos estén al día con la nueva. Antes no: una canción que solo esté ahí no se puede volver a subir.
+
+Así se pasó del primer acceso, que era del modo **Personal** de Google (solo entra quien lo creó, y no se
+puede cambiar), al de ahora.
+
+### Dónde va la clave
 
 Se ponen en `local.properties`, que no se sube al repositorio:
 
@@ -58,8 +77,8 @@ gh secret set TONADA_GOOGLE_ID
 gh secret set TONADA_GOOGLE_SECRETO
 ```
 
-La app de iPhone no los usa, porque ese archivo queda a la vista de todos: la clave se le pone después, en
-el computador, con `iphone/preparar-ipa.py`.
+La app de iPhone no los usa mientras esté en prueba: la clave se le pone después, en el computador, con
+`iphone/preparar-ipa.py`.
 
 Sin ellos Tonada se arma igual, y en Ajustes dice que esa versión no puede usar una cuenta.
 
