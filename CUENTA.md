@@ -23,16 +23,22 @@ persona, en una carpeta que se llama «Tonada». Sin cuenta, Tonada funciona igu
 Google exige que cada app tenga su propio «acceso». Es gratis y no pide tarjeta. Lo tiene que crear el
 dueño de la app, con su cuenta.
 
-1. Entrar a <https://console.cloud.google.com/projectcreate> y crear un proyecto llamado `Tonada`.
-2. En <https://console.cloud.google.com/apis/library/drive.googleapis.com>, con ese proyecto elegido
+1. Abrir <https://console.cloud.google.com/auth/overview/personal>. Es la página del modo **Personal**: solo
+   entra la cuenta que creó la app, el permiso no vence cada 7 días y no sale el aviso de app sin
+   verificar. Desde el «Comenzar» normal esa opción no aparece.
+2. Dejar **Crear un proyecto nuevo** (Google lo llama `personal-mode-app`), tipo **App de escritorio**, nombre
+   `Tonada`, aceptar la política y **Continuar**. Sirve el mismo acceso para el computador y para
+   Android, porque los dos entran desde el navegador.
+3. Copiar el *ID de cliente* y el *secreto*, o descargar el JSON, **antes de cerrar esa ventana**: Google no
+   vuelve a mostrar el secreto.
+4. En <https://console.cloud.google.com/apis/library/drive.googleapis.com>, con ese proyecto elegido
    arriba, tocar **Habilitar**.
-3. En <https://console.cloud.google.com/auth/overview>, tocar **Comenzar**: nombre `Tonada`, el correo
-   propio, y en público **Personal** (solo la cuenta que creó la app; el permiso no vence cada 7 días
-   ni sale el aviso de app sin verificar). Esa elección **no se puede cambiar después**. Para
-   que entren otras personas hay que elegir **Externo** y luego publicarla.
-4. En <https://console.cloud.google.com/auth/clients>, **Crear cliente** → tipo **App de escritorio**.
-   Sirve el mismo para el computador y para Android, porque los dos entran desde el navegador.
-5. Copiar el *ID de cliente* y el *secreto*.
+5. En <https://console.cloud.google.com/auth/branding>, cambiar el nombre de la aplicación a `Tonada`: es el
+   que se ve al dar el permiso. Sin logotipo, porque con él Google puede pedir verificar la app.
+
+**Personal no se puede cambiar después.** Para que entren otras personas hay que crear otro proyecto desde
+<https://console.cloud.google.com/auth/overview>, con público **Externo**, y publicarlo. Es un acceso
+distinto, y Tonada solo ve en Drive lo que guardó con el suyo: la música habría que subirla otra vez.
 
 Se ponen en `local.properties`, que no se sube al repositorio:
 
@@ -96,3 +102,7 @@ archivo que solo puede leer el usuario. Nunca va en una copia de seguridad.
 Las pruebas (`compartido/src/jvmTest/…/cuenta`) usan un Google de mentira que corre en el mismo
 computador (`GoogleDeMentira.kt`) y contesta como dice la documentación: cortes a la mitad, permisos
 vencidos, Drive lleno, sesiones perdidas. No hace falta ninguna cuenta.
+
+El 30 de diciembre de 2026 se probó además con Google de verdad, entre la app de PC en Linux y un Android 9
+simulado: entrar, subir y bajar (también una de 12 MB, por partes), los ♥ y las listas en los dos sentidos,
+oír sin internet, quitar de la cuenta y salir.
