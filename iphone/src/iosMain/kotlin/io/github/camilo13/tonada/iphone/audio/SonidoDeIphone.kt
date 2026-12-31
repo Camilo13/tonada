@@ -71,7 +71,8 @@ class SonidoDeIphone(private val disco: FileSystem, private val carpeta: Carpeta
       if (cual != numero) return@ordenar
       val nuevo = cargar(carpeta.rutaDe(c))
       if (nuevo == null) {
-        yaSigue()
+        // Viene otra: que no se duerma antes de abrirla.
+        pedirTiempo()
         avisar(Aviso.NoSuena(cual))
         return@ordenar
       }
