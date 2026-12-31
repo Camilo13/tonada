@@ -58,7 +58,7 @@ class ReproductorTest {
     assertEquals("a", t.suena)
     // Sonaron la b y la c completas: 4 segundos.
     assertTrue(salida.bytes / BYTES_POR_MS in 3_950..4_050, "Sonaron ${salida.bytes / BYTES_POR_MS} ms")
-    assertFalse(salida.sonando)
+    esperar("que se callen los parlantes") { !salida.sonando }
   }
 
   @Test

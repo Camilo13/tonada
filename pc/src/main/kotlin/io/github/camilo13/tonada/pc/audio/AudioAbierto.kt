@@ -10,6 +10,7 @@ import org.bytedeco.ffmpeg.avformat.AVStream
 import org.bytedeco.ffmpeg.avutil.AVDictionary
 import org.bytedeco.ffmpeg.global.avformat.AV_DISPOSITION_ATTACHED_PIC
 import org.bytedeco.ffmpeg.global.avformat.av_find_best_stream
+import org.bytedeco.ffmpeg.global.avformat.avformat_alloc_context
 import org.bytedeco.ffmpeg.global.avformat.avformat_close_input
 import org.bytedeco.ffmpeg.global.avformat.avformat_find_stream_info
 import org.bytedeco.ffmpeg.global.avformat.avformat_open_input
@@ -20,23 +21,34 @@ import org.bytedeco.ffmpeg.global.avutil.av_dict_get
 import org.bytedeco.ffmpeg.global.avutil.av_log_set_level
 
 /** El archivo no se pudo abrir, o no trae sonido. */
-class NoEsAudio(ruta: Path) : IOException("No se puede oír $ruta")
+class NoEsAudio(cual: String) : IOException("No se puede oír $cual")
 
-/** Un archivo de audio abierto con FFmpeg: de aquí salen el sonido, las etiquetas y la carátula. */
-internal class AudioAbierto(ruta: Path) : Closeable {
-  val formato = AVFormatContext(null)
+/**
+ * Un audio abierto con FFmpeg: de aquí salen el sonido, las etiquetas y la carátula. Es un archivo o
+ * una [Fuente], que sigue siendo de quien la abrió: aquí no se cierra.
+ */
+internal class AudioAbierto private constructor(private val nombre: String, fuente: Fuente?) : Closeable {
+  constructor(ruta: Path) : this(ruta.toString(), null)
+
+  constructor(fuente: Fuente) : this("lo que llega de internet", fuente)
+
+  private val puente = fuente?.let(::PuenteConFfmpeg)
+  val formato: AVFormatContext = if (puente == null) AVFormatContext(null) else avformat_alloc_context().apply { pb(puente.contexto) }
 
   /** El número de la pista de sonido adentro del archivo. */
   val pista: Int
 
   init {
-    if (avformat_open_input(formato, ruta.toString(), null as AVInputFormat?, null as AVDictionary?) < 0) throw NoEsAudio(ruta)
+    if (avformat_open_input(formato, nombre, null as AVInputFormat?, null as AVDictionary?) < 0) {
+      puente?.close()
+      throw NoEsAudio(nombre)
+    }
     val encontrada =
       if (avformat_find_stream_info(formato, null as AVDictionary?) < 0) -1
       else av_find_best_stream(formato, AVMEDIA_TYPE_AUDIO, -1, -1, null as AVCodec?, 0)
     if (encontrada < 0) {
       close()
-      throw NoEsAudio(ruta)
+      throw NoEsAudio(nombre)
     }
     pista = encontrada
   }
@@ -65,6 +77,7 @@ internal class AudioAbierto(ruta: Path) : Closeable {
 
   override fun close() {
     avformat_close_input(formato)
+    puente?.close()
   }
 
   companion object {

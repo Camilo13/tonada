@@ -47,8 +47,9 @@ const val BYTES_POR_MUESTRA = 2 * CANALES
 private const val PEDAZOS_MALOS = 200
 
 /** Vuelve un archivo de audio sonido de 48 kHz, estéreo y 16 bits, pedazo por pedazo. */
-internal class Decodificador(ruta: Path) : Closeable {
-  private val audio = AudioAbierto(ruta)
+internal class Decodificador(private val audio: AudioAbierto) : Closeable {
+  constructor(ruta: Path) : this(AudioAbierto(ruta))
+
   private val codec: AVCodecContext
   private val salida = AVChannelLayout()
   private var conversor = SwrContext(null)
@@ -70,7 +71,7 @@ internal class Decodificador(ruta: Path) : Closeable {
     val decodificador = avcodec_find_decoder(audio.flujo.codecpar().codec_id())
     if (decodificador == null || decodificador.isNull) {
       audio.close()
-      throw NoEsAudio(ruta)
+      throw NoEsAudio("ese audio")
     }
     codec = avcodec_alloc_context3(decodificador)
     avcodec_parameters_to_context(codec, audio.flujo.codecpar())
@@ -83,7 +84,7 @@ internal class Decodificador(ruta: Path) : Closeable {
         swr_init(conversor) >= 0
     if (!abrio) {
       close()
-      throw NoEsAudio(ruta)
+      throw NoEsAudio("ese audio")
     }
   }
 

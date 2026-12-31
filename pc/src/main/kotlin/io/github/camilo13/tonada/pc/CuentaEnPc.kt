@@ -7,34 +7,26 @@ import io.github.camilo13.tonada.cuenta.Motivo
 import io.github.camilo13.tonada.cuenta.google.ClaveDeGoogle
 import io.github.camilo13.tonada.datos.ArchivoDeCancion
 import io.github.camilo13.tonada.datos.Cancion
-import io.github.camilo13.tonada.reglas.nombreLibre
 import java.awt.Desktop
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermissions
 import java.util.Properties
-import kotlin.io.path.createDirectories
-import kotlin.io.path.createDirectory
 import kotlin.io.path.deleteIfExists
 import kotlin.io.path.exists
-import kotlin.io.path.fileSize
-import kotlin.io.path.isDirectory
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import okio.IOException
 import okio.Source
 import okio.source
 
-/** La carpeta «Tonada» que hay dentro de la de la música: lo que está ahí sube a la cuenta, y ahí queda lo que baja. */
-class ArchivosDePc(private val carpeta: Flow<Path>, private val delSistema: Path) : ArchivosDelAparato {
-  override suspend fun esDeTonada(c: Cancion): Boolean = c.rutaRelativa.startsWith(archivoEn(carpeta.first().resolve(CARPETA).resolve("x"), 0, "", "", null, null, 0, 0).rutaRelativa)
+/** La cuenta: lo que está en la carpeta «Tonada» sube, y ahí queda lo que baja. */
+class ArchivosDePc(private val nuestra: CarpetaTonada) : ArchivosDelAparato {
+  override suspend fun esDeTonada(c: Cancion): Boolean = nuestra.esDeAqui(c)
 
   override fun abrir(c: Cancion): Source? =
     try {
@@ -43,40 +35,16 @@ class ArchivosDePc(private val carpeta: Flow<Path>, private val delSistema: Path
       null
     }
 
-  override suspend fun comprobarQueCaben(bytes: Long) =
-    withContext(Dispatchers.IO) {
-      if (Files.getFileStore(raiz()).usableSpace < bytes + RESERVA) throw FallaDeCuenta(Motivo.APARATO_LLENO, "No hay espacio en este computador para bajar más música.")
-    }
-
-  override suspend fun guardar(cancionId: String, nombre: String, bajado: okio.Path): ArchivoDeCancion =
-    withContext(Dispatchers.IO) {
-      val destino = raiz().resolve(CARPETA)
-      if (!destino.isDirectory()) destino.createDirectory()
-      val libre = nombreLibre(nombre) { destino.resolve(it).exists() }
-      // Empieza por punto: mientras se copia, la biblioteca no lo ve a medias.
-      val aMedias = destino.resolve(".$libre.bajando")
-      try {
-        Files.copy(bajado.toNioPath(), aMedias, StandardCopyOption.REPLACE_EXISTING)
-        Files.move(aMedias, destino.resolve(libre))
-      } finally {
-        aMedias.deleteIfExists()
-      }
-      val quedo = archivoEn(destino.resolve(libre), destino.resolve(libre).fileSize(), "", "", null, null, 0, 0)
-      ArchivoDeCancion(cancionId, null, quedo.rutaRelativa, quedo.nombreArchivo, quedo.tamano, 0, true)
-    }
-
-  /** La del sistema se crea si no está. La que eligió la persona no: puede ser un disco que se desconectó. */
-  private suspend fun raiz(): Path {
-    val elegida = carpeta.first()
-    if (elegida == delSistema) elegida.createDirectories()
-    if (!elegida.isDirectory()) throw FallaDeCuenta(Motivo.SIN_CARPETA, "No aparece la carpeta de tu música. ¿Está conectado el disco?")
-    return elegida
+  override suspend fun comprobarQueCaben(bytes: Long) {
+    if (!hayCarpeta().cabe(bytes)) throw FallaDeCuenta(Motivo.APARATO_LLENO, "No hay espacio en este computador para bajar más música.")
   }
 
-  private companion object {
-    const val CARPETA = "Tonada"
-    const val RESERVA = 300L * 1024 * 1024
+  override suspend fun guardar(cancionId: String, nombre: String, bajado: okio.Path): ArchivoDeCancion {
+    val quedo = hayCarpeta().guardar(nombre) { Files.copy(bajado.toNioPath(), it) }
+    return ArchivoDeCancion(cancionId, null, quedo.rutaRelativa, quedo.nombreArchivo, quedo.tamano, 0, true)
   }
+
+  private suspend fun hayCarpeta(): CarpetaTonada = nuestra.also { if (!it.esta()) throw FallaDeCuenta(Motivo.SIN_CARPETA, NO_APARECE_LA_CARPETA) }
 }
 
 /** Un archivo que solo puede leer el usuario del computador, como hacen git y otros programas. */

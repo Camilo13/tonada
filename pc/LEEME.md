@@ -5,10 +5,13 @@ biblioteca, los colores y los íconos de `compartido/`; aquí está solo lo prop
 
 Lo que ya hace: mostrar la música de una carpeta (y enterarse sola cuando cambia), buscar, artistas,
 álbumes, carpetas, ♥, listas, la cola, aleatorio y repetir, apagarse sola, volumen, editar cómo se
-ven los nombres, y seguir donde iba al abrirla. Todo sin internet. Y, con una cuenta, tener la misma
-música que en el celular ([CUENTA.md](../CUENTA.md)).
+ven los nombres, y seguir donde iba al abrirla. Todo sin internet. Con internet: buscar en YouTube
+Music, oír sin guardar, guardar en la música, y abrir enlaces de YouTube y de Spotify (canciones,
+álbumes y listas) pegándolos en Buscar. Y, con una cuenta, tener la misma música que en el celular
+([CUENTA.md](../CUENTA.md)).
 
-Lo que falta: YouTube, Spotify, borrar archivos, y responder a las teclas de música cuando la ventana no está al frente.
+Lo que falta: el Inicio con internet («Para ti», mezclas y Explorar, que están en Android), borrar
+archivos, y responder a las teclas de música cuando la ventana no está al frente.
 
 ## Correrla
 
@@ -26,6 +29,10 @@ Guarda sus cosas en `~/.local/share/tonada` (Linux) o `%LOCALAPPDATA%\Tonada` (W
 | `Main.kt`, `TonadaPc.kt` | Abre la ventana y arma las piezas: la base, la biblioteca y el reproductor |
 | `CarpetaDeMusica.kt` | Lee la carpeta, con las etiquetas de cada archivo, y vigila los cambios |
 | `CuentaEnPc.kt` | Lo del PC para la cuenta: la carpeta «Tonada», la llave y el navegador |
+| `CarpetaTonada.kt` | La carpeta «Tonada» de la música, donde queda lo que baja |
+| `internet/MusicaDeInternet.kt` | De dónde sale lo de internet. En las pruebas se cambia por uno de mentira |
+| `internet/AudiosEnLinea.kt`, `internet/AudioEnLinea.kt` | Lo que se oye sin guardarlo: llega mientras suena |
+| `internet/Bajadas.kt`, `internet/GuardarEnPc.kt` | La fila de lo que se guarda, y cómo queda en el disco |
 | `LoYaLeido.kt` | Recuerda lo que decía cada archivo, para no abrirlos todos cada vez |
 | `Reproductor.kt` | La cola, los modos, el apagado y los conteos, con las reglas de `compartido/` |
 | `audio/Motor.kt` | El hilo que hace sonar una canción a la vez |
@@ -38,6 +45,19 @@ Guarda sus cosas en `~/.local/share/tonada` (Linux) o `%LOCALAPPDATA%\Tonada` (W
 `.opus` que baja Tonada, sin instalar nada. Es la versión LGPL, que se lleva bien con la GPL de
 Tonada.
 
+**Lo de internet** usa las mismas piezas que Android (`compartido/`): el buscador, el lector de
+YouTube, el de Spotify y el que guarda. Lo propio del PC:
+
+- **Oír sin guardar.** Un hilo baja el audio a un archivo de paso, siempre unos MB por delante de lo
+  que suena, y FFmpeg lee de ahí. Al adelantar, baja desde ese punto. Lo que llegó entero queda en
+  `en-linea/`, hasta 300 MB: repetirlo, o guardarlo con ⬇, no lo baja otra vez. A los 5 segundos de
+  una canción se deja listo el comienzo de la que sigue.
+- **YouTube no se lee de más.** Con la app en pausa, o recién abierta, no se le pide nada; y si pide
+  comprobar que no es un robot, Tonada espera y dice hasta qué hora.
+- **La fila** se guarda: si se cierra Tonada a mitad de una bajada, sigue al abrirla.
+- **Spotify** solo dice qué canciones son: el audio es el de YouTube Music, buscado por nombre,
+  artista y duración, como en Android.
+
 ## Probarla
 
 ```bash
@@ -47,6 +67,9 @@ JAVA_HOME=~/.local/share/jdk/21 ANDROID_HOME=~/Android/Sdk ./gradlew :pc:test
 No suena nada ni se abre ninguna ventana. Las pruebas del sonido usan tonos de 2 segundos en cada
 formato (`src/test/resources/sonidos`), y `VentanaTest` deja una foto de cada página en
 `build/capturas`. Con `-Ptonada.musica=~/Música` las dibuja con esa música.
+
+Lo de internet se prueba con un YouTube de mentira (`InternetDeMentira`) que da audio de verdad, así
+que no gasta internet ni molesta a YouTube.
 
 `Tonada --comprobar` arranca la app ya armada sin ventana y dice si le falta algo: GitHub lo corre en
 Linux y en Windows.

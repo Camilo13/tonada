@@ -10,9 +10,9 @@ Tonada se escribe una sola vez, y cada aparato le pone solo lo que es distinto e
 
 | Carpeta | Qué lleva | Estado |
 | --- | --- | --- |
-| `compartido/` | Lo que es igual en todos: reglas, biblioteca, cuenta, sincronización y pantallas | Las reglas, la biblioteca, la cuenta, la cola, los colores y los íconos |
+| `compartido/` | Lo que es igual en todos: reglas, biblioteca, cuenta, sincronización y pantallas | Las reglas, la biblioteca, la cuenta, lo de internet, la cola, los colores y los íconos |
 | `android/` | Lo propio de Android: Media3, MediaStore, permisos, avisos | La app de hoy |
-| `pc/` | Lo propio de Linux y Windows: la ventana, el sonido y leer una carpeta | Suena sin internet; se explica en [pc/LEEME.md](pc/LEEME.md) |
+| `pc/` | Lo propio de Linux y Windows: la ventana, el sonido y leer una carpeta | Suena sin internet, y busca, oye y guarda de YouTube y Spotify; se explica en [pc/LEEME.md](pc/LEEME.md) |
 | `iphone/` | Lo propio del iPhone | Por hacer |
 
 `compartido/` no conoce a las demás. Cuando necesita algo que cada aparato hace a su manera, define un
@@ -24,6 +24,7 @@ contrato (una `interface`) y el aparato lo cumple. Los que se ven venir:
 | Lo del aparato para la cuenta (`ArchivosDelAparato`, `Caja`, `Puerta`) | Dónde quedan los archivos, dónde se guarda la llave y cómo se abre el navegador | `CuentaEnAndroid.kt` y `CuentaEnPc.kt` |
 | Reproductor | Sonar, pausar, adelantar | Media3 en Android; FFmpeg en PC (`Motor`); por elegir en iPhone |
 | Música del aparato (`MusicaDelAparato`) | Encontrar los audios que hay | MediaStore en Android; una carpeta en PC |
+| Dónde guardar lo de internet (`DondeGuardar`) | Sacar el audio del video, armar la carátula y dejar el archivo en la música | `GuardarEnAndroid` (lo de Android) y `GuardarEnPc` (FFmpeg) |
 
 Se escriben cuando haga falta el primero, no antes.
 
@@ -51,12 +52,14 @@ paquete, y la app la sigue usando igual. Cada tanda es una rama hacia `develop`.
 1. **Las reglas**, con sus pruebas. Hecho. Lo poco que cada aparato hace distinto está en
    `Plataforma.kt`: quitar tildes y ordenar en español.
 2. **La biblioteca** y su base de datos, con la canción separada de su archivo. Hecho.
-3. **Lo de internet** (YouTube y Spotify): usa Java, así que sirve igual en Android y en PC.
+3. **Lo de internet** (YouTube y Spotify), en `jvmComunMain`: usa Java, así que sirve igual en
+   Android y en PC. Hecho: buscar, leer los enlaces, cuidarse de la comprobación de robot de YouTube
+   (`Guardia`) y guardar (`DesdeYouTube`). Falta el Inicio con internet, que sigue solo en Android.
 4. **Las pantallas**. Ya están los colores, los íconos y el logo. El celular y el computador tienen
    cada uno las suyas, porque se usan distinto; las del iPhone saldrán de las de Android.
 
-La app de PC ya suena sin internet, y la cuenta con Google Drive ya está en Android y en PC. Siguen
-YouTube en PC, la app del iPhone y el servidor propio.
+La app de PC ya suena sin internet, ya tiene YouTube y Spotify, y la cuenta con Google Drive está en
+Android y en PC. Siguen la app del iPhone y el servidor propio.
 
 ## Pruebas
 

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,13 +39,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.Vista
+import io.github.camilo13.tonada.pc.EnLaCola
 import io.github.camilo13.tonada.pc.EstadoDelReproductor
 import io.github.camilo13.tonada.reglas.Apagado
 import io.github.camilo13.tonada.reglas.Modo
@@ -56,32 +59,32 @@ import kotlinx.coroutines.delay
 /** Lo que suena, siempre abajo: la canción, los botones y el volumen. */
 @Composable
 fun BarraDelReproductor(e: EstadoDelReproductor, vista: Vista?) {
-  val c = e.cola.idActual?.let { vista?.cancion(it) }
+  val c = e.cual(e.cola.idActual, vista)
   Row(
     Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).height(92.dp).padding(horizontal = 16.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    LoQueSuena(c, Modifier.weight(1f))
+    LoQueSuena(c, vista, Modifier.weight(1f))
     Botones(e, c, Modifier.weight(1.4f))
     Extras(e, Modifier.weight(1f))
   }
 }
 
 @Composable
-private fun LoQueSuena(c: Cancion?, modifier: Modifier) {
+private fun LoQueSuena(c: EnLaCola?, vista: Vista?, modifier: Modifier) {
   val v = LocalVentana.current
   Row(modifier, verticalAlignment = Alignment.CenterVertically) {
     if (c == null) {
       Text("Elige una canción", color = MaterialTheme.colorScheme.onSurfaceVariant)
       return@Row
     }
-    Portada(c, Modifier.size(60.dp))
+    PortadaDe(c, Modifier.size(60.dp))
     Spacer(Modifier.width(12.dp))
     Column(Modifier.weight(1f, fill = false)) {
       Text(c.titulo, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
       Text(
         c.artista,
-        Modifier.clickable { v.ir(Pagina.Artista(c.artista.trim())) },
+        if (c.tuya != null) Modifier.clickable { v.ir(Pagina.Artista(c.artista.trim())) } else Modifier,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         style = MaterialTheme.typography.bodySmall,
@@ -89,17 +92,29 @@ private fun LoQueSuena(c: Cancion?, modifier: Modifier) {
       )
     }
     Spacer(Modifier.width(4.dp))
+    val tuya = c.tuya
+    if (tuya == null) {
+      c.deInternet?.let { d -> filasDeInternet(listOf(d), vista?.canciones.orEmpty()).forEach { f -> BotonDeInternet(f) { v.alBoton(f) } } }
+      return@Row
+    }
     BotonIcono(
-      if (c.favorita) Iconos.corazonLleno else Iconos.corazon,
-      if (c.favorita) "Quitar de Me gusta" else "Me gusta",
-      { v.alternarFavorita(c) },
-      color = if (c.favorita) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+      if (tuya.favorita) Iconos.corazonLleno else Iconos.corazon,
+      if (tuya.favorita) "Quitar de Me gusta" else "Me gusta",
+      { v.alternarFavorita(tuya) },
+      color = if (tuya.favorita) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
     )
   }
 }
 
+/** La carátula de una de la cola, sea tuya o de internet. */
 @Composable
-private fun Botones(e: EstadoDelReproductor, c: Cancion?, modifier: Modifier) {
+private fun PortadaDe(c: EnLaCola, modifier: Modifier) {
+  val tuya = c.tuya
+  if (tuya != null) Portada(tuya, modifier) else PortadaDeInternet(c.deInternet?.imagen, c.artista, modifier)
+}
+
+@Composable
+private fun Botones(e: EstadoDelReproductor, c: EnLaCola?, modifier: Modifier) {
   val r = LocalVentana.current.tonada.reproductor
   val prendido = MaterialTheme.colorScheme.primary
   val apagado = MaterialTheme.colorScheme.onSurfaceVariant
@@ -113,6 +128,7 @@ private fun Botones(e: EstadoDelReproductor, c: Cancion?, modifier: Modifier) {
         contentAlignment = Alignment.Center,
       ) {
         Icon(if (e.sonando) Iconos.pausa else Iconos.play, if (e.sonando) "Pausar" else "Reproducir", Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onPrimary)
+        if (e.sonando && c?.deInternet != null && llegando()) CircularProgressIndicator(Modifier.size(36.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp, trackColor = Color.Transparent)
       }
       BotonIcono(Iconos.siguiente, "Siguiente", { r.siguiente() }, tamano = 26.dp, color = MaterialTheme.colorScheme.onSurface, activo = c != null)
       BotonIcono(
@@ -126,8 +142,22 @@ private fun Botones(e: EstadoDelReproductor, c: Cancion?, modifier: Modifier) {
   }
 }
 
+/** Si lo que suena está esperando que llegue de internet. Un instante no se muestra. */
 @Composable
-private fun BarraDeAvance(e: EstadoDelReproductor, c: Cancion?) {
+private fun llegando(): Boolean {
+  val r = LocalVentana.current.tonada.reproductor
+  val si by
+    produceState(false, r) {
+      while (true) {
+        value = r.cargando
+        delay(250)
+      }
+    }
+  return si
+}
+
+@Composable
+private fun BarraDeAvance(e: EstadoDelReproductor, c: EnLaCola?) {
   val r = LocalVentana.current.tonada.reproductor
   var posicion by remember { mutableLongStateOf(0L) }
   var arrastrando by remember { mutableStateOf<Float?>(null) }
@@ -282,9 +312,9 @@ fun PanelDeCola(e: EstadoDelReproductor, vista: Vista, modifier: Modifier) {
     val filas = if (e.cola.ids.isEmpty()) emptyList() else listOf(e.cola.actual) + e.cola.faltan
     LazyColumn(Modifier.weight(1f)) {
       itemsIndexed(filas) { i, donde ->
-        val c = vista.cancion(e.cola.ids[donde]) ?: return@itemsIndexed
+        val c = e.cual(e.cola.ids[donde], vista) ?: return@itemsIndexed
         Row(Modifier.fillMaxWidth().clickable { r.saltarA(donde) }.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-          Portada(c, Modifier.size(38.dp))
+          PortadaDe(c, Modifier.size(38.dp))
           Spacer(Modifier.width(10.dp))
           Column(Modifier.weight(1f)) {
             Text(c.titulo, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (i == 0) colorAcentoTexto else MaterialTheme.colorScheme.onSurface)
