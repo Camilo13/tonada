@@ -58,7 +58,7 @@ class CuentaTest {
         a,
         c,
         object : Puerta {
-          override suspend fun entrar(permiso: PermisoDeGoogle): String = "larga".also { seDemora?.await() }
+          override suspend fun entrar(permiso: PermisoDeGoogle): String = google.larga.also { seDemora?.await() }
         },
         InternetDeJava(5_000),
         { red },
@@ -176,6 +176,49 @@ class CuentaTest {
     c.entrar()
     c.cuando("volver") { it.aviso == null && it.fase == Fase.ADENTRO && it.paso == null }
     Unit
+  }
+
+  @Test
+  fun `si Tonada estrena clave se entra otra vez y todo vuelve a subir sin perder nada`() = runBlocking {
+    aparato.poner("Celos.opus")
+    aparato.poner("Carmín.opus")
+    val celos = aparato.cancion("Celos.opus").id
+    // El ♥ se le pone a lo que ya se ve en la pantalla, que se pone al día un instante después.
+    aparato.biblioteca.vista.first { it?.cancion(celos) != null }
+    assertTrue(aparato.biblioteca.alternarFavorita(celos))
+    aparato.biblioteca.agregarALista(aparato.biblioteca.crearLista("Para el camino").id, listOf(celos))
+    otro.poner("Mar.opus")
+    caja.secreto = "larga"
+    val cajaDelOtro = CajaDeMentira("larga")
+    cuenta().let { c ->
+      assertTrue(c.sincronizar())
+      c.quitar(aparato.cancion("Carmín.opus").id)
+      assertTrue(c.sincronizar())
+    }
+    assertTrue(cuenta(otro, preferenciasDelOtro, cajaDelOtro).sincronizar())
+    assertEquals(setOf("Mar.opus", "Celos.opus"), otro.canciones())
+
+    google.otraClave("nueva")
+    val clave = ClaveDeGoogle("nueva", "secreto")
+    val c = cuenta(clave = clave)
+    val d = cuenta(otro, preferenciasDelOtro, cajaDelOtro, clave)
+    for (x in listOf(c, d)) {
+      assertFalse(x.sincronizar())
+      // Con este motivo sale el botón de «Entrar otra vez».
+      assertEquals(Fase.ADENTRO to Motivo.SIN_PERMISO, x.estado.value.let { it.fase to it.aviso?.motivo })
+      x.entrar()
+      x.cuando("volver a entrar") { it.aviso == null && it.fase == Fase.ADENTRO }
+      assertTrue(x.sincronizar())
+    }
+    // Cada una una vez, sin la que se había quitado, y lo del otro llega aquí.
+    assertEquals(2, enDrive)
+    assertTrue(c.sincronizar())
+    assertEquals(setOf("Celos.opus", "Carmín.opus", "Mar.opus"), aparato.canciones())
+    for (a in listOf(aparato, otro)) {
+      assertTrue(a.cancion("Celos.opus").favorita)
+      assertEquals(listOf("Para el camino"), a.dao.listas().map { it.nombre })
+      assertEquals(listOf(a.cancion("Celos.opus").id), a.dao.puestos().map { it.cancionId })
+    }
   }
 
   @Test

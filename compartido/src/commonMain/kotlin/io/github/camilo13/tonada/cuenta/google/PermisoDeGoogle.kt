@@ -112,10 +112,13 @@ class PermisoDeGoogle(
       }
     }
     val error = runCatching { JSON.decodeFromString<ErrorDePermiso>(texto).error }.getOrDefault("")
+    // Tonada estrenó clave y la llave guardada es de la anterior. Google contesta 401, y de esos Java
+    // no entrega el texto: sin motivo, al renovar, se toma por este.
+    val deOtraClave = codigo == 401 && datos.any { it.first == "refresh_token" } && error in listOf("", "unauthorized_client")
     throw when {
       codigo >= 500 || codigo == 429 -> FallaDeCuenta(Motivo.ESPERAR, "Google no respondió bien ($codigo).")
-      error == "invalid_grant" -> FallaDeCuenta(Motivo.SIN_PERMISO, "El permiso de Google venció o se quitó. Entra otra vez.")
-      else -> FallaDeCuenta(Motivo.OTRO, "Google no aceptó la clave de Tonada ($error).")
+      error == "invalid_grant" || deOtraClave -> FallaDeCuenta(Motivo.SIN_PERMISO, "El permiso de Google venció o cambió. Entra otra vez.")
+      else -> FallaDeCuenta(Motivo.OTRO, "Google no aceptó la clave de Tonada (${error.ifEmpty { codigo }}).")
     }
   }
 
