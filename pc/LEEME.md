@@ -13,7 +13,7 @@ cuenta, tener la misma música que en el celular ([CUENTA.md](../CUENTA.md)).
 
 Con el resto del computador: responde a las teclas de música aunque la ventana esté atrás, sale en
 los controles de música del escritorio de Linux, abre archivos con «Abrir con Tonada» (suenan sin
-guardarse), guarda los que se arrastran a la ventana, y avisa cuando hay una versión nueva.
+guardarse), guarda los que se arrastran a la ventana, y se actualiza con un toque cuando hay una versión nueva.
 
 ## Correrla
 
@@ -21,7 +21,8 @@ guardarse), guarda los que se arrastran a la ventana, y avisa cuando hay una ver
 JAVA_HOME=~/.local/share/jdk/21 ANDROID_HOME=~/Android/Sdk ./gradlew :pc:run
 ```
 
-Guarda sus cosas en `~/.local/share/tonada` (Linux) o `%LOCALAPPDATA%\Tonada` (Windows). Con
+Guarda sus cosas en `~/.local/share/tonada` (Linux) o `%LOCALAPPDATA%\Tonada` (Windows). El programa queda en
+otra parte: `~/.local/opt/tonada` o `%LOCALAPPDATA%\Programs\Tonada`, que se borra entera al actualizar. Con
 `-Dtonada.datos=/otra/carpeta` usa otra, para probar sin tocar la de verdad.
 
 ## Cómo está hecha
@@ -37,6 +38,8 @@ Guarda sus cosas en `~/.local/share/tonada` (Linux) o `%LOCALAPPDATA%\Tonada` (W
 | `internet/Bajadas.kt`, `internet/GuardarEnPc.kt` | La fila de lo que se guarda, y cómo queda en el disco |
 | `Papelera.kt` | Lo que se elimina, una semana, y cómo vuelve a su sitio |
 | `DeAfuera.kt` | Los archivos que se abren con Tonada o se arrastran a la ventana |
+| `actualizar/Actualizador.kt`, `actualizar/Bajar.kt` | La versión nueva: la baja por partes, comprueba que sea la publicada y la deja lista |
+| `actualizar/Instalador.kt` | Cómo se cambia una versión por otra en cada sistema, cuando Tonada ya se cerró |
 | `sistema/EnElSistema.kt` | Une las tres de abajo y el aviso de versión nueva con la app |
 | `sistema/BusDeLinux.kt`, `sistema/Mpris.kt` | Los controles de música del escritorio de Linux, por D-Bus |
 | `sistema/TeclasDeWindows.kt` | Las teclas de música en Windows |
