@@ -70,8 +70,13 @@ class VentanaTest {
 
   @AfterTest fun borrar() = raiz.deleteRecursively()
 
-  private fun foto(t: TonadaPc, nombre: String, pagina: Pagina, a: Apariencia = Apariencia(), ancho: Int = 1180, alto: Int = 760, buscado: String = "") {
-    dibujar(ancho, alto, { TemaTonada(a) { Ventana(t, a, pagina, buscado) } }) { escena ->
+  private fun foto(t: TonadaPc, nombre: String, pagina: Pagina, a: Apariencia = Apariencia(), ancho: Int = 1180, alto: Int = 760, buscado: String = "", y: EstadoDeVentana.() -> Unit = {}) {
+    val alAbrir: EstadoDeVentana.() -> Unit = {
+      ir(pagina)
+      busqueda = buscado
+      y()
+    }
+    dibujar(ancho, alto, { TemaTonada(a) { Ventana(t, a, alAbrir) } }) { escena ->
       var imagen: Image = escena.render()
       // Unos cuadros más, para que lleguen las carátulas.
       for (i in 1..if (buscado.isEmpty()) 12 else 30) {
@@ -125,6 +130,18 @@ class VentanaTest {
       foto(t, "7-claro", Pagina.Canciones, Apariencia(tema = Tema.SOL))
       foto(t, "8-chica", Pagina.Inicio, ancho = 760, alto = 520)
       foto(t, "9-carpetas", Pagina.Carpetas)
+      foto(t, "9a-grande", Pagina.Inicio) {
+        grande = true
+        colaAbierta = true
+      }
+      foto(t, "9b-grande-claro", Pagina.Inicio, Apariencia(tema = Tema.SOL), ancho = 760, alto = 520) { grande = true }
+      foto(t, "9c-detalles", Pagina.Canciones) { dialogo = Dialogo.Detalles(cs.last()) }
+      foto(t, "9d-agregar", Pagina.Canciones) { dialogo = Dialogo.AgregarCanciones(vista.listas.first().lista.id) }
+      foto(t, "9e-eliminar", Pagina.Canciones) { dialogo = Dialogo.Eliminar(cs.last()) }
+      if (deVerdad == null) {
+        runBlocking { t.papelera.eliminar(cs.last()) }
+        foto(t, "9f-eliminadas", Pagina.Eliminadas)
+      }
     } finally {
       runBlocking { t.terminar() }
     }

@@ -101,7 +101,7 @@ fun Ajustes(a: Apariencia, vista: Vista) {
       }
     }
     Parte("El teclado") {
-      Text("Espacio: oír o pausar. Ctrl y las flechas ← →: anterior y siguiente. Ctrl y ↑ ↓: el volumen.")
+      Text("Espacio: oír o pausar. Ctrl y las flechas ← →: anterior y siguiente. Ctrl y ↑ ↓: el volumen. Alt y ←: la página de antes.")
     }
     Parte("Acerca de") { Text("Tonada $VERSION para computador. Software libre, con licencia GPL-3.0.") }
   }
