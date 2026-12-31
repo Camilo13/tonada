@@ -76,10 +76,13 @@ import io.github.camilo13.tonada.reglas.cancionDeSpotify
 import io.github.camilo13.tonada.reglas.idDeSpotify
 import io.github.camilo13.tonada.reglas.idEnLinea
 import io.github.camilo13.tonada.reglas.imagenGrande
+import io.github.camilo13.tonada.reglas.laTuyaDeSpotify
 import io.github.camilo13.tonada.reglas.normalizar
 import io.github.camilo13.tonada.reglas.otraVersion
 import io.github.camilo13.tonada.reglas.plural
 import io.github.camilo13.tonada.reglas.soloLasPrimerasDeYouTube
+import io.github.camilo13.tonada.reglas.textoDeListaCompartida
+import io.github.camilo13.tonada.reglas.textoDeSpotify
 import io.github.camilo13.tonada.reglas.textoNoSeBusco
 import io.github.camilo13.tonada.reglas.tituloParaBuscar
 import io.github.camilo13.tonada.youtube.CancionDeSpotify
@@ -502,9 +505,6 @@ fun PantallaListaDeInternet(vista: Vista, ruta: Ruta.ListaDeInternet, margen: Pa
   }
 }
 
-/** Lo que dice la página de una lista compartida si no se pudo traer. */
-private fun textoDeListaCompartida(motivo: Motivo): String = if (motivo == Motivo.NO_SE_PUEDE) LISTA_QUE_NO_SE_VE else textoNoSeBusco(motivo)
-
 @Composable
 private fun BotonLasQueNoTengo(faltan: Int, habilitado: Boolean = true, alTocar: () -> Unit) {
   TextButton(enabled = habilitado, onClick = alTocar) {
@@ -605,17 +605,6 @@ fun PantallaDeSpotify(vista: Vista, ruta: Ruta.DeSpotify, margen: PaddingValues)
     }
   }
 }
-
-/** Cuál de las tuyas es una de Spotify: por el nombre sin lo que agrega Spotify y la duración. */
-private fun laTuyaDeSpotify(tuyas: List<Cancion>, e: EnInternet): Cancion? = parecida(tuyas, tituloParaBuscar(e.titulo), e.duracionMs)
-
-/** Lo que dice la página si no se pudo leer en Spotify. */
-private fun textoDeSpotify(motivo: Motivo): String =
-  when (motivo) {
-    Motivo.NO_SE_PUEDE -> SPOTIFY_NO_LA_TIENE
-    Motivo.CAMBIO -> SPOTIFY_CAMBIO
-    else -> textoNoSeBusco(motivo)
-  }
 
 
 /** Un texto chico debajo, como las notas de Ajustes. */

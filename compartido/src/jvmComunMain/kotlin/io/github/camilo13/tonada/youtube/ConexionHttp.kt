@@ -188,7 +188,7 @@ class ConexionHttp : Downloader() {
 }
 
 /** Todo lo que trae, si no pasa de [maximo] bytes; si pasa, IOException con [demasiado]. */
-internal fun InputStream.leerHasta(maximo: Int, demasiado: String = "La respuesta es demasiado grande"): ByteArray {
+fun InputStream.leerHasta(maximo: Int, demasiado: String = "La respuesta es demasiado grande"): ByteArray {
   val salida = ByteArrayOutputStream()
   val pedazo = ByteArray(16 * 1024)
   while (true) {

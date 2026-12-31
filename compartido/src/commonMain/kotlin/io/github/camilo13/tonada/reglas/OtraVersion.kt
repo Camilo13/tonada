@@ -1,7 +1,9 @@
 package io.github.camilo13.tonada.reglas
 
 import io.github.camilo13.tonada.datos.Cancion
+import io.github.camilo13.tonada.datos.parecida
 import io.github.camilo13.tonada.youtube.CancionDeSpotify
+import io.github.camilo13.tonada.youtube.EnInternet
 
 /** Hasta cuánto más (o menos) dura la tuya y sigue siendo otra versión: la de un video, con su intro, o en vivo. */
 private const val OTRA_VERSION_MS = 120_000L
@@ -24,3 +26,9 @@ fun otraVersion(nombre: String, artistas: List<String>, duracionMs: Long, tuyas:
     .filter { deSusArtistas(it) && mismoNombre(titulo, it.titulo) }
     .minByOrNull { kotlin.math.abs(it.duracionMs - duracionMs) }
 }
+
+/** La tuya que es esta de internet, si la tienes. */
+fun laTienes(canciones: List<Cancion>, e: EnInternet): Cancion? = parecida(canciones, nombreDeVideo(e.titulo, e.artista).titulo, e.duracionMs)
+
+/** Cuál de las tuyas es una de Spotify: por el nombre sin lo que agrega Spotify y la duración. */
+fun laTuyaDeSpotify(tuyas: List<Cancion>, e: EnInternet): Cancion? = parecida(tuyas, tituloParaBuscar(e.titulo), e.duracionMs)

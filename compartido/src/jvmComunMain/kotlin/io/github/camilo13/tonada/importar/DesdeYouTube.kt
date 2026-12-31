@@ -1,21 +1,14 @@
 package io.github.camilo13.tonada.importar
 
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.media.MediaExtractor
-import android.media.MediaFormat
-import android.os.ParcelFileDescriptor
-import android.text.format.DateFormat
-import android.util.Log
-import androidx.core.graphics.get
-import androidx.core.graphics.scale
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.parecida
-import io.github.camilo13.tonada.reglas.DesdeNombre
 import io.github.camilo13.tonada.reglas.CONEXION_LENTA_SIGO
+import io.github.camilo13.tonada.reglas.DesdeNombre
 import io.github.camilo13.tonada.reglas.ESPERANDO_TURNO
+import io.github.camilo13.tonada.reglas.EnlaceDeSpotify
 import io.github.camilo13.tonada.reglas.Formato
+import io.github.camilo13.tonada.reglas.TipoDeSpotify
+import io.github.camilo13.tonada.reglas.buscandoEnYouTube
 import io.github.camilo13.tonada.reglas.duracionesDeTramas
 import io.github.camilo13.tonada.reglas.enlaceDeVideo
 import io.github.camilo13.tonada.reglas.nombreDeVideo
@@ -23,9 +16,11 @@ import io.github.camilo13.tonada.reglas.nombreParaGuardar
 import io.github.camilo13.tonada.reglas.porcentaje
 import io.github.camilo13.tonada.reglas.textoBajando
 import io.github.camilo13.tonada.reglas.textoEnPausa
+import io.github.camilo13.tonada.reglas.tituloParaBuscar
 import io.github.camilo13.tonada.youtube.BajadaPorPartes
-import io.github.camilo13.tonada.youtube.CacheEnLinea
+import io.github.camilo13.tonada.youtube.CancionDeSpotify
 import io.github.camilo13.tonada.youtube.ConexionHttp
+import io.github.camilo13.tonada.youtube.DeSpotify
 import io.github.camilo13.tonada.youtube.DireccionesDeAudio
 import io.github.camilo13.tonada.youtube.LectorDeYouTube
 import io.github.camilo13.tonada.youtube.Motivo
@@ -33,15 +28,15 @@ import io.github.camilo13.tonada.youtube.NoSePudo
 import io.github.camilo13.tonada.youtube.Paciencia
 import io.github.camilo13.tonada.youtube.Pista
 import io.github.camilo13.tonada.youtube.Prioridad
+import io.github.camilo13.tonada.youtube.SpotifyEnYouTube
+import io.github.camilo13.tonada.youtube.Trozo
 import io.github.camilo13.tonada.youtube.Video
-import io.github.camilo13.tonada.youtube.hayRed
-import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InterruptedIOException
-import java.nio.ByteBuffer
-import java.util.Date
+import java.io.OutputStream
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -56,8 +51,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 data class Bajada(val texto: String, val fraccion: Float?, val nota: String? = null)
 
 /** Lo que pasó con un video: guardado, ya estaba, o por qué no se pudo. */
-internal sealed interface Resultado {
-  data class Guardada(val numero: Long, val titulo: String) : Resultado
+sealed interface Resultado {
+  /** [esEsta] la reconoce en la biblioteca, ya leída otra vez. [video] es de dónde salió. */
+  class Guardada(val esEsta: (Cancion) -> Boolean, val titulo: String, val video: String) : Resultado
 
   /** Ya hay una con el mismo audio: se pregunta antes de bajarla. [titulo] es el del video. */
   data class Tenia(val cancion: Cancion, val titulo: String) : Resultado
@@ -75,25 +71,27 @@ internal sealed interface Resultado {
 }
 
 /**
- * Guarda en Música/Tonada la canción de un video de YouTube: pregunta por el video, baja el
+ * Guarda en la carpeta «Tonada» la canción de un video de YouTube: pregunta por el video, baja el
  * audio (Opus, el mejor que da YouTube) y lo escribe en un .opus con el nombre, el artista y la
- * imagen del video como carátula. Sin volver a codificar: sale igual que en YouTube.
+ * imagen del video como carátula. Sin volver a codificar: sale igual que en YouTube. Las de Spotify
+ * se buscan primero en YouTube Music. Lo propio de cada aparato está en [DondeGuardar].
  */
-internal class DesdeYouTube(
-  private val contexto: Context,
+class DesdeYouTube(
+  private val aparato: DondeGuardar,
   /** Las mismas lecturas que usa escuchar en línea: bajar la que suena no le pregunta a YouTube. */
   private val direcciones: DireccionesDeAudio,
-  /** Lo que ya sonó en línea: si sonó entera, se guarda de ahí sin bajarla. */
-  private val yaSono: CacheEnLinea?,
+  private val leerDeSpotify: (EnlaceDeSpotify) -> DeSpotify,
+  private val enYouTube: SpotifyEnYouTube,
+  /** Lo que se le pide a internet; en las pruebas, de mentiras. */
+  private val trozo: (url: String, desde: Long, hasta: Long) -> Trozo = ConexionHttp()::trozo,
+  private val imagen: (Video) -> ByteArray? = LectorDeYouTube()::imagen,
   private val avance: (Bajada?) -> Unit,
 ) {
-  private val conexion = ConexionHttp()
-  private val lector by lazy { LectorDeYouTube(conexion) }
   private val partes by lazy {
     BajadaPorPartes(
-      abrir = conexion::trozo,
+      abrir = trozo,
       renovar = { renovar() },
-      hayRed = { hayRed(contexto) },
+      hayRed = aparato::hayRed,
     )
   }
 
@@ -111,7 +109,7 @@ internal class DesdeYouTube(
       val hasta = direcciones.guardia.pausaHasta()
       if (r !is Resultado.Fallo || r.motivo != Motivo.ROBOT || hasta == null) return r
       if (++pausas > PAUSAS) return Resultado.Fallo(Motivo.ROBOT, r.titulo, sigueEnPausa = true)
-      avance(Bajada(textoEnPausa(r.titulo, hora(hasta)), null))
+      avance(Bajada(textoEnPausa(r.titulo, aparato.hora(hasta)), null))
       // Un poco después de la hora, para no llegar justo antes.
       delay(hasta - System.currentTimeMillis() + 3_000)
     }
@@ -123,7 +121,7 @@ internal class DesdeYouTube(
    *
    * @throws NoSePudo lo de [pedir], si no es una pausa o si ya fueron dos.
    */
-  suspend fun <T> esperandoLasPausas(titulo: String?, pedir: suspend () -> T): T {
+  private suspend fun <T> esperandoLasPausas(titulo: String?, pedir: suspend () -> T): T {
     var pausas = 0
     while (true) {
       try {
@@ -131,13 +129,35 @@ internal class DesdeYouTube(
       } catch (e: NoSePudo) {
         val hasta = direcciones.guardia.pausaHasta()
         if (e.motivo != Motivo.ROBOT || hasta == null || ++pausas > PAUSAS) throw e
-        avance(Bajada(textoEnPausa(titulo, hora(hasta)), null))
+        avance(Bajada(textoEnPausa(titulo, aparato.hora(hasta)), null))
         delay(hasta - System.currentTimeMillis() + 3_000)
       }
     }
   }
 
-  private fun hora(ms: Long): String = DateFormat.getTimeFormat(contexto).format(Date(ms))
+  /**
+   * Una canción de Spotify: su nombre, artista y duración (de [ya], o de la página de Spotify si
+   * llegó por su enlace), si ya la tienes, la misma en YouTube Music y la bajada de esa.
+   */
+  suspend fun guardarDeSpotify(id: String, ya: CancionDeSpotify?, conocidas: List<Cancion>, forzar: Boolean): Resultado {
+    val c =
+      ya?.takeIf { it.duracionMs > 0 }
+        ?: try {
+          runInterruptible(Dispatchers.IO) { leerDeSpotify(EnlaceDeSpotify(TipoDeSpotify.CANCION, id)) }.canciones.first()
+        } catch (e: NoSePudo) {
+          return Resultado.Fallo(e.motivo, null, deSpotify = true)
+        }
+    // En toda la música, como con los videos: antes de gastar una búsqueda en YouTube.
+    if (!forzar) parecida(conocidas, tituloParaBuscar(c.titulo), c.duracionMs)?.let { return Resultado.Tenia(it, c.titulo) }
+    avance(Bajada(buscandoEnYouTube(c.titulo), null))
+    val e =
+      try {
+        esperandoLasPausas(c.titulo) { enYouTube.video(c) }
+      } catch (x: NoSePudo) {
+        return Resultado.Fallo(x.motivo, c.titulo, sigueEnPausa = x.motivo == Motivo.ROBOT && direcciones.guardia.pausaHasta() != null)
+      } ?: return Resultado.NoEsta(c.titulo)
+    return guardar(e.id, conocidas, forzar, DesdeNombre(c.titulo, c.artista))
+  }
 
   /** [nombre]: el que trae Spotify, si la canción llegó de ahí; si no, el que dice el video. */
   private suspend fun intentar(id: String, conocidas: List<Cancion>, forzar: Boolean, nombre: DesdeNombre?): Resultado {
@@ -146,56 +166,61 @@ internal class DesdeYouTube(
       try {
         leer(id)
       } catch (e: NoSePudo) {
-        Log.w(TAG, "No se pudo leer el video: ${e.motivo} ${e.cause?.javaClass?.simpleName}")
+        aparato.anotar("No se pudo leer el video: ${e.motivo} ${e.cause?.javaClass?.simpleName}")
         return Resultado.Fallo(e.motivo, null)
       }
     val (titulo, artista) = nombre ?: nombreDeVideo(video.titulo, video.canal)
     // Casi todos traen Opus; los que no, AAC, que se guarda en un .m4a.
     val formato = if (video.audio.opus) Formato.OPUS else Formato.M4A
     val destino = nombreParaGuardar(if (artista != null) "$artista - $titulo" else titulo, formato)
-    // En toda la música, no solo en Música/Tonada: la de Snaptube se llama distinto.
+    // En toda la música, no solo en la carpeta «Tonada»: la de Snaptube se llama distinto.
     if (!forzar) parecida(conocidas, titulo, video.duracionMs)?.let { return Resultado.Tenia(it, titulo) }
     // El audio de paso y lo que queda guardado.
-    if (!hayEspacioPara((video.audio.bytes ?: 0) * 2)) return Resultado.SinEspacio
+    if (!aparato.hayEspacioPara((video.audio.bytes ?: 0) * 2)) return Resultado.SinEspacio
     avance(Bajada(textoBajando(titulo, 0), 0f))
-    val temporal = File(contexto.cacheDir, "youtube-$id.${if (formato == Formato.OPUS) "webm" else "m4a"}")
+    val temporal = File(aparato.temporales, "youtube-$id.${if (formato == Formato.OPUS) "webm" else "m4a"}")
     try {
       bajando = id
       val trabajo = currentCoroutineContext()
-      val deLoQueSono = runInterruptible { yaSono?.copiar(id, video.audio.bytes, temporal) { trabajo.isActive } == true }
+      val comoVa = { f: Float -> avance(Bajada(textoBajando(titulo, (f * 100).toInt()), f)) }
+      val deLoQueSono = runInterruptible { aparato.copiarLoQueSono(id, video.audio.bytes, temporal, comoVa) { trabajo.isActive } }
       if (!deLoQueSono) bajar(video, temporal, titulo)
       currentCoroutineContext().ensureActive()
       avance(Bajada("Guardando «$titulo»…", null))
-      val caratula = runInterruptible { lector.imagen(video) }?.let(::cuadrada)
+      val caratula = runInterruptible { imagen(video) }?.let(aparato::caratula)
       // PURL: de qué video salió (como lo deja yt-dlp), para verlo en los detalles. El .m4a no la lleva.
       val etiquetas = listOfNotNull("TITLE" to titulo, artista?.let { "ARTIST" to it }, "PURL" to enlaceDeVideo(id))
-      val numero =
+      val esEsta =
         try {
-          guardarEnMusica(contexto, destino, formato.mime) { pfd ->
-            if (formato == Formato.OPUS) pasarAOpus(temporal, pfd, etiquetas, caratula) else pasarAM4a(temporal, pfd, etiquetas, caratula, video.audio.kbps)
+          aparato.guardar(destino, formato) { salida ->
+            if (formato == Formato.OPUS) pasarAOpus(temporal, salida, etiquetas, caratula) else pasarAM4a(temporal, salida, etiquetas, caratula, video.audio.kbps)
           }
         } catch (e: IllegalStateException) {
-          Log.w(TAG, "No se pudo armar el .${formato.extension}: ${e.message}")
-          return Resultado.Fallo(Motivo.CAMBIO, titulo)
+          return noSePudoArmar(formato, titulo, e)
         } catch (e: IllegalArgumentException) {
-          Log.w(TAG, "No se pudo armar el .${formato.extension}: ${e.message}")
-          return Resultado.Fallo(Motivo.CAMBIO, titulo)
+          return noSePudoArmar(formato, titulo, e)
         } catch (e: IOException) {
-          Log.w(TAG, "No se pudo armar el .${formato.extension}: ${e.javaClass.simpleName}")
-          return Resultado.Fallo(Motivo.CAMBIO, titulo)
+          return noSePudoArmar(formato, titulo, e)
         }
-      return Resultado.Guardada(numero, titulo)
+      return Resultado.Guardada(esEsta, titulo, id)
     } catch (e: NoSePudo) {
-      Log.w(TAG, "No se pudo bajar el audio: ${e.motivo} ${e.cause?.javaClass?.simpleName}")
+      aparato.anotar("No se pudo bajar el audio: ${e.motivo} ${e.cause?.javaClass?.simpleName}")
       return Resultado.Fallo(e.motivo, titulo)
     } catch (e: InterruptedIOException) {
       // Si fue porque cancelaron, esto lanza la cancelación; si no, fue la red.
       currentCoroutineContext().ensureActive()
-      return Resultado.Fallo(if (hayRed(contexto)) Motivo.LENTA else Motivo.SIN_INTERNET, titulo)
+      return Resultado.Fallo(if (aparato.hayRed()) Motivo.LENTA else Motivo.SIN_INTERNET, titulo)
     } finally {
       bajando = null
       temporal.delete()
     }
+  }
+
+  /** Sin el nombre ni la dirección: solo qué clase de falla fue. La cancelación no cuenta como falla. */
+  private fun noSePudoArmar(formato: Formato, titulo: String, e: Exception): Resultado {
+    if (e is CancellationException) throw e
+    aparato.anotar("No se pudo armar el .${formato.extension}: ${e.javaClass.simpleName}")
+    return Resultado.Fallo(Motivo.CAMBIO, titulo)
   }
 
   /**
@@ -211,8 +236,8 @@ internal class DesdeYouTube(
         }
       } catch (e: NoSePudo) {
         if (e.motivo != Motivo.SIN_INTERNET) throw e
-        if (!hayRed(contexto)) {
-          if (withTimeoutOrNull(Paciencia.ESPERA_RED_MS) { while (!hayRed(contexto)) delay(500) } == null) throw e
+        if (!aparato.hayRed()) {
+          if (withTimeoutOrNull(Paciencia.ESPERA_RED_MS) { while (!aparato.hayRed()) delay(500) } == null) throw e
         } else {
           if (++intentos >= INTENTOS_DE_LEER) throw NoSePudo(Motivo.LENTA, e)
           avance(Bajada(textoBajando(null, null), null, CONEXION_LENTA_SIGO))
@@ -259,115 +284,38 @@ internal class DesdeYouTube(
     }
   }
 
-  /** La pista de Opus del WebM, paquete por paquete, al .opus con las etiquetas. */
-  private fun pasarAOpus(origen: File, destino: ParcelFileDescriptor, etiquetas: List<Pair<String, String>>, caratula: ImagenDeCaratula?) {
-    abrirPista(origen, MediaFormat.MIMETYPE_AUDIO_OPUS, "Opus") { extractor, buffer, formato ->
-      val cabecera = csd0(formato) ?: throw IllegalStateException("Sin cabecera")
-      FileOutputStream(destino.fileDescriptor).buffered(64 * 1024).use { salida ->
-        EscritorOpus(salida, cabecera, etiquetas, caratula).use { escritor -> extractor.cadaMuestra(buffer) { n -> escritor.escribir(ByteArray(n).also { buffer.get(it) }) } }
-      }
+  /** El Opus del WebM, paquete por paquete, al .opus con las etiquetas. */
+  private fun pasarAOpus(origen: File, salida: OutputStream, etiquetas: List<Pair<String, String>>, caratula: ImagenDeCaratula?) =
+    aparato.conPista(origen, Formato.OPUS) { pista ->
+      val cabecera = checkNotNull(pista.configuracion) { "Sin cabecera" }
+      EscritorOpus(salida, cabecera, etiquetas, caratula).use { escritor -> pista.cadaPaquete { paquete, _ -> escritor.escribir(paquete) } }
     }
-  }
 
   /**
-   * La pista de AAC del M4A de YouTube (que viene por fragmentos) a un .m4a de los de siempre, con
-   * las etiquetas. Se lee dos veces: la primera para medir cada trama, que el índice va adelante.
+   * El AAC del M4A de YouTube (que viene por fragmentos) a un .m4a de los de siempre, con las
+   * etiquetas. Se lee dos veces: la primera para medir cada trama, que el índice va adelante.
    */
-  private fun pasarAM4a(origen: File, destino: ParcelFileDescriptor, etiquetas: List<Pair<String, String>>, caratula: ImagenDeCaratula?, kbps: Int) {
+  private fun pasarAM4a(origen: File, salida: OutputStream, etiquetas: List<Pair<String, String>>, caratula: ImagenDeCaratula?, kbps: Int) {
     val tamanos = ArrayList<Int>(16_384)
     val tiempos = ArrayList<Long>(16_384)
-    val (formato, pista) =
-      abrirPista(origen, MediaFormat.MIMETYPE_AUDIO_AAC, "AAC") { extractor, buffer, _ ->
-        extractor.cadaMuestra(buffer) { n ->
-          tamanos += n
-          tiempos += extractor.sampleTime
-        }
+    aparato.conPista(origen, Formato.M4A) { pista ->
+      pista.cadaPaquete { trama, tiempoUs ->
+        tamanos += trama.size
+        tiempos += tiempoUs()
       }
+    }
     check(tamanos.isNotEmpty()) { "No llegó audio" }
-    val frecuencia = formato.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-    val canales = formato.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-    val configuracion = csd0(formato) ?: throw IllegalStateException("Sin configuración")
-    val duraciones = duracionesDeTramas(tiempos, frecuencia)
-    FileOutputStream(destino.fileDescriptor).buffered(64 * 1024).use { salida ->
-      EscritorM4a(salida, configuracion, frecuencia, canales, tamanos.toIntArray(), duraciones, etiquetas, caratula, kbps).use { escritor ->
-        abrirPista(origen, MediaFormat.MIMETYPE_AUDIO_AAC, "AAC", pista) { extractor, buffer, _ ->
-          extractor.cadaMuestra(buffer) { n -> escritor.escribir(ByteArray(n).also { buffer.get(it) }) }
-        }
-      }
-    }
-  }
-
-  /** Abre la pista [mime] de [origen] (la número [ya], si se sabe) y la lee con [leer]; devuelve su formato y cuál es. */
-  private fun abrirPista(origen: File, mime: String, nombre: String, ya: Int? = null, leer: (MediaExtractor, ByteBuffer, MediaFormat) -> Unit): Pair<MediaFormat, Int> {
-    val extractor = MediaExtractor()
-    try {
-      extractor.setDataSource(origen.path)
-      val pista =
-        ya ?: (0 until extractor.trackCount).firstOrNull { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME) == mime }
-          ?: throw IllegalStateException("No trae $nombre")
-      val formato = extractor.getTrackFormat(pista)
-      extractor.selectTrack(pista)
-      val maximo = if (formato.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) formato.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE) else 0
-      leer(extractor, ByteBuffer.allocateDirect(maxOf(maximo, 64 * 1024)), formato)
-      return formato to pista
-    } finally {
-      extractor.release()
-    }
-  }
-
-  /** La cabecera (Opus) o la configuración (AAC) que Android trae como «csd-0». */
-  private fun csd0(formato: MediaFormat): ByteArray? = formato.getByteBuffer("csd-0")?.let { b -> ByteArray(b.remaining()).also { b.duplicate().get(it) } }
-
-  /**
-   * La imagen del video, cuadrada y de 720 como mucho, como las carátulas de un disco. Las de
-   * 4:3 de YouTube traen franjas negras arriba y abajo cuando el video es 16:9: esas se quitan
-   * primero, para que no queden en la carátula.
-   */
-  private fun cuadrada(bytes: ByteArray): ImagenDeCaratula? {
-    val original = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
-    try {
-      val ancho = original.width
-      var alto = original.height
-      if (ancho * 3 == alto * 4 && conFranjas(original)) alto = ancho * 9 / 16
-      val lado = minOf(ancho, alto)
-      val x = (original.width - lado) / 2
-      val y = (original.height - lado) / 2
-      val recorte = Bitmap.createBitmap(original, x, y, lado, lado)
-      val final = if (lado > CARATULA) recorte.scale(CARATULA, CARATULA) else recorte
-      val jpeg = ByteArrayOutputStream().also { final.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
-      return ImagenDeCaratula(jpeg, final.width, final.height)
-    } catch (e: RuntimeException) {
-      return null
-    }
-  }
-
-  /** Si arriba y abajo, donde irían las franjas del 16:9 en un 4:3, todo es casi negro. */
-  private fun conFranjas(imagen: Bitmap): Boolean {
-    val franja = imagen.height / 8
-    val filas = listOf(franja / 2, imagen.height - 1 - franja / 2)
-    return filas.all { y ->
-      (0 until imagen.width step maxOf(1, imagen.width / 32)).all { x ->
-        val c = imagen[x, y]
-        ((c shr 16) and 0xFF) + ((c shr 8) and 0xFF) + (c and 0xFF) < 3 * 24
+    aparato.conPista(origen, Formato.M4A) { pista ->
+      val configuracion = checkNotNull(pista.configuracion) { "Sin configuración" }
+      val duraciones = duracionesDeTramas(tiempos, pista.frecuencia)
+      EscritorM4a(salida, configuracion, pista.frecuencia, pista.canales, tamanos.toIntArray(), duraciones, etiquetas, caratula, kbps).use { escritor ->
+        pista.cadaPaquete { trama, _ -> escritor.escribir(trama) }
       }
     }
   }
 
   private companion object {
-    const val TAG = "TonadaYouTube"
-    const val CARATULA = 720
     const val PAUSAS = 2
     const val INTENTOS_DE_LEER = 3
-  }
-}
-
-/** Cada muestra de la pista elegida, en orden: [hacer] recibe cuántos bytes dejó en [buffer]. */
-private inline fun MediaExtractor.cadaMuestra(buffer: ByteBuffer, hacer: (Int) -> Unit) {
-  while (true) {
-    buffer.clear()
-    val n = readSampleData(buffer, 0)
-    if (n < 0) return
-    hacer(n)
-    advance()
   }
 }

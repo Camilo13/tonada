@@ -3,6 +3,7 @@ package io.github.camilo13.tonada.inicio
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.parecida
 import io.github.camilo13.tonada.reglas.YOUTUBE_PIDE_COMPROBAR
+import io.github.camilo13.tonada.reglas.laTienes
 import io.github.camilo13.tonada.reglas.nombreDeVideo
 import io.github.camilo13.tonada.reglas.normalizar
 import io.github.camilo13.tonada.youtube.ArtistaEnInternet
@@ -104,9 +105,6 @@ fun conQuien(canciones: List<EnInternet>, sin: String?): String? {
     else -> "Con ${otros[0]}, ${otros[1]} y más"
   }
 }
-
-/** La canción del celular que es esta de internet, si la tienes (como en Buscar). */
-fun laTienes(canciones: List<Cancion>, e: EnInternet): Cancion? = parecida(canciones, nombreDeVideo(e.titulo, e.artista).titulo, e.duracionMs)
 
 /**
  * Cuál de lo que trajo YouTube Music al buscar [c] es esa misma canción: se llama igual y dura lo

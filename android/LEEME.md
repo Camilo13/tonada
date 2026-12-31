@@ -82,6 +82,11 @@ Cómo funciona está en [CUENTA.md](../CUENTA.md). Lo propio de Android, en `cue
 
 ## Compartir desde YouTube
 
+Lo de YouTube y Spotify que no es de Android vive en `compartido/src/jvmComunMain`, y sirve igual en el
+PC: `youtube/` (menos el servicio, la red y la fuente de Media3) e `importar/DesdeYouTube.kt` con los
+que escriben el archivo. `importar/GuardarEnAndroid.kt` le pone lo de aquí: `MediaExtractor`, la
+carátula y MediaStore.
+
 - En la app de YouTube: *Compartir → Tonada*. Llega el enlace como texto (`SEND` `text/plain`);
   `reglas/YouTube.kt` saca el id (youtu.be, `watch?v=`, shorts, live, embed) y descarta lo que
   no sea de YouTube con «Ese enlace no es de un video de YouTube.».
@@ -90,7 +95,7 @@ Cómo funciona está en [CUENTA.md](../CUENTA.md). Lo propio de Android, en `cue
   `gradle/libs.versions.toml`) y elige el audio **Opus** de más calidad (casi siempre ~160 kbps).
   Lo baja por trozos de 1 MB con `youtube/ConexionHttp.kt` (solo https), y si se corta reintenta
   desde donde iba.
-- `importar/DesdeYouTube.kt` saca los paquetes del WebM con `MediaExtractor` y
+- `importar/DesdeYouTube.kt` guarda la canción: los paquetes del WebM salen con `MediaExtractor` y
   `importar/EscritorOpus.kt` los escribe en un `.opus` (Ogg) **sin volver a codificar**, con
   TITLE, ARTIST y la imagen del video como carátula (`METADATA_BLOCK_PICTURE`). Se escribe a mano
   porque el muxer de Android no guarda etiquetas ni carátula, y solo escribe Ogg desde Android 10.
@@ -127,7 +132,7 @@ Cómo funciona está en [CUENTA.md](../CUENTA.md). Lo propio de Android, en `cue
   `youtube/YouTubeEnVivoTest.kt` habla con YouTube de verdad, solo si se pide:
 
   ```bash
-  TONADA_EN_VIVO=1 ./gradlew :app:testDebugUnitTest --tests '*YouTubeEnVivoTest*'
+  TONADA_EN_VIVO=1 ./gradlew :compartido:jvmTest --tests '*YouTubeEnVivoTest*'
   ```
 
 - Para R8, `proguard-rules.pro` guarda Rhino (el que corre el JavaScript de YouTube) y lo que
