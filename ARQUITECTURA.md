@@ -10,10 +10,10 @@ Tonada se escribe una sola vez, y cada aparato le pone solo lo que es distinto e
 
 | Carpeta | Qué lleva | Estado |
 | --- | --- | --- |
-| `compartido/` | Lo que es igual en todos: reglas, biblioteca, cuenta, sincronización y pantallas | Las reglas, la biblioteca, la cuenta, lo de internet, la cola, los colores y los íconos |
+| `compartido/` | Lo que es igual en todos: reglas, biblioteca, cuenta, sincronización y pantallas | Las reglas, la biblioteca, la cuenta, lo de internet, la cola, el reproductor del PC y del iPhone, y las piezas de las pantallas |
 | `android/` | Lo propio de Android: Media3, MediaStore, permisos, avisos | La app de hoy |
 | `pc/` | Lo propio de Linux y Windows: la ventana, el sonido y leer una carpeta | Suena sin internet, y busca, oye y guarda de YouTube y Spotify; se explica en [pc/LEEME.md](pc/LEEME.md) |
-| `iphone/` | Lo propio del iPhone | Por hacer |
+| `iphone/` | Lo propio del iPhone: su sonido, sus archivos, la pantalla bloqueada y la app de Xcode | Suena sin internet y tiene cuenta; YouTube y Spotify todavía no. Se explica en [iphone/LEEME.md](iphone/LEEME.md) |
 
 `compartido/` no conoce a las demás. Cuando necesita algo que cada aparato hace a su manera, define un
 contrato (una `interface`) y el aparato lo cumple. Los que se ven venir:
@@ -21,9 +21,9 @@ contrato (una `interface`) y el aparato lo cumple. Los que se ven venir:
 | Contrato | Para qué | Quién lo cumple |
 | --- | --- | --- |
 | Almacén (`Almacen`) | Subir, bajar y quitar canciones de la cuenta | Google Drive (`GoogleDrive`); un servidor propio después |
-| Lo del aparato para la cuenta (`ArchivosDelAparato`, `Caja`, `Puerta`) | Dónde quedan los archivos, dónde se guarda la llave y cómo se abre el navegador | `CuentaEnAndroid.kt` y `CuentaEnPc.kt` |
-| Reproductor | Sonar, pausar, adelantar | Media3 en Android; FFmpeg en PC (`Motor`); por elegir en iPhone |
-| Música del aparato (`MusicaDelAparato`) | Encontrar los audios que hay | MediaStore en Android; una carpeta en PC |
+| Lo del aparato para la cuenta (`ArchivosDelAparato`, `Caja`, `Puerta`) | Dónde quedan los archivos, dónde se guarda la llave y cómo se abre el navegador | `CuentaEnAndroid.kt`, `CuentaEnPc.kt` y, en el iPhone, `Carpeta`, `Llavero` y `PuertaDeIphone` |
+| Hacer sonar (`Sonido`) | Abrir, pausar, adelantar. La cola y lo demás están en `Reproductor`, compartido | FFmpeg en PC (`SonidoDePc`) y AVAudioPlayer en iPhone (`SonidoDeIphone`). Android usa Media3, que ya trae su cola |
+| Música del aparato (`MusicaDelAparato`) | Encontrar los audios que hay | MediaStore en Android; una carpeta en PC y en iPhone |
 | Dónde guardar lo de internet (`DondeGuardar`) | Sacar el audio del video, armar la carátula y dejar el archivo en la música | `GuardarEnAndroid` (lo de Android) y `GuardarEnPc` (FFmpeg) |
 
 Se escriben cuando haga falta el primero, no antes.
@@ -39,10 +39,10 @@ Se escriben cuando haga falta el primero, no antes.
 4. **Sincronizar dos veces da lo mismo que una.** Si se corta a la mitad, se repite sin duplicar.
 5. **Borrar deja una marca.** Sin ella, lo que se quita de la cuenta reaparece desde otro aparato.
 6. **Las claves y los permisos no van al repositorio**, y en el aparato se guardan donde
-   nadie más las lea: cifradas en Android; en el PC, en un archivo solo del usuario.
+   nadie más las lea: cifradas en Android y en el llavero del iPhone; en el PC, en un archivo solo del usuario.
 7. **Las pantallas dibujan y avisan qué se tocó.** Lo que se decide va en piezas aparte, con pruebas.
 8. **Un contrato solo donde hay dos versiones de verdad.** Una clase sola no necesita `interface`.
-9. **Las dependencias se arman en un solo lugar**, a mano (`TonadaApp` en Android, `TonadaPc` en PC).
+9. **Las dependencias se arman en un solo lugar**, a mano (`TonadaApp` en Android, `TonadaPc` en PC, `TonadaIphone` en iPhone).
 
 ## Cómo se pasa lo que ya hay
 
@@ -55,20 +55,22 @@ paquete, y la app la sigue usando igual. Cada tanda es una rama hacia `develop`.
 3. **Lo de internet** (YouTube y Spotify), en `jvmComunMain`: usa Java, así que sirve igual en
    Android y en PC. Hecho: buscar, leer los enlaces, cuidarse de la comprobación de robot de YouTube
    (`Guardia`), guardar (`DesdeYouTube`), y el Inicio con mezclas y Explorar.
-4. **Las pantallas**. Ya están los colores, los íconos y el logo. El celular y el computador tienen
-   cada uno las suyas, porque se usan distinto; las del iPhone saldrán de las de Android.
+4. **Las pantallas**. Los colores, los íconos, el logo y las piezas (filas, tarjetas, botones, hojas) son
+   compartidos. Con ellos el celular y el computador arman cada uno las suyas, porque se usan distinto;
+   las del iPhone siguen a las de Android.
 
-La app de PC ya hace lo mismo que la de Android, y la cuenta con Google Drive está en las dos. Siguen
-la app del iPhone y el servidor propio.
+La app de PC ya hace lo mismo que la de Android, y la cuenta con Google Drive está en los tres. Siguen
+YouTube y Spotify en el iPhone, y el servidor propio.
 
 ## Pruebas
 
 ```bash
-JAVA_HOME=~/.local/share/jdk/21 ANDROID_HOME=~/Android/Sdk ./gradlew :compartido:jvmTest :app:testDebugUnitTest :pc:test
+JAVA_HOME=~/.local/share/jdk/21 ANDROID_HOME=~/Android/Sdk ./gradlew :compartido:jvmTest :app:testDebugUnitTest :pc:test :iphone:jvmTest
 ```
 
 Lo compartido se prueba en `compartido/src/commonTest` con `kotlin.test`. GitHub corre todo en cada
-pull request (`.github/workflows/pruebas.yml`), también en el simulador del iPhone, en un Mac suyo.
+pull request (`.github/workflows/pruebas.yml`), también en el simulador del iPhone, en un Mac suyo
+(`.github/workflows/iphone.yml`, que además arma la app y le toma fotos).
 
 ## Las carpetas de `compartido/src`
 

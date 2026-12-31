@@ -58,6 +58,9 @@ gh secret set TONADA_GOOGLE_ID
 gh secret set TONADA_GOOGLE_SECRETO
 ```
 
+La app de iPhone no los usa, porque ese archivo queda a la vista de todos: la clave se le pone después, en
+el computador, con `iphone/preparar-ipa.py`.
+
 Sin ellos Tonada se arma igual, y en Ajustes dice que esa versión no puede usar una cuenta.
 
 El secreto de una app de escritorio va adentro de ella y cualquiera que la abra lo puede sacar: Google
@@ -74,8 +77,8 @@ página de Google, la respuesta solo vuelve a su propio aparato (`127.0.0.1`) y 
 | `cuenta/Almacen.kt` | El contrato de dónde se guarda. Un servidor propio cumple el mismo |
 | `cuenta/google/` | Google Drive y el permiso, con pedidos HTTP directos: nada de Google Play |
 | `cuenta/Cuenta.kt` | Entrar, salir y cuándo sincronizar. Lo usan las pantallas |
-| `ui/PanelDeCuenta.kt` | «Tu cuenta» en los Ajustes, el mismo en los dos aparatos |
-| `pc/…/CuentaEnPc.kt`, `android/…/cuenta/` | Lo de cada aparato: sus archivos, dónde guarda la llave, el navegador |
+| `ui/PanelDeCuenta.kt` | «Tu cuenta» en los Ajustes, el mismo en todos los aparatos |
+| `pc/…/CuentaEnPc.kt`, `android/…/cuenta/`, `iphone/…/cuenta/` | Lo de cada aparato: sus archivos, dónde guarda la llave, el navegador |
 
 **Un cuaderno por aparato.** Cada aparato escribe solo el suyo (`Cuaderno de … (no borrar).json`) y lee
 los de los demás, así dos aparatos a la vez nunca se pisan. Cada dato lleva su fecha y gana el
