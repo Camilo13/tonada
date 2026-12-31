@@ -22,7 +22,6 @@ import io.github.camilo13.tonada.cuenta.nombreDelCelular
 import io.github.camilo13.tonada.cuenta.redDe
 import io.github.camilo13.tonada.datos.BaseTonada
 import io.github.camilo13.tonada.datos.Biblioteca
-import io.github.camilo13.tonada.datos.EnYouTube
 import io.github.camilo13.tonada.datos.MusicaDelCelular
 import io.github.camilo13.tonada.datos.Papelera
 import io.github.camilo13.tonada.datos.Preferencias
@@ -31,7 +30,7 @@ import io.github.camilo13.tonada.datos.abrir
 import io.github.camilo13.tonada.importar.Importador
 import io.github.camilo13.tonada.inicio.Explorar
 import io.github.camilo13.tonada.inicio.FuentesDeYouTube
-import io.github.camilo13.tonada.inicio.IdsDeYouTube
+import io.github.camilo13.tonada.inicio.IdsEnLaBase
 import io.github.camilo13.tonada.inicio.InicioEnLinea
 import io.github.camilo13.tonada.inicio.Recomendador
 import io.github.camilo13.tonada.reglas.Acento
@@ -134,14 +133,7 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
   val explorar by lazy { Explorar(buscador, descubrir, enPausa = { guardia.pausaHasta() != null }) }
 
   /** El video de YouTube de tus canciones y de las de Spotify (la tabla en_youtube). */
-  private val idsDeYouTube: IdsDeYouTube by lazy {
-    val tabla = base.enYouTube()
-    object : IdsDeYouTube {
-      override suspend fun de(cancionId: String) = tabla.de(cancionId)
-
-      override suspend fun guardar(e: EnYouTube) = tabla.guardar(e)
-    }
-  }
+  private val idsDeYouTube by lazy { IdsEnLaBase(base.enYouTube()) }
 
   /** «Para ti» en el Inicio: lo de la última vez al abrir, y se renueva con Wi-Fi cada 12 horas. */
   val inicioEnLinea by lazy {

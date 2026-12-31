@@ -64,7 +64,7 @@ import io.github.camilo13.tonada.inicio.Mezcla
 import io.github.camilo13.tonada.inicio.ParaTi
 import io.github.camilo13.tonada.inicio.Parecido
 import io.github.camilo13.tonada.inicio.Rincon
-import io.github.camilo13.tonada.inicio.laTienes
+import io.github.camilo13.tonada.reglas.laTienes
 import io.github.camilo13.tonada.reglas.AlEscuchar
 import io.github.camilo13.tonada.reglas.EstadoEnInternet
 import io.github.camilo13.tonada.reglas.TEXTO_SOLO_CON_WIFI

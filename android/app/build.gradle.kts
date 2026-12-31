@@ -93,7 +93,6 @@ dependencies {
   implementation(libs.navigation3.ui)
   implementation(libs.kotlinx.serialization.core)
   implementation(libs.coil.compose)
-  implementation(libs.newpipe.extractor)
   implementation(libs.newpipe.nanojson)
   coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
 

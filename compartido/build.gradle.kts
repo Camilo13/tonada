@@ -57,8 +57,14 @@ kotlin {
       api(libs.okio)
       implementation(libs.kotlinx.serialization.json)
     }
+    // Leer YouTube. «api», porque ConexionHttp es una pieza de NewPipe y las apps la usan.
+    named("jvmComunMain").dependencies {
+      api(libs.newpipe.extractor)
+      implementation(libs.newpipe.nanojson)
+    }
     commonTest.dependencies { implementation(libs.kotlin.test) }
     jvmTest.dependencies {
+      implementation(libs.junit)
       implementation(libs.room3.testing)
       implementation(libs.sqlite.bundled)
       implementation(libs.kotlinx.coroutines.test)

@@ -28,12 +28,23 @@ class PaginaEnInternet(val canciones: List<EnInternet>, internal val siguiente: 
     get() = siguiente != null
 }
 
+/** Buscar en internet: el de verdad es [BuscadorEnLinea]; en las pruebas hay uno de mentiras. */
+interface Buscador {
+  /** Lo que ya se buscó hace poco, o null. Sirve para mostrarlo sin esperar. */
+  fun yaBuscado(texto: String, tipo: TipoDeBusqueda = TipoDeBusqueda.CANCIONES): PaginaEnInternet?
+
+  fun buscar(texto: String, tipo: TipoDeBusqueda = TipoDeBusqueda.CANCIONES): PaginaEnInternet
+
+  /** Las siguientes de [antes], sin repetir ninguna de las que ya se ven. */
+  fun masDe(texto: String, antes: PaginaEnInternet, tipo: TipoDeBusqueda = TipoDeBusqueda.CANCIONES): PaginaEnInternet
+}
+
 /**
  * Busca en YouTube con la librería de NewPipe: de entrada *canciones* de YouTube Music, para que
  * salga el audio oficial con el nombre y el artista limpios, o videos de YouTube para los mixes
  * ([TipoDeBusqueda]). Bloquea: se llama fuera del hilo principal. Guarda las últimas búsquedas un rato, para que volver atrás no gaste internet.
  */
-class BuscadorEnLinea(conexion: ConexionHttp = ConexionHttp()) {
+class BuscadorEnLinea(conexion: ConexionHttp = ConexionHttp()) : Buscador {
   init {
     LectorDeYouTube.iniciar(conexion)
   }
@@ -45,15 +56,14 @@ class BuscadorEnLinea(conexion: ConexionHttp = ConexionHttp()) {
 
   private class Guardada(val pagina: PaginaEnInternet, val cuando: Long)
 
-  /** Lo que ya se buscó hace poco, o null. Sirve para mostrarlo sin esperar. */
   @Synchronized
-  fun yaBuscado(texto: String, tipo: TipoDeBusqueda = TipoDeBusqueda.CANCIONES): PaginaEnInternet? {
+  override fun yaBuscado(texto: String, tipo: TipoDeBusqueda): PaginaEnInternet? {
     val g = recientes[llave(texto, tipo)] ?: return null
     if (System.currentTimeMillis() - g.cuando > VIGENCIA_MS) return null
     return g.pagina
   }
 
-  fun buscar(texto: String, tipo: TipoDeBusqueda = TipoDeBusqueda.CANCIONES): PaginaEnInternet {
+  override fun buscar(texto: String, tipo: TipoDeBusqueda): PaginaEnInternet {
     yaBuscado(texto, tipo)?.let { return it }
     var pagina = primera(texto, tipo)
     // YouTube a veces responde sin nada a una búsqueda que sí tiene (en el TECNO pasó con «mix
@@ -67,8 +77,7 @@ class BuscadorEnLinea(conexion: ConexionHttp = ConexionHttp()) {
   private fun primera(texto: String, tipo: TipoDeBusqueda): PaginaEnInternet =
     deNewPipe { SearchInfo.getInfo(ServiceList.YouTube, consulta(texto, tipo)).let { PaginaEnInternet(canciones(it.relatedItems, tipo), it.nextPage) } }
 
-  /** Las siguientes de [antes], sin repetir ninguna de las que ya se ven. */
-  fun masDe(texto: String, antes: PaginaEnInternet, tipo: TipoDeBusqueda = TipoDeBusqueda.CANCIONES): PaginaEnInternet {
+  override fun masDe(texto: String, antes: PaginaEnInternet, tipo: TipoDeBusqueda): PaginaEnInternet {
     val page = antes.siguiente ?: return antes
     val mas: ListExtractor.InfoItemsPage<InfoItem> = deNewPipe { SearchInfo.getMoreItems(ServiceList.YouTube, consulta(texto, tipo), page) }
     val vistas = antes.canciones.map { it.id }.toSet()

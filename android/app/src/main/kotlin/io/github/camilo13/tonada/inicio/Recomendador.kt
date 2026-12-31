@@ -30,13 +30,6 @@ class FuentesDeYouTube(private val buscador: BuscadorEnLinea, private val descub
   override fun artistas(texto: String) = descubrir.artistas(texto)
 }
 
-/** Dónde se recuerda cuál video es cada canción tuya (la tabla en_youtube). */
-interface IdsDeYouTube {
-  suspend fun de(cancionId: String): EnYouTube?
-
-  suspend fun guardar(e: EnYouTube)
-}
-
 /** Lo tuyo de donde sale «Para ti». [canciones] van con las recién llegadas primero. */
 data class Tuyas(val canciones: List<Cancion>, val masEscuchadas: List<Cancion>, val favoritas: List<Cancion>)
 

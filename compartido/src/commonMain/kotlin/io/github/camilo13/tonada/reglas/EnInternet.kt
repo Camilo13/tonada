@@ -136,3 +136,34 @@ const val BUSCAR_EN_VIDEOS = "Buscar en videos y mixes"
 
 const val SIN_INTERNET_TITULO = "Sin internet"
 const val SIN_INTERNET_TEXTO = "Buscas solo en tu música. Cuando vuelva la conexión, aparece «En internet» otra vez."
+
+/** Lo que dice la página de una lista compartida si no se pudo traer. */
+fun textoDeListaCompartida(motivo: Motivo): String = if (motivo == Motivo.NO_SE_PUEDE) LISTA_QUE_NO_SE_VE else textoNoSeBusco(motivo)
+
+/** Lo que dice la página si no se pudo leer en Spotify. */
+fun textoDeSpotify(motivo: Motivo): String =
+  when (motivo) {
+    Motivo.NO_SE_PUEDE -> SPOTIFY_NO_LA_TIENE
+    Motivo.CAMBIO -> SPOTIFY_CAMBIO
+    else -> textoNoSeBusco(motivo)
+  }
+
+/** Lo que trae un enlace pegado o compartido de YouTube o de Spotify. */
+sealed interface DeUnEnlace {
+  data class UnVideo(val id: String) : DeUnEnlace
+
+  /** Una lista o un álbum de YouTube, sin un video elegido. */
+  data class UnaLista(val id: String) : DeUnEnlace
+
+  data class DeSpotify(val enlace: EnlaceDeSpotify) : DeUnEnlace
+
+  /** Un enlace corto de Spotify: hay que seguirlo para saber qué es. */
+  data class CortoDeSpotify(val url: String) : DeUnEnlace
+}
+
+/** null si el texto no trae ningún enlace de YouTube ni de Spotify. */
+fun loQueTraeElEnlace(texto: String): DeUnEnlace? =
+  idDeVideo(texto)?.let(DeUnEnlace::UnVideo)
+    ?: listaDeYouTube(texto)?.let(DeUnEnlace::UnaLista)
+    ?: enlaceDeSpotify(texto)?.let(DeUnEnlace::DeSpotify)
+    ?: enlaceCortoDeSpotify(texto)?.let(DeUnEnlace::CortoDeSpotify)
