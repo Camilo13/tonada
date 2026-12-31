@@ -188,6 +188,7 @@ class MainActivity : ComponentActivity() {
   // Mientras se ve Tonada, lo de YouTube lo dice la app y no una notificación.
   override fun onStart() {
     super.onStart()
+    contenedor.puertaDeCuenta.pantalla = this
     contenedor.avisos.enPantalla = true
     contenedor.avisos.quitarDeYouTube()
   }
@@ -196,6 +197,11 @@ class MainActivity : ComponentActivity() {
     contenedor.avisos.enPantalla = false
     contenedor.alcance.launch { AlDia.programar(contenedor) }
     super.onStop()
+  }
+
+  override fun onDestroy() {
+    if (contenedor.puertaDeCuenta.pantalla === this) contenedor.puertaDeCuenta.pantalla = null
+    super.onDestroy()
   }
 
   /** El fondo de la ventana sin el logo de la entrada. */

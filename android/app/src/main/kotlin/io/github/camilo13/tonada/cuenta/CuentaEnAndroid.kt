@@ -1,5 +1,6 @@
 package io.github.camilo13.tonada.cuenta
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -7,6 +8,7 @@ import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Log
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
 import io.github.camilo13.tonada.cuenta.google.PermisoDeGoogle
 import io.github.camilo13.tonada.datos.ArchivoDeCancion
@@ -29,6 +31,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import okio.IOException
 import okio.Path
@@ -133,21 +136,46 @@ class CajaDeAndroid(contexto: Context) : Caja {
   }
 }
 
-/** Entra en el navegador del celular. Mientras tanto Tonada sigue viva detrás ([ServicioDeEntrada]). */
+/**
+ * Entra con el navegador del celular, en una ventana que deja ver a Tonada detrás. Tapada del todo,
+ * algunos celulares la congelan a los 5 segundos (visto en un TECNO con Android 14, aun con
+ * [ServicioDeEntrada]) y la página de Google se queda cargando hasta que la persona vuelve.
+ */
 class PuertaDeAndroid(private val contexto: Context) : Puerta {
+  /** La ventana de Tonada: la página se abre encima de ella. */
+  @Volatile var pantalla: Activity? = null
+
   private val navegador = PuertaDelNavegador(::abrir, volver = "${contexto.packageName}://cuenta")
 
   override suspend fun entrar(permiso: PermisoDeGoogle): String {
     ServicioDeEntrada.empezar(contexto)
-    return navegador.entrar(permiso)
+    try {
+      return navegador.entrar(permiso)
+    } finally {
+      // Ya entró, o se arrepintió: la página se cierra sola.
+      withContext(NonCancellable + Dispatchers.Main) { pantalla?.finishActivity(PAGINA) }
+    }
   }
 
-  private fun abrir(url: String) {
-    try {
-      contexto.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (e: ActivityNotFoundException) {
-      throw IOException("No hay navegador", e)
+  private suspend fun abrir(url: String) =
+    withContext(Dispatchers.Main) {
+      try {
+        val sobre = pantalla
+        if (sobre != null) {
+          val alto = sobre.resources.displayMetrics.heightPixels * 85 / 100
+          val pagina = CustomTabsIntent.Builder().setInitialActivityHeightPx(alto).setShareState(CustomTabsIntent.SHARE_STATE_OFF).build().intent
+          // Solo la que se abre esperando un resultado puede ocupar una parte de la pantalla.
+          sobre.startActivityForResult(pagina.setData(url.toUri()), PAGINA)
+        } else {
+          contexto.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+      } catch (e: ActivityNotFoundException) {
+        throw IOException("No hay navegador", e)
+      }
     }
+
+  private companion object {
+    const val PAGINA = 51
   }
 }
 

@@ -90,7 +90,7 @@ fun PanelDeCuenta(e: EstadoDeCuenta, reglas: ReglasDeCuenta, conDatosMoviles: Bo
       Fase.ENTRANDO -> {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
           CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
-          Text("Termina de entrar en el navegador. Tonada espera aquí.", Modifier.weight(1f))
+          Text("Termina de entrar en la página de Google. Si se queda cargando, vuelve a Tonada.", Modifier.weight(1f))
         }
         OutlinedButton(onClick = hacer.dejarDeEntrar) { Text("Cancelar") }
       }
