@@ -54,7 +54,7 @@ jobs:
       - name: Armar
         run: |
           xcodebuild -version
-          xcodebuild build-for-testing -project iphone/Tonada.xcodeproj -scheme Tonada -destination 'generic/platform=iOS Simulator' -derivedDataPath iphone/build/xcode
+          xcodebuild build-for-testing -project iphone/Tonada.xcodeproj -scheme Tonada -destination 'generic/platform=iOS Simulator' -derivedDataPath iphone/build/xcode TONADA_GOOGLE_ID=inventada TONADA_GOOGLE_SECRETO=inventado
       - name: Preparar un iPhone con música
         run: |
           id=$(xcrun simctl list devices available --json | python3 -c "
@@ -71,9 +71,14 @@ jobs:
           musica="$(xcrun simctl get_app_container "$id" io.github.camilo13.tonada data)/Documents"
           mkdir -p "$musica/Cumbias"
           tonos=pc/src/test/resources/sonidos
-          cp $tonos/tono.wav "$musica/Los Kjarkas - Llorando se fue.wav"
+          python3 - "$musica" <<'FIN'
+          import math, struct, sys, wave
+          for nombre, segundos in {"Los Kjarkas - Llorando se fue": 12, "Pastor López - Lloró mi corazón": 60}.items():
+              with wave.open(f"{sys.argv[1]}/{nombre}.wav", "wb") as w:
+                  w.setparams((1, 2, 16000, 0, "NONE", ""))
+                  w.writeframes(b"".join(struct.pack("<h", int(9000 * math.sin(i * 440 * math.tau / 16000))) for i in range(16000 * segundos)))
+          FIN
           cp $tonos/tono.wav "$musica/Garzón y Collazos - Pueblito viejo.wav"
-          cp $tonos/tono.wav "$musica/Pastor López - Lloró mi corazón.wav"
           cp $tonos/tono.wav "$musica/Cumbias/Aniceto Molina - El campanero.wav"
           cp $tonos/tono.opus "$musica/tono.opus"
       - name: Usarla
