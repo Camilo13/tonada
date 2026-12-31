@@ -16,8 +16,8 @@ kotlin {
       isStatic = true
     }
   }
-  // En el simulador, el llavero solo le contesta a quien dice qué app es.
-  iosSimulatorArm64().binaries.getTest("DEBUG").linkerOpts("-sectcreate", "__TEXT", "__entitlements", file("src/iosTest/permisos.plist").path)
+  // A la app, el SQLite del iPhone se lo pone Xcode. Y en el simulador el llavero solo le contesta a quien dice qué app es.
+  iosSimulatorArm64().binaries.getTest("DEBUG").linkerOpts("-lsqlite3", "-sectcreate", "__TEXT", "__entitlements", file("src/iosTest/permisos.plist").path)
 
   sourceSets {
     commonMain.dependencies {
