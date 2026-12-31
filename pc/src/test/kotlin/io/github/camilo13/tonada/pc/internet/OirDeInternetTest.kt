@@ -140,7 +140,8 @@ class OirDeInternetTest {
     t.reproductor.playPausa()
     esperar("la pausa") { !t.reproductor.estado.value.sonando }
     t.reproductor.irA(1_200)
-    Thread.sleep(300)
+    // Lo hace el hilo del sonido cuando puede: en un computador ocupado se demora.
+    esperar("adelantar") { t.reproductor.posicionMs in 1_100..1_300 }
     abiertas -= t
     runBlocking { t.terminar() }
 
