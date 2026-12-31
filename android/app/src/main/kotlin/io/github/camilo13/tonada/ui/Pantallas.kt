@@ -2,8 +2,6 @@ package io.github.camilo13.tonada.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,8 +10,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,7 +43,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,8 +51,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
@@ -85,7 +78,6 @@ import io.github.camilo13.tonada.reglas.alEscucharEnLinea
 import io.github.camilo13.tonada.reglas.debeBuscarEnInternet
 import io.github.camilo13.tonada.reglas.estadoEnInternet
 import io.github.camilo13.tonada.reglas.formatoTamano
-import io.github.camilo13.tonada.reglas.letraDe
 import io.github.camilo13.tonada.reglas.nombreDeVideo
 import io.github.camilo13.tonada.reglas.plural
 import io.github.camilo13.tonada.reglas.saludo
@@ -560,16 +552,6 @@ fun PantallaBiblioteca(vista: Vista, margen: PaddingValues) {
 }
 
 @Composable
-private fun TarjetaRejilla(titulo: String, sub: String?, alTocar: () -> Unit, arte: @Composable (Modifier) -> Unit) {
-  Column(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = alTocar)) {
-    arte(Modifier.fillMaxWidth().aspectRatio(1f))
-    Spacer(Modifier.height(10.dp))
-    Text(titulo, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 19.sp)
-    if (sub != null) Text(sub, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-  }
-}
-
-@Composable
 private fun ListaDeCanciones(
   canciones: List<Cancion>,
   origen: String,
@@ -588,63 +570,6 @@ private fun ListaDeCanciones(
   }
 }
 
-/**
- * Canciones de la A a la Z con la barra de letras a la derecha: tocar o arrastrar sobre una
- * letra salta a las canciones que empiezan por ella.
- */
 @Composable
-private fun ListaConLetras(canciones: List<Cancion>, origen: String, margen: PaddingValues) {
-  val estadoLista = rememberLazyListState()
-  val alcance = rememberCoroutineScope()
-  val primeras = remember(canciones) { LinkedHashMap<String, Int>().apply { canciones.forEachIndexed { i, c -> putIfAbsent(letraDe(c.titulo), i) } } }
-  val letras = primeras.keys.toList()
-  var burbuja by remember { mutableStateOf<String?>(null) }
-  Box(Modifier.fillMaxSize()) {
-    ListaDeCanciones(canciones, origen, margen, estadoLista, conLetras = letras.size >= 3)
-    if (letras.size >= 3) {
-      var alto by remember { mutableIntStateOf(1) }
-      fun ir(y: Float) {
-        val i = (y / alto * letras.size).toInt().coerceIn(0, letras.lastIndex)
-        val l = letras[i]
-        burbuja = l
-        // +1 por la barra de arriba (cuántas son y los botones).
-        alcance.launch { estadoLista.scrollToItem(primeras.getValue(l) + 1) }
-      }
-      Column(
-        Modifier.align(Alignment.CenterEnd)
-          .padding(top = 56.dp, bottom = margen.calculateBottomPadding() + 8.dp, end = 2.dp)
-          .fillMaxHeight()
-          .width(24.dp)
-          .onSizeChanged { alto = it.height.coerceAtLeast(1) }
-          .pointerInput(letras) {
-            detectVerticalDragGestures(
-              onDragStart = { ir(it.y) },
-              onDragEnd = { burbuja = null },
-              onDragCancel = { burbuja = null },
-            ) { cambio, _ -> ir(cambio.position.y) }
-          }
-          .pointerInput(letras) {
-            detectTapGestures(onTap = {
-              ir(it.y)
-              alcance.launch {
-                delay(500)
-                burbuja = null
-              }
-            })
-          },
-        verticalArrangement = Arrangement.SpaceEvenly,
-        horizontalAlignment = Alignment.CenterHorizontally,
-      ) {
-        letras.forEach { l -> Text(l, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-      }
-      burbuja?.let { l ->
-        Box(
-          Modifier.align(Alignment.Center).size(72.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest),
-          contentAlignment = Alignment.Center,
-        ) {
-          Text(l, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
-        }
-      }
-    }
-  }
-}
+private fun ListaConLetras(canciones: List<Cancion>, origen: String, margen: PaddingValues) =
+  ConLetras(canciones, margen) { estadoLista, hayLetras -> ListaDeCanciones(canciones, origen, margen, estadoLista, conLetras = hayLetras) }
