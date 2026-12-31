@@ -116,7 +116,7 @@ class Motor(private val abrirSalida: () -> Salida, private val avisar: (Aviso) -
         salida = abrirSalida()
       } catch (_: SinSonido) {
         sonando = false
-        avisar(Aviso.SinParlantes)
+        avisar(SIN_PARLANTES)
         return
       }
     }
@@ -147,7 +147,7 @@ class Motor(private val abrirSalida: () -> Salida, private val avisar: (Aviso) -
         if (salida == null) break
       }
     }
-    if (sonando) avisar(Aviso.SinParlantes)
+    if (sonando) avisar(SIN_PARLANTES)
     sonando = false
   }
 
@@ -194,12 +194,13 @@ class Motor(private val abrirSalida: () -> Salida, private val avisar: (Aviso) -
     hilo.join(1_000)
   }
 
-  private companion object {
-    const val MIRAR_CADA_MS = 50L
+  internal companion object {
+    val SIN_PARLANTES = Aviso.SinParlantes("No encontré parlantes ni audífonos en este computador.")
+    private const val MIRAR_CADA_MS = 50L
 
     /** Lo que tiene que haber llegado para leer sin esperar, y para volver a sonar (unos 8 segundos). */
-    const val PARA_LEER = 64 * 1024
-    const val PARA_SEGUIR = 128 * 1024
+    private const val PARA_LEER = 64 * 1024
+    private const val PARA_SEGUIR = 128 * 1024
   }
 }
 

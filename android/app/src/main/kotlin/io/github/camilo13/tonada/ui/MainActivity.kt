@@ -34,7 +34,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -53,7 +52,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -748,7 +746,7 @@ private fun MiniReproductor(controlador: MediaController?, estado: Estado, sonan
   val acciones = LocalAcciones.current
   Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
     Column {
-      Avance(controlador, estado)
+      AvanceDelMini(estado.idActual, estado.sonando, estado.duracionMs) { controlador?.currentPosition ?: 0 }
       Row(
         Modifier.fillMaxWidth().padding(end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -786,7 +784,7 @@ private fun MiniReproductor(controlador: MediaController?, estado: Estado, sonan
         } else {
           val actual = (sonando as? Sonando.Tuya)?.cancion
           val favorita = actual?.favorita == true
-          Boton(
+          BotonDelMini(
             if (favorita) Iconos.corazonLleno else Iconos.corazon,
             if (favorita) "Quitar de Me gusta" else "Me gusta",
             activo = favorita,
@@ -795,15 +793,15 @@ private fun MiniReproductor(controlador: MediaController?, estado: Estado, sonan
             actual?.let(acciones::alternarFavorita)
           }
         }
-        Boton(Iconos.anterior, "Anterior", habilitado = listo && estado.hayCola) { acciones.anterior() }
+        BotonDelMini(Iconos.anterior, "Anterior", habilitado = listo && estado.hayCola) { acciones.anterior() }
         FilledIconButton(
           enabled = listo,
           onClick = { acciones.playPausa(estado.quiereSonar, estado.hayCola) },
         ) {
-          IconoPlayPausa(estado, 24.dp, pausa = "Pausa")
+          IconoPlayPausa(estado.quiereSonar, estado.cargando, 24.dp, pausa = "Pausa")
         }
-        Boton(Iconos.siguiente, "Siguiente", habilitado = listo && estado.hayCola) { acciones.siguiente() }
-        Boton(
+        BotonDelMini(Iconos.siguiente, "Siguiente", habilitado = listo && estado.hayCola) { acciones.siguiente() }
+        BotonDelMini(
           iconoDe(estado.modo),
           "Modo: ${estado.modo.nombre}",
           activo = estado.modo != Modo.EN_ORDEN,
@@ -816,49 +814,3 @@ private fun MiniReproductor(controlador: MediaController?, estado: Estado, sonan
   }
 }
 
-/** La rayita de avance. Solo se actualiza mientras suena y se ve la pantalla. */
-@Composable
-private fun Avance(controlador: MediaController?, estado: Estado) {
-  var avance by remember { mutableFloatStateOf(0f) }
-  LaunchedEffect(controlador, estado.idActual, estado.sonando, estado.duracionMs) {
-    while (true) {
-      val c = controlador
-      avance =
-        if (c == null || estado.duracionMs <= 0) 0f else (c.currentPosition.toFloat() / estado.duracionMs).coerceIn(0f, 1f)
-      if (!estado.sonando) break
-      delay(500)
-    }
-  }
-  LinearProgressIndicator(
-    progress = { avance },
-    modifier = Modifier.fillMaxWidth(),
-    trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    drawStopIndicator = {},
-    gapSize = 0.dp,
-  )
-}
-
-@Composable
-private fun Boton(
-  icono: ImageVector,
-  descripcion: String,
-  activo: Boolean = false,
-  habilitado: Boolean = true,
-  alTocar: () -> Unit,
-) {
-  IconButton(onClick = alTocar, enabled = habilitado) {
-    Icon(
-      icono,
-      descripcion,
-      tint = if (activo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-  }
-}
-
-private fun iconoDe(m: Modo) =
-  when (m) {
-    Modo.EN_ORDEN -> Iconos.cola
-    Modo.ALEATORIO -> Iconos.aleatorio
-    Modo.REPETIR_TODO -> Iconos.repetir
-    Modo.REPETIR_UNA -> Iconos.repetirUna
-  }

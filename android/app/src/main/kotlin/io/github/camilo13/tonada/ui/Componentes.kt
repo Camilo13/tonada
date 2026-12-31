@@ -1,21 +1,14 @@
 package io.github.camilo13.tonada.ui
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
@@ -26,83 +19,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.camilo13.tonada.contenedor
 import io.github.camilo13.tonada.cuenta.EnElMenu
 import io.github.camilo13.tonada.cuenta.enElMenu
 import io.github.camilo13.tonada.datos.Cancion
-import io.github.camilo13.tonada.reglas.formatoTiempo
 
-/**
- * Una canción en una lista: carátula, nombre, ♥, artista y duración, y el menú ⋮. Tocarla la
- * pone a sonar; dejarla apretada abre el menú, igual que el ⋮.
- */
-@OptIn(ExperimentalFoundationApi::class)
+/** [FilaDeCancion] con lo de esta app. [enLista]: si está en una lista de la persona, su menú trae «Quitar de esta lista». */
 @Composable
-fun FilaCancion(
-  c: Cancion,
-  suena: Boolean,
-  alTocar: () -> Unit,
-  numero: Int? = null,
-  conPortada: Boolean = true,
-  margenDerecho: Dp = 4.dp,
-  /** Si está en una lista de la persona: su menú trae «Quitar de esta lista». */
-  enLista: String? = null,
-) {
+fun FilaCancion(c: Cancion, suena: Boolean, alTocar: () -> Unit, numero: Int? = null, conPortada: Boolean = true, margenDerecho: Dp = 4.dp, enLista: String? = null) {
   val acciones = LocalAcciones.current
-  Row(
-    Modifier.fillMaxWidth()
-      .combinedClickable(onClick = alTocar, onLongClick = { acciones.abrirMenu(c, enLista) }, onLongClickLabel = "Más opciones")
-      .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = margenDerecho),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    if (numero != null) {
-      Text(
-        numero.toString(),
-        Modifier.width(32.dp),
-        textAlign = TextAlign.Center,
-        color = if (suena) colorAcentoTexto else MaterialTheme.colorScheme.outline,
-      )
-      Spacer(Modifier.width(8.dp))
-    }
-    if (conPortada) {
-      Portada(c, Modifier.size(50.dp))
-      Spacer(Modifier.width(12.dp))
-    }
-    Column(Modifier.weight(1f)) {
-      Text(
-        c.titulo,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        fontWeight = FontWeight.SemiBold,
-        color = if (suena) colorAcentoTexto else MaterialTheme.colorScheme.onSurface,
-      )
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        if (c.favorita) {
-          Icon(Iconos.corazonLleno, "Me gusta", Modifier.size(13.dp), tint = MaterialTheme.colorScheme.primary)
-          Spacer(Modifier.width(4.dp))
-        }
-        Text(
-          "${c.artista} · ${formatoTiempo(c.duracionMs)}",
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
-    }
-    IconButton(onClick = { acciones.abrirMenu(c, enLista) }) {
-      Icon(Iconos.mas, "Más opciones", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-  }
+  FilaDeCancion(c, suena, alTocar, { acciones.abrirMenu(c, enLista) }, numero, margenDerecho, if (conPortada) ({ Portada(c, it) }) else null)
 }
 
 /** Lo que se puede hacer con una canción. [enLista]: la lista de la persona desde donde se abrió. */
@@ -161,61 +93,5 @@ fun MenuCancion(c: Cancion, enLista: String?, cerrar: () -> Unit) {
 fun ArteDeLista(canciones: List<Cancion>, modifier: Modifier = Modifier, redondeo: Int = 6) {
   val primera = canciones.firstOrNull()
   if (primera != null) Portada(primera, modifier, RoundedCornerShape(redondeo.dp)) else CuadroTonal(Iconos.lista, modifier, redondeo)
-}
-
-/** El botón de mezclar, prendido si el aleatorio está prendido. */
-@Composable
-fun BotonMezclar(canciones: List<Cancion>, origen: String, aleatorio: Boolean, descripcion: String = "Reproducir en orden aleatorio") {
-  val acciones = LocalAcciones.current
-  IconButton(onClick = { acciones.mezclar(canciones, origen) }, enabled = canciones.isNotEmpty(), modifier = Modifier.size(52.dp)) {
-    Icon(
-      Iconos.aleatorio,
-      descripcion,
-      Modifier.size(30.dp),
-      tint = if (aleatorio) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-  }
-}
-
-/** Encima de Canciones y Recientes: cuántas son y los botones de mezclar y reproducir todas. */
-@Composable
-fun BarraTodas(canciones: List<Cancion>, origen: String, aleatorio: Boolean) {
-  val acciones = LocalAcciones.current
-  Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-    Text(resumen(canciones), color = MaterialTheme.colorScheme.outline, modifier = Modifier.weight(1f))
-    BotonMezclar(canciones, origen, aleatorio, "Reproducir todas en orden aleatorio")
-    Spacer(Modifier.width(8.dp))
-    BotonPlay({ acciones.reproducir(canciones, 0, origen) }, canciones.isNotEmpty(), "Reproducir todas")
-  }
-}
-
-/**
- * La cabecera de un artista, álbum, carpeta o lista: la carátula grande, qué es, el nombre,
- * cuántas canciones y los botones de mezclar y reproducir.
- */
-@Composable
-fun CabeceraColeccion(
-  tipo: String,
-  titulo: String,
-  sub: String?,
-  canciones: List<Cancion>,
-  origen: String,
-  aleatorio: Boolean,
-  arte: @Composable (Modifier) -> Unit,
-) {
-  val acciones = LocalAcciones.current
-  Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-    arte(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 250.dp).fillMaxWidth(0.64f).aspectRatio(1f).shadow(16.dp, RoundedCornerShape(8.dp)))
-    Spacer(Modifier.height(20.dp))
-    Text(tipo, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(titulo, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 32.sp)
-    if (sub != null) Text(sub, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-      Spacer(Modifier.weight(1f))
-      BotonMezclar(canciones, origen, aleatorio)
-      Spacer(Modifier.width(8.dp))
-      BotonPlay({ acciones.reproducir(canciones, 0, origen) }, canciones.isNotEmpty(), "Reproducir $titulo")
-    }
-  }
 }
 

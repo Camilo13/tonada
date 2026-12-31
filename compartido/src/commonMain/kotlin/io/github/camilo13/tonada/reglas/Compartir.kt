@@ -124,16 +124,16 @@ const val SIN_PERMISO_PARA_GUARDAR = "Para guardar lo que compartes, Tonada nece
 
 /**
  * Si llegó uno solo se dice qué pasó con él,
- * con su nombre; si llegaron varios, un resumen.
+ * con su nombre; si llegaron varios, un resumen. [aparato], como se le dice en cada app.
  */
-fun avisoDeLlegada(llegadas: List<Llegada>): AvisoDeLlegada {
+fun avisoDeLlegada(llegadas: List<Llegada>, aparato: String = "celular"): AvisoDeLlegada {
   llegadas.singleOrNull()?.let { una ->
     return when (una) {
       is Llegada.Nueva -> AvisoDeLlegada("Agregada a tu música: «${una.titulo}»", 12_000, escuchar = true)
       is Llegada.YaEstaba -> AvisoDeLlegada("«${una.titulo}» ya estaba en tu música", 12_000, escuchar = true)
-      Llegada.NoSeReproduce -> AvisoDeLlegada("Ese audio no se puede reproducir en este celular.", 12_000)
+      Llegada.NoSeReproduce -> AvisoDeLlegada("Ese audio no se puede reproducir en este $aparato.", 12_000)
       Llegada.NoEsAudio -> AvisoDeLlegada("Eso que compartiste no es un audio.", 8_000)
-      Llegada.SinEspacio -> AvisoDeLlegada(NO_HAY_ESPACIO, 8_000)
+      Llegada.SinEspacio -> AvisoDeLlegada(NO_HAY_ESPACIO.replace("celular", aparato), 8_000)
       Llegada.NoLlego -> AvisoDeLlegada(NO_LLEGO_NADA, 10_000)
     }
   }
@@ -152,7 +152,7 @@ fun avisoDeLlegada(llegadas: List<Llegada>): AvisoDeLlegada {
     if (sinEspacio > 0) add(if (sinEspacio == 1) "1 no cupo" else "$sinEspacio no cupieron")
     if (noLlegaron > 0) add(if (noLlegaron == 1) "1 no llegó" else "$noLlegaron no llegaron")
   }
-  val texto = "Listo: ${partes.joinToString(" · ")}" + if (sinEspacio > 0) ". No queda espacio en el celular." else ""
+  val texto = "Listo: ${partes.joinToString(" · ")}" + if (sinEspacio > 0) ". No queda espacio en el $aparato." else ""
   return AvisoDeLlegada(texto, if (sinEspacio > 0) 8_000 else 5_000)
 }
 

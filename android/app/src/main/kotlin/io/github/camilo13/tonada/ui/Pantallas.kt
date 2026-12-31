@@ -87,21 +87,6 @@ import io.github.camilo13.tonada.youtube.hayRed
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * Arriba de cada pestaña: el título grande y a la derecha un botón.
- * El margen de la barra del celular lo pone la pantalla, para que al bajar nada pase por debajo de la hora.
- */
-@Composable
-private fun Cabecera(titulo: String, boton: (@Composable () -> Unit)? = null) {
-  Row(
-    Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 16.dp, bottom = 12.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Text(titulo, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-    boton?.invoke()
-  }
-}
-
 // ---------- Inicio ----------
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -152,7 +137,7 @@ fun PantallaInicio(vista: Vista, sinRestriccion: Boolean, margen: PaddingValues)
   ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = margen) {
       item(key = "cabecera") {
-        Cabecera(saludo()) { IconButton(onClick = { nav.ir(Ruta.Ajustes) }) { Icon(Iconos.ajustes, "Ajustes") } }
+        CabeceraDePestana(saludo()) { IconButton(onClick = { nav.ir(Ruta.Ajustes) }) { Icon(Iconos.ajustes, "Ajustes") } }
       }
       if (!sinRestriccion) item(key = "bateria") { AvisoBateria() }
       if (!red.hayInternet) item(key = "sin-internet") { LineaSinInternet("Sin internet: aquí está lo de tu celular") }
@@ -315,7 +300,7 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
   var todasLasTuyas by rememberSaveable(consulta) { mutableStateOf(false) }
 
   LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = margen) {
-    item(key = "cabecera") { Cabecera("Buscar") }
+    item(key = "cabecera") { CabeceraDePestana("Buscar") }
     item(key = "entrada") { CampoDeBusqueda(texto, { texto = it }, "¿Qué quieres escuchar?", KeyboardActions(onSearch = { foco.clearFocus() })) }
     when {
       consulta.isEmpty() && vista.canciones.isEmpty() ->
@@ -353,7 +338,7 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
         }
       else -> {
         if (r.artistas.isNotEmpty()) {
-          item(key = "t-artistas") { Titulo("Artistas") }
+          item(key = "t-artistas") { TituloDeGrupo("Artistas") }
           items(r.artistas.take(5), key = { "a:" + it.nombre }) { a ->
             FilaEnlace(a.nombre, plural(a.canciones.size, "canción", "canciones"), { nav.ir(Ruta.Artista(a.nombre)) }, redonda = true) { Portada(a.muestra, it, CircleShape) }
           }
@@ -362,7 +347,7 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
           val origen = "Búsqueda «$consulta»"
           val canciones = r.canciones.take(100)
           val recortar = conInternet && !todasLasTuyas && canciones.size > POCAS_TUYAS
-          item(key = "t-canciones") { Titulo(if (conInternet) "En tu celular" else "Canciones") }
+          item(key = "t-canciones") { TituloDeGrupo(if (conInternet) "En tu celular" else "Canciones") }
           itemsIndexed(if (recortar) canciones.take(POCAS_TUYAS) else canciones, key = { _, c -> "c:" + c.id }) { i, c ->
             FilaCancion(
               c,
@@ -380,13 +365,13 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
           }
         }
         if (r.albumes.isNotEmpty()) {
-          item(key = "t-albumes") { Titulo("Álbumes") }
+          item(key = "t-albumes") { TituloDeGrupo("Álbumes") }
           items(r.albumes.take(5), key = { "l:" + it.nombre }) { a ->
             FilaEnlace(a.nombre, a.artista, { nav.ir(Ruta.Album(a.nombre)) }) { Portada(a.muestra, it) }
           }
         }
         if (r.listas.isNotEmpty()) {
-          item(key = "t-listas") { Titulo("Listas") }
+          item(key = "t-listas") { TituloDeGrupo("Listas") }
           items(r.listas, key = { "p:" + it.lista.id }) { l ->
             FilaEnlace(l.lista.nombre, plural(l.canciones.size, "canción", "canciones"), { nav.ir(Ruta.Lista(l.lista.id)) }) { ArteDeLista(l.canciones, it) }
           }
@@ -460,11 +445,6 @@ private fun escucharDeInternet(acciones: Acciones, filas: List<FilaDeInternet>, 
 /** Con «En internet» abajo, las de tu celular que se ven antes de «Ver las N». */
 private const val POCAS_TUYAS = 6
 
-@Composable
-private fun Titulo(texto: String) {
-  Text(texto, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 8.dp))
-}
-
 // ---------- Biblioteca ----------
 
 @Composable
@@ -474,7 +454,7 @@ fun PantallaBiblioteca(vista: Vista, margen: PaddingValues) {
   val nav = acciones.navegador
   val pestana = nav.pestanaBiblioteca
   Column(Modifier.fillMaxSize().statusBarsPadding()) {
-    Cabecera("Biblioteca")
+    CabeceraDePestana("Biblioteca")
     Row(
       Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
       horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -562,7 +542,7 @@ private fun ListaDeCanciones(
   val acciones = LocalAcciones.current
   val estado = LocalEstado.current
   LazyColumn(Modifier.fillMaxSize(), state = estadoLista, contentPadding = margen) {
-    item(key = "barra") { BarraTodas(canciones, origen, estado.aleatorio && estado.origen == origen) }
+    item(key = "barra") { BarraTodas(canciones, estado.aleatorio && estado.origen == origen, { acciones.mezclar(canciones, origen) }) { acciones.reproducir(canciones, 0, origen) } }
     if (canciones.isEmpty()) item(key = "vacio") { Vacio(Iconos.nota, "Todavía no hay canciones") }
     itemsIndexed(canciones, key = { _, c -> c.id }) { i, c ->
       FilaCancion(c, suena = c.id == estado.idActual, alTocar = { acciones.reproducir(canciones, i, origen) }, margenDerecho = if (conLetras) 26.dp else 4.dp)
