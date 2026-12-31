@@ -1,12 +1,19 @@
-<p align="center"><img src="icons/portada.png" alt="Tonada: tu música sin internet, sin cuentas y sin publicidad" width="720"></p>
+<p align="center"><img src="icons/portada.png" alt="Tonada: tu música, también sin internet y sin publicidad" width="720"></p>
 
-Tonada es una app de música para Android: suena sin internet, sin cuentas, sin claves y sin
-publicidad. Pone las canciones que ya tienes en el celular y, cuando hay señal, te ayuda a
-encontrar y guardar más. Ninguna canción tuya sale del celular.
+Tonada es una app de música para Android, Linux, Windows y iPhone: suena sin internet, sin
+publicidad y sin tener que crear una cuenta. Pone las canciones que ya tienes y, cuando hay señal,
+te ayuda a encontrar y guardar más. Sin cuenta, ninguna canción tuya sale del aparato.
+
+| | Cómo va | Descargarla |
+| --- | --- | --- |
+| **Android** 8 o más nuevo | Lista | [Tonada.apk](https://github.com/Camilo13/tonada/releases/latest/download/Tonada.apk) |
+| **Linux** de 64 bits | Lista | [Tonada-Linux.tar.gz](https://github.com/Camilo13/tonada/releases/latest/download/Tonada-Linux.tar.gz) |
+| **Windows** 10 u 11 | En prueba: pasó las pruebas automáticas, pero nadie la ha usado | [Tonada-Windows.msi](https://github.com/Camilo13/tonada/releases/latest/download/Tonada-Windows.msi) |
+| **iPhone** con iOS 15 o más nuevo | En prueba, sin buscar en internet | [La guía](iphone/LEEME.md#instalarla) |
 
 **Página:** https://camilo13.github.io/tonada/ (para descargarla).
 
-## Qué hace
+## Qué hace en Android
 
 - **Suena sin señal.** Las canciones de WhatsApp, Bluetooth, Snaptube, Descargas o la tarjeta
   aparecen solas, sin copiarlas. Sigue sonando con la pantalla apagada, con los controles en la
@@ -32,7 +39,11 @@ encontrar y guardar más. Ninguna canción tuya sale del celular.
 - **Modo sol** (colores claros de alto contraste para el aire libre), letra más grande y el
   color que quieras: azul, naranja, verde, morado, rosa o turquesa.
 
-## Instalarla
+Lo de cada una de las otras está en [pc/LEEME.md](pc/LEEME.md) y en [iphone/LEEME.md](iphone/LEEME.md). Con
+una cuenta de Google la música es la misma en todos los aparatos: [CUENTA.md](CUENTA.md) explica cómo, y por
+qué por ahora solo le abre a quien hizo Tonada.
+
+## Instalarla en Android
 
 1. En el celular, descarga
    **[Tonada.apk](https://github.com/Camilo13/tonada/releases/latest/download/Tonada.apk)**
@@ -45,6 +56,14 @@ encontrar y guardar más. Ninguna canción tuya sale del celular.
 Cuando sale una versión nueva, Tonada la baja sola con Wi-Fi y avisa: basta tocar *Instalar*
 (Android pregunta antes). Si tenías la Tonada de antes (la 1.x, que abría la página dentro de
 Chrome), la nueva se instala encima como una actualización.
+
+## Instalarla en el computador
+
+- **Linux:** descomprime `Tonada-Linux.tar.gz`, abre la carpeta en la terminal y escribe
+  `./instalar.sh`. Queda en el menú, sin contraseña. Para quitarla, `./instalar.sh quitar`: la música no
+  se borra.
+- **Windows:** abre `Tonada-Windows.msi`. Como no está firmada (el certificado se paga), Windows
+  avisa que no la conoce: *Más información → Ejecutar de todas formas*.
 
 ## Cuidado
 
@@ -71,14 +90,14 @@ versión nueva, no por cada cambio.
    deja listas sus notas en `android/notas.md` y crea una etiqueta con el número:
 
    ```bash
-   git tag v2.9 && git push --tags
+   git tag v3.0 && git push --tags
    ```
 
-   GitHub Actions (`.github/workflows/apk.yml`) la prueba, la construye, la firma y la publica en
-   *Releases* como `Tonada.apk`. El enlace de descarga siempre apunta a la última, y la app le
-   avisa a quien la tenga.
+   GitHub Actions (`.github/workflows/apk.yml`) las prueba, las construye y las publica juntas en
+   *Releases*; la de iPhone llega de última, porque necesita un Mac. Los enlaces de descarga siempre
+   apuntan a la última, y la app le avisa a quien la tenga.
 2. **La página** (`index.html`, `pagina.css`, `pagina.js` y las capturas de `capturas/`) es para descargarla:
-   no guarda nada en el celular. Al llegar a `main`, GitHub Pages la publica en un par de minutos.
+   no guarda nada en el aparato. Al llegar a `main`, GitHub Pages la publica en un par de minutos.
    El `sw.js` de la raíz solo limpia lo que dejó en los celulares la versión web que hubo hasta
    la 1.4.5, y se quita solo.
 
@@ -100,8 +119,8 @@ Y abre `http://localhost:8090` en el navegador.
 | --- | --- |
 | `ARQUITECTURA.md` | Cómo se está armando Tonada para Android, PC y iPhone, y sus reglas |
 | `compartido/` | Lo que se escribe una sola vez para todos los aparatos |
-| `pc/` | La app de Linux y Windows, en desarrollo; se explica en `pc/LEEME.md` |
-| `iphone/` | La app de iPhone, en desarrollo; se explica en `iphone/LEEME.md` |
+| `pc/` | La app de Linux y Windows; se explica en `pc/LEEME.md` |
+| `iphone/` | La app de iPhone; se explica en `iphone/LEEME.md` |
 | `android/` | La app (Kotlin + Jetpack Compose); se explica en `android/LEEME.md` |
 | `index.html`, `pagina.css`, `pagina.js` | La página para descargarla, sin librerías ni servicios de afuera (`pagina.js` solo cambia la captura del celular mientras se lee) |
 | `capturas/` | Las capturas de la app que muestra la página (con canciones de muestra) |

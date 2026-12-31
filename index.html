@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0f1115">
   <meta name="color-scheme" content="dark light">
-  <meta name="description" content="Tonada: app de música para Android. Suena sin internet, sin cuentas y sin publicidad; con internet, busca y guarda más.">
+  <meta name="description" content="Tonada: app de música para Android, Linux, Windows y iPhone. Suena sin internet y sin publicidad; con internet, busca y guarda más.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
-  <meta property="og:title" content="Tonada: tu música en el celular">
-  <meta property="og:description" content="App de música para Android. Suena sin internet, sin cuentas y sin publicidad.">
+  <meta property="og:title" content="Tonada: tu música en el celular y en el computador">
+  <meta property="og:description" content="App de música para Android, Linux, Windows y iPhone. Suena sin internet y sin publicidad.">
   <meta property="og:image" content="https://camilo13.github.io/tonada/icons/portada.png">
-  <title>Tonada: tu música en el celular, para Android</title>
+  <title>Tonada: tu música en el celular y en el computador</title>
   <link rel="icon" href="icons/favicon.png" type="image/png" sizes="64x64">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="pagina.css">
@@ -40,12 +40,13 @@
         </svg>
         <svg class="nombre" viewBox="0 -750 3400 770" role="img" aria-label="Tonada"><path d="M221 0H391V-542H607V-694H7V-542H221ZM892 10C1056 10 1166 -96 1166 -254C1166 -403 1066 -500 910 -500C745 -500 635 -394 635 -235C635 -87 735 10 892 10ZM903 -134C845 -134 811 -176 811 -246C811 -315 843 -356 898 -356C956 -356 990 -313 990 -240C990 -173 958 -134 903 -134ZM1561 0H1734V-284C1734 -418 1669 -496 1558 -496C1488 -496 1427 -465 1387 -408L1406 -305C1431 -332 1459 -346 1493 -346C1540 -346 1561 -320 1561 -265ZM1249 0H1422V-376L1374 -490H1249ZM2147 0H2272V-272C2272 -420 2190 -500 2030 -500C1954 -500 1874 -482 1812 -452L1852 -335C1903 -353 1950 -362 1993 -362C2063 -362 2103 -338 2103 -292V-129ZM1979 10C2078 10 2146 -41 2179 -145L2126 -168C2108 -138 2075 -119 2039 -119C2004 -119 1980 -137 1980 -163C1980 -197 2022 -210 2134 -210V-296C1908 -296 1806 -247 1806 -138C1806 -49 1873 10 1979 10ZM2551 10C2622 10 2680 -25 2716 -85L2687 -179C2670 -151 2641 -134 2606 -134C2552 -134 2520 -176 2520 -248C2520 -316 2551 -356 2604 -356C2640 -356 2671 -338 2688 -308L2724 -416C2693 -472 2641 -500 2573 -500C2436 -500 2344 -397 2344 -241C2344 -89 2431 10 2551 10ZM2739 0H2845V-739H2679V-120ZM3269 0H3394V-272C3394 -420 3312 -500 3152 -500C3076 -500 2996 -482 2934 -452L2974 -335C3025 -353 3072 -362 3115 -362C3185 -362 3225 -338 3225 -292V-129ZM3101 10C3200 10 3268 -41 3301 -145L3248 -168C3230 -138 3197 -119 3161 -119C3126 -119 3102 -137 3102 -163C3102 -197 3144 -210 3256 -210V-296C3030 -296 2928 -247 2928 -138C2928 -49 2995 10 3101 10Z"/></svg>
         <h1 id="titulo">Tu música suena aunque no haya señal.</h1>
-        <p class="entrada">Tonada es una app de música para Android. Pone las canciones que ya tienes en el celular, con o sin internet, y cuando hay señal te ayuda a encontrar y guardar más.</p>
+        <p class="entrada">Tonada es una app de música para el celular y el computador. Pone las canciones que ya tienes, con o sin internet, y cuando hay señal te ayuda a encontrar y guardar más.</p>
         <a class="boton" href="https://github.com/Camilo13/tonada/releases/latest/download/Tonada.apk" rel="noopener">
           <svg class="ico" aria-hidden="true"><use href="#i-descargar"/></svg>
           Descargar Tonada para Android
         </a>
-        <p class="letra-chica">Gratis, sin cuentas y sin publicidad. Pesa unos 4 MB y sirve en Android 8 o más nuevo.</p>
+        <a class="enlace" href="#descargar">Para Linux, Windows y iPhone</a>
+        <p class="letra-chica">Gratis, sin publicidad y sin tener que crear una cuenta. Pesa unos 4 MB y sirve en Android 8 o más nuevo.</p>
       </div>
       <div class="celular celular-portada">
         <img class="pantalla" src="capturas/reproductor.webp" alt="El reproductor de Tonada en pausa: «Volver, Volver», de Vicente Fernández, con su carátula, el ♥ marcado, la barra en 0:45, los botones, Apagar y Cola." width="600" height="1259" decoding="async" fetchpriority="high">
@@ -104,26 +105,91 @@
         <li>
           <span class="insignia"><svg class="ico" aria-hidden="true"><use href="#i-escudo"/></svg></span>
           <div>
-            <h3>Lo tuyo se queda en tu celular</h3>
-            <p>Sin cuentas ni claves. Tus canciones y tus listas no salen del celular: para buscar, solo se manda el nombre de lo que buscas.</p>
+            <h3>Lo tuyo es tuyo</h3>
+            <p>Tonada funciona sin cuenta, y así tus canciones y tus listas no salen del aparato: para buscar, solo se manda el nombre de lo que buscas.</p>
           </div>
         </li>
         </ul>
       </div>
     </section>
 
-    <section class="noche instalarla" aria-labelledby="instalarla">
-      <div class="instalar">
-        <h2 id="instalarla">Así se instala</h2>
-        <ol class="pasos">
-          <li><p><strong>Descárgala en el celular.</strong> Toca «Descargar Tonada para Android» y llega como Tonada.apk.</p></li>
-          <li><p><strong>Ábrela y toca Instalar.</strong> Si Android pregunta, deja instalar apps desde Chrome o desde Archivos, solo esa vez. Como no viene de Play Store, Play Protect puede decir que no la conoce: toca Más detalles y después Instalar de todas formas.</p></li>
-          <li><p><strong>Dale permiso de Música y audio.</strong> Así aparecen las canciones que ya tienes. Cuando sale una versión nueva, Tonada la baja sola con Wi-Fi y te avisa para que la instales.</p></li>
-        </ol>
-        <a class="boton" href="https://github.com/Camilo13/tonada/releases/latest/download/Tonada.apk" rel="noopener">
-          <svg class="ico" aria-hidden="true"><use href="#i-descargar"/></svg>
-          Descargar Tonada para Android
-        </a>
+    <section class="noche computador" aria-labelledby="en-el-computador">
+      <div class="ancho">
+        <div class="computador-texto">
+          <h2 class="titulo-seccion" id="en-el-computador">También en el computador</h2>
+          <p>La misma Tonada, con una ventana hecha para la pantalla grande. Muestra la música de tu carpeta, por canciones, artistas, álbumes y listas. Busca y guarda igual que en el celular, y responde a las teclas de música.</p>
+        </div>
+        <div class="ventana"><img src="capturas/pc.webp" alt="Tonada en el computador: a un lado Inicio, Buscar, Canciones, Artistas, Álbumes, Carpetas, Me gusta y dos listas; al centro las canciones, y abajo los botones, la barra y el volumen." width="1600" height="1000" decoding="async" loading="lazy"></div>
+      </div>
+    </section>
+
+    <section class="noche instalarla" aria-labelledby="descargar">
+      <div class="ancho">
+        <h2 class="titulo-seccion" id="descargar">Descárgala</h2>
+        <p class="bajo-titulo">«Lista» es que ya se probó en un aparato de verdad. «En prueba» es que pasó las pruebas automáticas, pero todavía nadie la ha usado.</p>
+        <div class="aparatos">
+        <article class="aparato" aria-labelledby="android">
+          <div class="aparato-titulo">
+            <h3 id="android">Android</h3>
+            <span class="estado">Lista</span>
+          </div>
+          <p class="sirve">Android 8 o más nuevo. Pesa unos 4 MB.</p>
+          <a class="boton" href="https://github.com/Camilo13/tonada/releases/latest/download/Tonada.apk" rel="noopener">
+            <svg class="ico" aria-hidden="true"><use href="#i-descargar"/></svg>
+            Descargar para Android
+          </a>
+          <ol class="pasos">
+            <li><p><strong>Descárgala en el celular.</strong> Llega como Tonada.apk.</p></li>
+            <li><p><strong>Ábrela y toca Instalar.</strong> Si Android pregunta, deja instalar apps desde Chrome o desde Archivos, solo esa vez. Como no viene de Play Store, Play Protect puede decir que no la conoce: toca Más detalles y después Instalar de todas formas.</p></li>
+            <li><p><strong>Dale permiso de Música y audio.</strong> Así aparecen las canciones que ya tienes. Cuando sale una versión nueva, Tonada la baja sola con Wi-Fi y te avisa.</p></li>
+          </ol>
+        </article>
+        <article class="aparato" aria-labelledby="linux">
+          <div class="aparato-titulo">
+            <h3 id="linux">Linux</h3>
+            <span class="estado">Lista</span>
+          </div>
+          <p class="sirve">Computadores de 64 bits. Pesa unos 100 MB.</p>
+          <a class="boton" href="https://github.com/Camilo13/tonada/releases/latest/download/Tonada-Linux.tar.gz" rel="noopener">
+            <svg class="ico" aria-hidden="true"><use href="#i-descargar"/></svg>
+            Descargar para Linux
+          </a>
+          <ol class="pasos">
+            <li><p><strong>Descomprímela.</strong> Queda una carpeta que se llama tonada.</p></li>
+            <li><p><strong>Ábrela en la terminal y escribe <code>./instalar.sh</code>.</strong> No pide contraseña ni toca el sistema.</p></li>
+            <li><p><strong>Búscala en el menú de aplicaciones.</strong> Para quitarla, <code>./instalar.sh quitar</code>: tu música no se borra.</p></li>
+          </ol>
+        </article>
+        <article class="aparato" aria-labelledby="windows">
+          <div class="aparato-titulo">
+            <h3 id="windows">Windows</h3>
+            <span class="estado en-prueba">En prueba</span>
+          </div>
+          <p class="sirve">Windows 10 u 11, de 64 bits. Pesa unos 100 MB.</p>
+          <a class="boton" href="https://github.com/Camilo13/tonada/releases/latest/download/Tonada-Windows.msi" rel="noopener">
+            <svg class="ico" aria-hidden="true"><use href="#i-descargar"/></svg>
+            Descargar para Windows
+          </a>
+          <ol class="pasos">
+            <li><p><strong>Abre Tonada-Windows.msi.</strong> Windows va a avisar que no la conoce, porque el certificado para que no lo haga se paga: toca Más información y después Ejecutar de todas formas.</p></li>
+            <li><p><strong>Ábrela desde el menú Inicio.</strong> Si algo no funciona, cuéntalo en <a href="https://github.com/Camilo13/tonada/issues" rel="noopener">GitHub</a>.</p></li>
+          </ol>
+        </article>
+        <article class="aparato" aria-labelledby="iphone">
+          <div class="aparato-titulo">
+            <h3 id="iphone">iPhone</h3>
+            <span class="estado en-prueba">En prueba</span>
+          </div>
+          <p class="sirve">iOS 15 o más nuevo. Pone tu música sin internet; buscar y guardar de internet todavía no está.</p>
+          <a class="boton" href="https://github.com/Camilo13/tonada/blob/main/iphone/LEEME.md#instalarla" rel="noopener">
+            Ver la guía para iPhone
+          </a>
+          <ol class="pasos">
+            <li><p><strong>Se instala con un computador.</strong> Apple solo deja instalar apps de su tienda, y publicar ahí se paga cada año. El camino gratis es firmarla con tu Apple ID, y la guía lo explica.</p></li>
+            <li><p><strong>Se renueva cada 7 días.</strong> Es el límite de Apple para esa firma. Si se pasa, Tonada no abre hasta renovarla, y tu música sigue ahí.</p></li>
+          </ol>
+        </article>
+        </div>
       </div>
     </section>
 
@@ -133,7 +199,8 @@
         <ul class="saber">
           <li>YouTube no permite bajar sus videos: guarda solo lo que tengas derecho a guardar. Si YouTube cambia algo por dentro, bajar deja de funcionar hasta que salga una versión nueva de Tonada.</li>
           <li>De Spotify no se baja nada. Tonada lee el nombre, el artista y la duración de lo que compartes y busca la misma canción en YouTube Music.</li>
-          <li>Si tenías la Tonada de antes (la 1.x), la nueva se instala encima como una actualización.</li>
+          <li>Tonada puede guardar tu música en tu Google Drive para que aparezca en todos tus aparatos. Por ahora esa cuenta solo le abre a quien hizo la app; todo lo demás funciona sin ella.</li>
+          <li>Si ya tenías Tonada en el celular, la nueva se instala encima como una actualización: tus canciones, tus listas y tus ♥ se quedan.</li>
           <li>Las canciones de las capturas son de muestra: Tonada no trae música, pone la tuya.</li>
         </ul>
       </div>
