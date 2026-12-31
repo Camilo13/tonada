@@ -59,19 +59,18 @@ final class TonadaPruebas: XCTestCase {
   func testEntrarConGoogleYArrepentirse() {
     XCTAssert(ver("Ajustes").waitForExistence(timeout: 60))
     ver("Ajustes").tap()
+    // Que termine de entrar la pantalla: mientras se mueve no siente los toques.
+    sleep(2)
     ver("Entrar con Google").tap()
     let cerrar = app.buttons.matching(NSPredicate(format: "label IN %@", ["Listo", "Cerrar", "OK", "Done", "Close"])).firstMatch
     XCTAssert(cerrar.waitForExistence(timeout: 20), "No abrió Safari")
     sleep(5)
     foto("8-google")
-    // Safari es otro programa y no siempre siente el primer toque: se cuenta cuántos hicieron falta.
-    var toques = 0
-    repeat {
-      cerrar.tap()
-      toques += 1
-    } while !ver("No se dio el permiso.").waitForExistence(timeout: 8) && cerrar.exists && toques < 4
-    print("Toques para cerrar Safari: \(toques)")
-    XCTAssert(ver("No se dio el permiso.").exists, "Safari no se cerró con \(toques) toques")
+    // Por el punto de la pantalla, como un dedo: a Safari a pantalla completa, que es otro programa, no le llega cerrar.tap()
+    // en iOS 26. Le pasa igual a una app vacía de Apple.
+    let x = cerrar.frame
+    app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x.midX, dy: x.midY)).tap()
+    XCTAssert(ver("No se dio el permiso.").waitForExistence(timeout: 10), "No se cerró")
     XCTAssert(ver("Entrar con Google").exists)
     foto("9-se-arrepintio")
   }
