@@ -1,6 +1,6 @@
 package io.github.camilo13.tonada.iphone.audio
 
-import io.github.camilo13.tonada.pc.audio.Aviso
+import io.github.camilo13.tonada.reproductor.Aviso
 import io.github.camilo13.tonada.pc.audio.Motor
 import io.github.camilo13.tonada.pc.audio.Salida
 import io.github.camilo13.tonada.pc.audio.leerCaratula
