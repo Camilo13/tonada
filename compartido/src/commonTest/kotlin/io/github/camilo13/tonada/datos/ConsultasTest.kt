@@ -33,10 +33,15 @@ class ConsultasTest {
   }
 
   @Test
-  fun `si el sistema no sabe cuanto dura se queda lo que ya se sabia`() {
-    val a = archivo(1, "a")
-    assertTrue(fusionar(listOf(cancion("x", a)), listOf(a.copy(duracionMs = 0)), ids()).vacia)
-    assertEquals(150_000, fusionar(listOf(cancion("x", a)), listOf(a.copy(duracionMs = 150_000)), ids()).despues.single().duracionMs)
+  fun `si el sistema no pudo leer el archivo se queda lo que ya se sabia`() {
+    val a = archivo(1, "Celos", artista = "Fantasmas", album = "Caramelo", pista = 3)
+    val sinLeer = a.copy(titulo = "Celos opus", artista = ARTISTA_DESCONOCIDO, album = null, pista = null, duracionMs = 0)
+    assertTrue(fusionar(listOf(cancion("x", a)), listOf(sinLeer), ids()).vacia)
+    // Si sí lo leyó, manda lo que dice el archivo.
+    val corregida = fusionar(listOf(cancion("x", a)), listOf(a.copy(artista = "Otro", duracionMs = 150_000)), ids()).despues.single()
+    assertEquals("Otro" to 150_000L, corregida.artista to corregida.duracionMs)
+    // Y si nunca se supo nada, vale lo que se adivine del nombre.
+    assertEquals("Celos opus", fusionar(listOf(cancion("x", a.copy(duracionMs = 0))), listOf(sinLeer), ids()).despues.single().titulo)
   }
 
   @Test
