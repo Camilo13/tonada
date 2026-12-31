@@ -241,6 +241,7 @@ private fun MenuDeCancion(c: Cancion, abierto: Boolean, enLista: String?, cerrar
       null -> {}
     }
     opcion(Iconos.info, "Detalles") { v.dialogo = Dialogo.Detalles(c) }
+    opcion(Iconos.basura, "Eliminar") { v.dialogo = Dialogo.Eliminar(c) }
   }
 }
 

@@ -108,6 +108,16 @@ fun leerEtiquetas(ruta: Path): Etiquetas? =
     null
   }
 
+/** Lo que se muestra en los detalles y no se guarda en la base. [origen]: de qué video la bajó Tonada. */
+data class DeAdentro(val kbps: Long?, val origen: String?)
+
+fun leerDeAdentro(ruta: Path): DeAdentro? =
+  try {
+    AudioAbierto(ruta).use { a -> DeAdentro(listOf(a.flujo.codecpar().bit_rate(), a.formato.bit_rate()).firstOrNull { it > 0 }?.let { it / 1000 }, a.etiqueta("PURL")) }
+  } catch (_: NoEsAudio) {
+    null
+  }
+
 fun leerCaratula(ruta: Path): ByteArray? =
   try {
     AudioAbierto(ruta).use { it.caratula() }

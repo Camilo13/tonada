@@ -15,12 +15,16 @@ import io.github.camilo13.tonada.inicio.Mezcla
 import io.github.camilo13.tonada.inicio.Rincon
 import io.github.camilo13.tonada.inicio.Tuyas
 import io.github.camilo13.tonada.inicio.textoNoSeRenovo
+import io.github.camilo13.tonada.pc.ComoSeElimino
 import io.github.camilo13.tonada.pc.ParaSonar
 import io.github.camilo13.tonada.pc.TonadaPc
+import io.github.camilo13.tonada.pc.abrirEnElNavegador
 import io.github.camilo13.tonada.pc.rutaDe
 import io.github.camilo13.tonada.reglas.EnFila
 import io.github.camilo13.tonada.reglas.EnlaceDeSpotify
 import io.github.camilo13.tonada.reglas.EstadoEnInternet
+import io.github.camilo13.tonada.reglas.NO_SE_PUDO_ELIMINAR
+import io.github.camilo13.tonada.reglas.NO_SE_PUDO_RECUPERAR
 import io.github.camilo13.tonada.reglas.VIDEO_QUE_NO_SE_PUEDE
 import io.github.camilo13.tonada.reglas.avisoAgregadas
 import io.github.camilo13.tonada.reglas.enlaceDeLista
@@ -28,6 +32,7 @@ import io.github.camilo13.tonada.reglas.laTienes
 import io.github.camilo13.tonada.reglas.limpiarNombre
 import io.github.camilo13.tonada.reglas.nombreDeVideo
 import io.github.camilo13.tonada.reglas.plural
+import io.github.camilo13.tonada.reglas.textoEliminada
 import io.github.camilo13.tonada.reglas.textoNoSeBusco
 import io.github.camilo13.tonada.ui.BusquedaEnLinea
 import io.github.camilo13.tonada.ui.FilaDeInternet
@@ -67,6 +72,9 @@ sealed interface Pagina {
   data object Recientes : Pagina
 
   data object MasEscuchadas : Pagina
+
+  /** La papelera. */
+  data object Eliminadas : Pagina
 
   data object Ajustes : Pagina
 
@@ -108,6 +116,12 @@ sealed interface Dialogo {
   data class Editar(val cancion: Cancion) : Dialogo
 
   data class Detalles(val cancion: Cancion) : Dialogo
+
+  /** Buscar entre las tuyas y meterlas en la lista [id], una por una. */
+  data class AgregarCanciones(val id: String) : Dialogo
+
+  /** [sinCopia]: no cabe en la papelera, y se pregunta si se borra del todo. */
+  data class Eliminar(val cancion: Cancion, val sinCopia: Boolean = false) : Dialogo
 }
 
 /** Dónde está la ventana y lo que se puede hacer desde cualquier parte de ella. */
@@ -214,6 +228,23 @@ class EstadoDeVentana(val tonada: TonadaPc, private val alcance: CoroutineScope)
     "Quitada de la lista"
   }
 
+  /** Desde «Agregar canciones»: entra o sale de la lista, sin aviso, que ya se ve ahí mismo. */
+  fun alternarEnLista(listaId: String, c: Cancion, esta: Boolean) = hacer {
+    if (esta) tonada.biblioteca.quitarDeLista(listaId, c.id) else tonada.biblioteca.agregarALista(listaId, listOf(c.id))
+    null
+  }
+
+  fun eliminar(c: Cancion, sinCopia: Boolean) = hacer {
+    when (tonada.papelera.eliminar(c, delTodo = sinCopia)) {
+      ComoSeElimino.LISTA -> if (sinCopia) return@hacer textoEliminada(c.titulo) else decir(textoEliminada(c.titulo), "Deshacer") { recuperar(c.id, c.titulo) }
+      ComoSeElimino.SIN_ESPACIO -> dialogo = Dialogo.Eliminar(c, sinCopia = true)
+      ComoSeElimino.NO_SE_PUDO -> return@hacer NO_SE_PUDO_ELIMINAR
+    }
+    null
+  }
+
+  fun recuperar(cancionId: String, titulo: String) = hacer { if (tonada.papelera.recuperar(cancionId)) "«$titulo» volvió a tu música" else NO_SE_PUDO_RECUPERAR }
+
   fun renombrarLista(lista: Lista, nombre: String) = hacer {
     limpiarNombre(nombre)?.let { tonada.biblioteca.renombrarLista(lista.id, it) }
     null
@@ -315,6 +346,18 @@ class EstadoDeVentana(val tonada: TonadaPc, private val alcance: CoroutineScope)
           }
         }
         .also { traidas[p] = it }
+
+  fun abrirEnlace(url: String) {
+    alcance.launch(Dispatchers.IO) {
+      try {
+        abrirEnElNavegador(url)
+      } catch (_: IOException) {
+        avisar("No se pudo abrir el navegador")
+      } catch (_: UnsupportedOperationException) {
+        avisar("No se pudo abrir el navegador")
+      }
+    }
+  }
 
   /** Abre el administrador de archivos donde está la canción. */
   fun abrirCarpeta(c: Cancion) {

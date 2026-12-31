@@ -37,6 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -128,12 +129,21 @@ class TonadaPc(
       DesdeYouTube(aqui, direcciones, internet::deSpotify, spotifyEnYouTube, internet::trozo, internet::imagen, avance)
     }
 
+  /** Lo que se elimina, una semana. */
+  val papelera = Papelera(datos.resolve("papelera"), nuestra, biblioteca) { reproductor.sacar(it.id).join() }
+
   /** Lee la carpeta ahora y cada vez que cambie, y deja lista la canción donde iba. */
   @OptIn(FlowPreview::class)
   fun empezar() {
     reproductor.recuperar()
     cuenta.empezar()
     bajadas.empezar()
+    alcance.launch {
+      while (true) {
+        papelera.purgar()
+        delay(UN_DIA_MS)
+      }
+    }
     alcance.launch { biblioteca.cambios().debounce(ESPERAR_MS).collect { biblioteca.sincronizar() } }
   }
 
@@ -147,6 +157,7 @@ class TonadaPc(
 
   private companion object {
     const val ESPERAR_MS = 300L
+    const val UN_DIA_MS = 24 * 60 * 60_000L
     const val CERRAR_EN_MS = 3_000L
   }
 }
