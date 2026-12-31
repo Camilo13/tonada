@@ -1,4 +1,4 @@
-/* La página de Tonada para Android, en blanco y negro como la bienvenida de la app: arriba de
+/* La página de Tonada, en blanco y negro como la bienvenida de la app: arriba de
    noche (su tema oscuro), abajo de día (su modo sol). El único color es el de la app misma, en las
    capturas. Sin letras ni librerías de afuera: tiene que abrir con una rayita de señal. */
 
@@ -188,8 +188,15 @@ h1 {
   transform: scale(0.98);
 }
 
+.enlace {
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.25rem;
+  font-weight: 700;
+  text-underline-offset: 0.25em;
+}
+
 .letra-chica {
-  margin-top: 1rem;
+  margin-top: 0.5rem;
   max-width: 30rem;
   color: var(--tenue);
   font-size: 0.9375rem;
@@ -274,24 +281,103 @@ h3 {
   background: var(--superficie-2);
 }
 
-/* ---------- Así se instala ---------- */
+/* ---------- En el computador ---------- */
+
+.computador {
+  padding-top: 0;
+}
+
+.computador-texto {
+  max-width: 40rem;
+}
+
+.computador-texto p {
+  margin-top: 0.75rem;
+  color: var(--tenue);
+  font-size: 1.25rem;
+}
+
+/* El mismo marco negro del celular, con las esquinas de una ventana. */
+.ventana {
+  margin-top: 2.5rem;
+  padding: 0.5rem;
+  border-radius: 1.1rem;
+  background: #000;
+  box-shadow:
+    0 0 0 1px var(--raya),
+    0 2.5rem 5rem -1.5rem rgb(0 0 0 / 0.7);
+}
+
+.ventana img {
+  width: 100%;
+  height: auto;
+  border-radius: 0.7rem;
+}
+
+/* ---------- Descárgala ---------- */
 
 .instalarla {
   padding-top: 0;
 }
 
-.instalar {
-  width: min(100% - 2.5rem, 46rem);
-  margin-inline: auto;
+#descargar {
+  scroll-margin-top: 2rem;
+}
+
+.bajo-titulo {
+  margin-top: 0.75rem;
+  max-width: 40rem;
+  color: var(--tenue);
+}
+
+.aparatos {
+  margin-top: 2rem;
+  display: grid;
+  gap: 1.25rem;
+}
+
+.aparato {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   padding: 1.75rem 1.5rem 2rem;
   border-radius: 1.5rem;
   background: var(--superficie);
 }
 
-.instalar h2 {
+.aparato-titulo {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.aparato h3 {
   font-size: 1.5rem;
-  line-height: 1.2;
-  font-weight: 800;
+}
+
+/* Llena si ya está lista; solo el borde si está en prueba. */
+.estado {
+  padding: 0.15rem 0.7rem;
+  border: 1px solid var(--luz);
+  border-radius: 999px;
+  background: var(--luz);
+  color: var(--noche);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.estado.en-prueba {
+  background: none;
+  color: var(--luz);
+}
+
+.sirve {
+  margin-top: 0.5rem;
+  color: var(--tenue);
+}
+
+.aparato .boton {
+  margin-top: 1.25rem;
 }
 
 .pasos {
@@ -324,8 +410,14 @@ h3 {
   font-weight: 800;
 }
 
-.pasos strong {
+.pasos strong,
+.pasos a {
   color: var(--luz);
+}
+
+.pasos code {
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- De día (el modo sol) ---------- */
@@ -441,10 +533,6 @@ h3 {
 /* ---------- Pantallas anchas ---------- */
 
 @media (min-width: 40rem) {
-  .instalar {
-    padding: 2rem 2.5rem 2.5rem;
-  }
-
   .tambien {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -461,6 +549,20 @@ h3 {
 @media (min-width: 60rem) {
   .noche {
     padding-block: 5rem 6rem;
+  }
+
+  .computador,
+  .instalarla {
+    padding-top: 0;
+  }
+
+  .aparatos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+  }
+
+  .aparato {
+    padding: 2rem 2.25rem 2.25rem;
   }
 
   /* La bienvenida a la izquierda y el reproductor a la derecha. */

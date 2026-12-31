@@ -1,4 +1,4 @@
-// La versión web de Tonada ya no existe: solo queda la página de la app de Android. Este es el
+// La versión web de Tonada ya no existe: solo queda la página para descargar la app. Este es el
 // service worker que tenían en la raíz los celulares con la web de antes (hasta la 1.4.5). Al
 // llegar borra lo que esa web guardó, se quita solo y recarga las pestañas, que ya ven la página.
 // No toca lo de /web/ (otro service worker): quien la instaló ahí sigue con sus canciones.
