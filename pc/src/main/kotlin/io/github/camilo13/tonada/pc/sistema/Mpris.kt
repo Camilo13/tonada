@@ -1,11 +1,11 @@
 package io.github.camilo13.tonada.pc.sistema
 
-import io.github.camilo13.tonada.pc.EnLaCola
-import io.github.camilo13.tonada.pc.EstadoDelReproductor
 import io.github.camilo13.tonada.pc.TonadaPc
 import io.github.camilo13.tonada.pc.audio.leerCaratula
 import io.github.camilo13.tonada.pc.rutaDe
 import io.github.camilo13.tonada.reglas.Modo
+import io.github.camilo13.tonada.reproductor.EnLaCola
+import io.github.camilo13.tonada.reproductor.EstadoDelReproductor
 import java.io.Closeable
 import java.io.IOException
 import java.nio.file.Path

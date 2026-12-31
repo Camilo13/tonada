@@ -1,6 +1,5 @@
 package io.github.camilo13.tonada.pc.internet
 
-import io.github.camilo13.tonada.pc.ParaSonar
 import io.github.camilo13.tonada.pc.ParlantesDeMentira
 import io.github.camilo13.tonada.pc.TonadaPc
 import io.github.camilo13.tonada.pc.audio.leerCaratula
@@ -10,6 +9,8 @@ import io.github.camilo13.tonada.reglas.DeUnEnlace
 import io.github.camilo13.tonada.reglas.EnFila
 import io.github.camilo13.tonada.reglas.idDeSpotify
 import io.github.camilo13.tonada.reglas.loQueTraeElEnlace
+import io.github.camilo13.tonada.reproductor.ParaSonar
+import io.github.camilo13.tonada.reproductor.Reproductor
 import io.github.camilo13.tonada.youtube.EnInternet
 import io.github.camilo13.tonada.youtube.TipoDeBusqueda
 import java.nio.file.Files

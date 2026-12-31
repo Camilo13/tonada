@@ -3,6 +3,7 @@ package io.github.camilo13.tonada.pc.audio
 import io.github.camilo13.tonada.pc.ParlantesDeMentira
 import io.github.camilo13.tonada.pc.esperar
 import io.github.camilo13.tonada.pc.sonido
+import io.github.camilo13.tonada.reproductor.Aviso
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals

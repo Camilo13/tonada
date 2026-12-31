@@ -46,8 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.camilo13.tonada.datos.Apariencia
 import io.github.camilo13.tonada.datos.Vista
-import io.github.camilo13.tonada.pc.EnLaCola
 import io.github.camilo13.tonada.pc.TonadaPc
+import io.github.camilo13.tonada.reproductor.EnLaCola
 import io.github.camilo13.tonada.ui.Entrada
 import io.github.camilo13.tonada.ui.Iconos
 import io.github.camilo13.tonada.ui.Logo

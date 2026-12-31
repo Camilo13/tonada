@@ -1,22 +1,12 @@
 package io.github.camilo13.tonada.pc.audio
 
-import io.github.camilo13.tonada.youtube.Motivo
+import io.github.camilo13.tonada.reproductor.Aviso
 import java.io.Closeable
 import java.io.IOException
 import java.nio.file.Path
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
-
-/** Lo que cuenta el motor. [cual] es el número que devolvió [Motor.abrir]. */
-sealed interface Aviso {
-  data class Termino(val cual: Int) : Aviso
-
-  /** [motivo]: por qué no llegó, si venía de internet. null si el audio no sirve. */
-  data class NoSuena(val cual: Int, val motivo: Motivo? = null) : Aviso
-
-  data object SinParlantes : Aviso
-}
 
 /**
  * Hace sonar una canción a la vez, en su propio hilo: lee un pedazo, le pone el volumen y se lo da

@@ -51,14 +51,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.camilo13.tonada.datos.Vista
-import io.github.camilo13.tonada.pc.EnLaCola
-import io.github.camilo13.tonada.pc.EstadoDelReproductor
 import io.github.camilo13.tonada.pc.rutaDe
 import io.github.camilo13.tonada.reglas.Apagado
 import io.github.camilo13.tonada.reglas.Modo
 import io.github.camilo13.tonada.reglas.ahoraMs
 import io.github.camilo13.tonada.reglas.formatoTiempo
 import io.github.camilo13.tonada.reglas.plural
+import io.github.camilo13.tonada.reproductor.EnLaCola
+import io.github.camilo13.tonada.reproductor.EstadoDelReproductor
 import io.github.camilo13.tonada.ui.Iconos
 import io.github.camilo13.tonada.ui.colorAcentoTexto
 import kotlinx.coroutines.delay
@@ -108,7 +108,7 @@ private fun LoQueSuena(c: EnLaCola?, vista: Vista?, modifier: Modifier) {
 internal fun MeGustaOGuardar(c: EnLaCola, vista: Vista?) {
   val v = LocalVentana.current
   val tuya = c.tuya
-  if (c.suelta != null) return BotonIcono(Iconos.descargar, "Guardar en tu música", { v.tonada.guardarDeAfuera(listOf(rutaDe(c.suelta.rutaRelativa, c.suelta.nombreArchivo))) })
+  c.suelta?.let { s -> return BotonIcono(Iconos.descargar, "Guardar en tu música", { v.tonada.guardarDeAfuera(listOf(rutaDe(s.rutaRelativa, s.nombreArchivo))) }) }
   if (tuya == null) {
     c.deInternet?.let { d -> filasDeInternet(listOf(d), vista?.canciones.orEmpty()).forEach { f -> BotonDeInternet(f) { v.alBoton(f) } } }
     return

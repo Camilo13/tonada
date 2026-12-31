@@ -1,6 +1,5 @@
 package io.github.camilo13.tonada.pc.internet
 
-import io.github.camilo13.tonada.pc.ParaSonar
 import io.github.camilo13.tonada.pc.ParlantesDeMentira
 import io.github.camilo13.tonada.pc.TonadaPc
 import io.github.camilo13.tonada.pc.audio.BYTES_POR_MUESTRA
@@ -8,6 +7,7 @@ import io.github.camilo13.tonada.pc.audio.FRECUENCIA
 import io.github.camilo13.tonada.pc.esperar
 import io.github.camilo13.tonada.pc.poner
 import io.github.camilo13.tonada.reglas.idEnLinea
+import io.github.camilo13.tonada.reproductor.ParaSonar
 import io.github.camilo13.tonada.youtube.EnInternet
 import io.github.camilo13.tonada.youtube.Motivo
 import io.github.camilo13.tonada.youtube.NoSePudo

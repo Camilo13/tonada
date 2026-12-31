@@ -16,7 +16,6 @@ import io.github.camilo13.tonada.inicio.Rincon
 import io.github.camilo13.tonada.inicio.Tuyas
 import io.github.camilo13.tonada.inicio.textoNoSeRenovo
 import io.github.camilo13.tonada.pc.ComoSeElimino
-import io.github.camilo13.tonada.pc.ParaSonar
 import io.github.camilo13.tonada.pc.Tecla
 import io.github.camilo13.tonada.pc.TonadaPc
 import io.github.camilo13.tonada.pc.abrirEnElNavegador
@@ -35,6 +34,7 @@ import io.github.camilo13.tonada.reglas.nombreDeVideo
 import io.github.camilo13.tonada.reglas.plural
 import io.github.camilo13.tonada.reglas.textoEliminada
 import io.github.camilo13.tonada.reglas.textoNoSeBusco
+import io.github.camilo13.tonada.reproductor.ParaSonar
 import io.github.camilo13.tonada.ui.BusquedaEnLinea
 import io.github.camilo13.tonada.ui.FilaDeInternet
 import io.github.camilo13.tonada.ui.Sorprendeme
