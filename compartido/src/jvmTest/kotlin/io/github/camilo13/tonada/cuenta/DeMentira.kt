@@ -13,9 +13,11 @@ import io.github.camilo13.tonada.datos.MusicaDelAparato
 import io.github.camilo13.tonada.datos.abrir
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import okio.Buffer
 import okio.BufferedSink
 import okio.ByteString
@@ -161,8 +163,9 @@ class AparatoDeMentira(val nombre: String, private val nube: Almacen, private va
     dao.ponerEnCuenta(listOf(EnCuenta(id, antes?.huella.orEmpty(), estado, reloj.ahora())))
   }
 
+  /** Espera a que nadie esté leyendo la base: cerrarla en la mitad tumba todas las pruebas. */
   fun cerrar() {
-    alcance.cancel()
+    runBlocking { alcance.coroutineContext.job.cancelAndJoin() }
     base.close()
   }
 

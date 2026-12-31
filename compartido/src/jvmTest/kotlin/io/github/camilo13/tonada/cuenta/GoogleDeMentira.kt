@@ -38,6 +38,13 @@ class GoogleDeMentira : AutoCloseable {
   var olvidarSesiones = false
   var llavesQueSirven = mutableSetOf<String>()
   var permisoQuitado = false
+
+  /** Con quién habla: la clave de Tonada que Google conoce y la llave que le dio a la persona. */
+  var cliente = "cliente"
+    private set
+
+  val larga
+    get() = "larga de $cliente".takeIf { cliente != "cliente" } ?: "larga"
   var porPagina = 1000
 
   /** Lo que mandó Tonada al abrir el navegador. */
@@ -64,6 +71,15 @@ class GoogleDeMentira : AutoCloseable {
   val direcciones = DireccionesDeGoogle("$base/entrar", "$base/token", base)
 
   override fun close() = servidor.stop(0)
+
+  /** Tonada estrena otra clave: las llaves de la anterior no sirven, y lo que guardó con ella no se ve. */
+  fun otraClave(nueva: String) =
+    synchronized(this) {
+      cliente = nueva
+      archivos.clear()
+      sesiones.clear()
+      llavesQueSirven.clear()
+    }
 
   private fun datosDe(texto: String?) =
     texto.orEmpty().split('&').filter { it.isNotEmpty() }.associate { it.substringBefore('=') to URLDecoder.decode(it.substringAfter('='), "UTF-8") }
@@ -180,17 +196,17 @@ class GoogleDeMentira : AutoCloseable {
 
   private fun token(x: HttpExchange) {
     val d = datosDe(x.texto())
+    if (d["client_id"] != cliente || d["client_secret"] != "secreto") return x.json("""{"error":"invalid_client","error_description":"The OAuth client was not found."}""", 401)
+    if (d["refresh_token"].let { it != null && it != larga }) return x.json("""{"error":"unauthorized_client","error_description":"Unauthorized"}""", 401)
     val bien =
-      d["client_id"] == "cliente" &&
-        d["client_secret"] == "secreto" &&
-        when (d["grant_type"]) {
-          "authorization_code" -> d["code"] == "el/código" && d.getValue("code_verifier").encodeToByteArray().toByteString().sha256().base64Url().trimEnd('=') == reto
-          else -> d["refresh_token"] == "larga" && !permisoQuitado
-        }
+      when (d["grant_type"]) {
+        "authorization_code" -> d["code"] == "el/código" && d.getValue("code_verifier").encodeToByteArray().toByteString().sha256().base64Url().trimEnd('=') == reto
+        else -> !permisoQuitado
+      }
     if (!bien) return x.json("""{"error":"invalid_grant"}""", 400)
     val corta = "corta${++numero}"
     llavesQueSirven += corta
-    val larga = if (d["grant_type"] == "authorization_code") ""","refresh_token":"larga"""" else ""
+    val larga = if (d["grant_type"] == "authorization_code") ""","refresh_token":"$larga"""" else ""
     x.json("""{"access_token":"$corta","expires_in":3599,"scope":"https://www.googleapis.com/auth/drive.file","token_type":"Bearer"$larga}""")
   }
 

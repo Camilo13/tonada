@@ -87,6 +87,14 @@ class GoogleDriveTest {
     Unit
   }
 
+  /** Entrar otra vez no lo arregla: hay que decirlo distinto. */
+  @Test
+  fun `si la clave de Tonada quedó mal puesta lo dice`() = runBlocking {
+    val mala = PermisoDeGoogle(InternetDeJava(5_000), ClaveDeGoogle("cliente", "mal pegado"), google.direcciones, { hora }) { null }
+    val puerta = PuertaDelNavegador(navegador { q -> abrir("${q["redirect_uri"]}/?state=${q["state"]}&code=el%2Fc%C3%B3digo") })
+    assertEquals(Motivo.OTRO, motivoDe { puerta.entrar(mala) })
+  }
+
   @Test
   fun `sube baja bota y recupera`() = runBlocking {
     var van = 0L
