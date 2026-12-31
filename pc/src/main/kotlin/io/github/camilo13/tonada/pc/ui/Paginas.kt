@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -38,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.camilo13.tonada.datos.Apariencia
@@ -47,8 +50,11 @@ import io.github.camilo13.tonada.datos.Grupo
 import io.github.camilo13.tonada.datos.Vista
 import io.github.camilo13.tonada.datos.deArtista
 import io.github.camilo13.tonada.inicio.sinArtista
+import io.github.camilo13.tonada.reglas.DIAS_EN_PAPELERA
+import io.github.camilo13.tonada.reglas.ahoraMs
 import io.github.camilo13.tonada.reglas.letraDe
 import io.github.camilo13.tonada.reglas.plural
+import io.github.camilo13.tonada.reglas.textoQueda
 import io.github.camilo13.tonada.ui.Iconos
 import kotlinx.coroutines.launch
 
@@ -61,6 +67,7 @@ fun PaginaActual(p: Pagina, vista: Vista, suena: String?, apariencia: Apariencia
   when (p) {
     Pagina.Inicio -> return Inicio(vista, suena)
     Pagina.Buscar -> return Buscar(vista, suena)
+    Pagina.Eliminadas -> return Eliminadas()
     is Pagina.DeYouTube,
     is Pagina.DeSpotify -> return PaginaDeInternet(p, vista, suena)
     is Pagina.DeMezcla -> return PaginaDeMezcla(p.mezcla, vista, suena)
@@ -245,6 +252,31 @@ private fun Letras(canciones: List<Cancion>, lista: LazyListState, modifier: Mod
   }
 }
 
+/** La papelera: cuánto le queda a cada una, y recuperarla. */
+@Composable
+private fun Eliminadas() {
+  val v = LocalVentana.current
+  val eliminadas by v.tonada.papelera.eliminadas.collectAsState()
+  val lista = rememberLazyListState()
+  Box(Modifier.fillMaxSize()) {
+    LazyColumn(state = lista, contentPadding = PaddingValues(start = MARGEN, end = MARGEN, bottom = 24.dp)) {
+      item { Titulo("Eliminadas", "Se borran del todo a los $DIAS_EN_PAPELERA días. La que recuperes vuelve a donde estaba, con su ♥ y en sus listas.") }
+      if (eliminadas.isEmpty()) item { Vacio(Iconos.basura, "No hay ninguna") }
+      items(eliminadas, key = { it.datos.cancionId }) { e ->
+        val d = e.datos
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+          Column(Modifier.weight(1f)) {
+            Text(d.titulo, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+            Text("${d.artista} · ${textoQueda(d.eliminadaEn, ahoraMs())}", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+          BotonConIcono(Iconos.renovar, "Recuperar") { v.recuperar(d.cancionId, d.titulo) }
+        }
+      }
+    }
+    BarraDeDesplazamiento(lista, Modifier.align(Alignment.CenterEnd))
+  }
+}
+
 @Composable
 private fun DeLista(id: String, vista: Vista, suena: String?) {
   val v = LocalVentana.current
@@ -257,8 +289,9 @@ private fun DeLista(id: String, vista: Vista, suena: String?) {
     muestra = l.canciones.firstOrNull(),
     icono = Iconos.lista,
     enLista = id,
-    vacio = "En el menú ⋮ de una canción, elige «Agregar a una lista»",
+    vacio = "Toca «Agregar canciones», o en el menú ⋮ de una canción elige «Agregar a una lista»",
   ) {
+    BotonConIcono(Iconos.agregar, "Agregar canciones") { v.dialogo = Dialogo.AgregarCanciones(id) }
     BotonIcono(Iconos.editar, "Cambiar el nombre", { v.dialogo = Dialogo.RenombrarLista(l.lista) })
     BotonIcono(Iconos.basura, "Eliminar la lista", { v.dialogo = Dialogo.EliminarLista(l.lista) })
   }

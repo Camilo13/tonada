@@ -50,7 +50,7 @@ interface CancionesDao {
 
   /** Volvió de la papelera: la canción apunta al archivo nuevo y vuelve a estar, con su ♥ y sus listas. */
   @Query("UPDATE archivos SET numero = :numero, rutaRelativa = :ruta, nombreArchivo = :nombre, tamano = :tamano, disponible = 1 WHERE cancionId = :id")
-  suspend fun apuntar(id: String, numero: Long, ruta: String, nombre: String, tamano: Long)
+  suspend fun apuntar(id: String, numero: Long?, ruta: String, nombre: String, tamano: Long)
 
   @Query("UPDATE canciones SET reproducciones = reproducciones + 1, ultimaVez = :cuando WHERE id = :id")
   suspend fun registrarReproduccion(id: String, cuando: Long)

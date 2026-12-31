@@ -266,6 +266,25 @@ class Reproductor(
     guardar()
   }
 
+  /** Una que se va a borrar: sale de la cola y, si sonaba, sigue la otra. */
+  fun sacar(id: String) = hacer {
+    val e = _estado.value
+    var cola = e.cola
+    while (id in cola.ids) cola = cola.sin(cola.ids.indexOf(id))
+    if (cola == e.cola) return@hacer
+    if (e.cola.idActual == id) ponerCola(cola, sonar = e.sonando) else _estado.update { it.copy(cola = cola) }
+    guardar()
+  }
+
+  /** Solo queda la que suena. */
+  fun vaciarLaCola(): Job {
+    agregando?.cancel()
+    return hacer {
+      _estado.update { e -> e.cola.idActual?.let { e.copy(cola = ColaDeReproduccion.de(listOf(it), 0, e.cola.modo)) } ?: e }
+      guardar()
+    }
+  }
+
   fun ponerVolumen(volumen: Int) {
     val v = volumen.coerceIn(0, 100)
     motor.volumen = v / 100f

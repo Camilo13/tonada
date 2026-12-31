@@ -139,6 +139,8 @@ private fun Lateral(vista: Vista?, modifier: Modifier) {
     LazyColumn(Modifier.weight(1f)) {
       items(vista?.listas.orEmpty(), key = { it.lista.id }) { l -> Ir(Iconos.lista, l.lista.nombre, Pagina.DeLista(l.lista.id)) }
     }
+    val eliminadas by v.tonada.papelera.eliminadas.collectAsState()
+    if (eliminadas.isNotEmpty() || v.pagina == Pagina.Eliminadas) Ir(Iconos.basura, "Eliminadas", Pagina.Eliminadas)
     Ir(Iconos.ajustes, "Ajustes", Pagina.Ajustes)
   }
 }

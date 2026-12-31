@@ -127,8 +127,8 @@ class Biblioteca(
    */
   suspend fun <T> sinSincronizar(bloque: suspend () -> T): T = sincronizando.withLock { bloque() }
 
-  /** La fila [id] ahora es el archivo [numero]. Solo dentro de [sinSincronizar]. */
-  suspend fun apuntar(id: String, numero: Long, ruta: String, nombre: String, tamano: Long) = canciones.apuntar(id, numero, ruta, nombre, tamano)
+  /** La fila [id] ahora es otro archivo ([numero]: el de MediaStore, en Android). Solo dentro de [sinSincronizar]. */
+  suspend fun apuntar(id: String, numero: Long?, ruta: String, nombre: String, tamano: Long) = canciones.apuntar(id, numero, ruta, nombre, tamano)
 
   /** Avisa cuando cambia algo de la música del aparato (llegó o se borró una canción). */
   fun cambios(): Flow<Unit> = musica.cambios()

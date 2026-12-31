@@ -32,12 +32,16 @@ class CarpetaTonada(private val musica: Flow<Path>, private val delSistema: Path
     }
 
   /** Si caben [bytes] y todavía queda espacio para el resto del computador. */
-  suspend fun cabe(bytes: Long): Boolean = withContext(Dispatchers.IO) { Files.getFileStore(musica.first()).usableSpace >= bytes + RESERVA }
+  suspend fun cabe(bytes: Long): Boolean = withContext(Dispatchers.IO) { Files.getFileStore(musica.first()).usableSpace >= bytes + RESERVA_EN_DISCO }
 
-  /** Un archivo nuevo: [escribir] lo llena en la dirección que le toca. Si ya hay uno que se llama así, queda con un número. */
-  suspend fun guardar(nombre: String, escribir: (Path) -> Unit): Archivo {
-    val carpeta = musica.first().resolve(NOMBRE)
+  /**
+   * Un archivo nuevo: [escribir] lo llena en la dirección que le toca. Si ya hay uno que se llama así,
+   * queda con un número. [en]: otra carpeta de la música, si todavía está.
+   */
+  suspend fun guardar(nombre: String, en: Path? = null, escribir: (Path) -> Unit): Archivo {
+    val raiz = musica.first()
     return runInterruptible(Dispatchers.IO) {
+      val carpeta = en?.takeIf { it.startsWith(raiz) && it.isDirectory() } ?: raiz.resolve(NOMBRE)
       if (!carpeta.isDirectory()) carpeta.createDirectory()
       val libre = nombreLibre(nombre) { carpeta.resolve(it).exists() }
       // Empieza por punto: mientras se escribe, la biblioteca no lo ve a medias.
@@ -57,6 +61,8 @@ class CarpetaTonada(private val musica: Flow<Path>, private val delSistema: Path
 
   private companion object {
     const val NOMBRE = "Tonada"
-    const val RESERVA = 300L * 1024 * 1024
   }
 }
+
+/** Lo que se le deja libre al resto del computador. */
+internal const val RESERVA_EN_DISCO = 300L * 1024 * 1024
