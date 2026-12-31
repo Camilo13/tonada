@@ -9,6 +9,7 @@ import io.github.camilo13.tonada.reglas.normalizar
 import io.github.camilo13.tonada.youtube.ArtistaEnInternet
 import io.github.camilo13.tonada.youtube.EnInternet
 import io.github.camilo13.tonada.youtube.Motivo
+import kotlin.math.roundToLong
 import kotlin.random.Random
 
 /** Un rincón de Explorar (un género o un momento): lo que se ve y lo que se busca en YouTube Music. */
@@ -221,9 +222,10 @@ fun puedeRenovarAMano(hayInternet: Boolean, conDatos: Boolean, permitidoConDatos
 
 /** «7,8 M de suscriptores», «447 mil suscriptores», «950 suscriptores». */
 fun suscriptores(n: Long): String {
-  fun decimal(x: Double) = String.format(java.util.Locale.forLanguageTag("es-CO"), "%.1f", x).removeSuffix(",0")
+  // A mano: el Java que va con la app de PC no trae la coma del español.
+  val decimas = (n / 100_000.0).roundToLong()
   return when {
-    n >= 1_000_000 -> "${decimal(n / 1_000_000.0)} M de suscriptores"
+    n >= 1_000_000 -> "${decimas / 10}${if (decimas % 10 == 0L) "" else ",${decimas % 10}"} M de suscriptores"
     n >= 1_000 -> "${n / 1_000} mil suscriptores"
     else -> "$n suscriptores"
   }

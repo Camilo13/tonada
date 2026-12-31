@@ -2,13 +2,14 @@ package io.github.camilo13.tonada.inicio
 
 import io.github.camilo13.tonada.reglas.normalizar
 import io.github.camilo13.tonada.youtube.ArtistaEnInternet
-import io.github.camilo13.tonada.youtube.BuscadorEnLinea
-import io.github.camilo13.tonada.youtube.Descubrir
+import io.github.camilo13.tonada.youtube.Buscador
+import io.github.camilo13.tonada.youtube.Descubridor
 import io.github.camilo13.tonada.youtube.EnInternet
 import io.github.camilo13.tonada.youtube.ListaCompartida
 import io.github.camilo13.tonada.youtube.ListaEnInternet
 import io.github.camilo13.tonada.youtube.Motivo
 import io.github.camilo13.tonada.youtube.NoSePudo
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 
@@ -26,8 +27,8 @@ data class PaginaDeArtista(val artista: ArtistaEnInternet?, val canciones: List<
  * pide nada a YouTube. Cada una son 1 a 3 búsquedas. Lanzan NoSePudo.
  */
 class Explorar(
-  private val buscador: BuscadorEnLinea,
-  private val descubrir: Descubrir,
+  private val buscador: Buscador,
+  private val descubrir: Descubridor,
   /** Si YouTube pidió una pausa (la guardia): entonces no se le pide nada. */
   private val enPausa: () -> Boolean = { false },
   private val reloj: () -> Long = System::currentTimeMillis,
@@ -87,9 +88,23 @@ class Explorar(
   /** Una lista compartida desde YouTube, con su nombre. */
   suspend fun listaCompartida(url: String): ListaCompartida = recordado(llaveDeCompartida(url)) { descubrir.listaCompartida(url) }
 
-  suspend fun mezcla(video: String): List<EnInternet> = recordado("mezcla:$video") { descubrir.mezcla(video) }
+  suspend fun mezcla(video: String): List<EnInternet> = recordado(llaveDeMezcla(video)) { descubrir.mezcla(video) }
+
+  /** La mezcla de [semilla] o, si no se puede traer (sin internet, el robot, YouTube cambió algo), [canciones] al azar. */
+  suspend fun mezclaAlAzar(canciones: List<EnInternet>, semilla: EnInternet = canciones.random()): List<EnInternet> =
+    try {
+      mezcla(semilla.id)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (_: RuntimeException) {
+      emptyList()
+    } catch (_: NoSePudo) {
+      emptyList()
+    }.ifEmpty { canciones.shuffled() }
 
   companion object {
+    fun llaveDeMezcla(video: String) = "mezcla:$video"
+
     fun llaveDeRincon(r: Rincon) = "rincon:" + normalizar(r.consulta)
 
     fun llaveDeArtista(nombre: String) = "artista:" + normalizar(nombre)

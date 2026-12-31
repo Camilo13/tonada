@@ -5,8 +5,8 @@ import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.EnYouTube
 import io.github.camilo13.tonada.reglas.normalizar
 import io.github.camilo13.tonada.youtube.ArtistaEnInternet
-import io.github.camilo13.tonada.youtube.BuscadorEnLinea
-import io.github.camilo13.tonada.youtube.Descubrir
+import io.github.camilo13.tonada.youtube.Buscador
+import io.github.camilo13.tonada.youtube.Descubridor
 import io.github.camilo13.tonada.youtube.EnInternet
 import io.github.camilo13.tonada.youtube.Motivo
 import io.github.camilo13.tonada.youtube.NoSePudo
@@ -21,8 +21,8 @@ interface Fuentes {
   fun artistas(texto: String): List<ArtistaEnInternet>
 }
 
-/** Las de verdad: YouTube Music por el buscador de siempre (que guarda las búsquedas un rato) y [Descubrir]. */
-class FuentesDeYouTube(private val buscador: BuscadorEnLinea, private val descubrir: Descubrir) : Fuentes {
+/** Las de verdad: YouTube Music por el buscador de siempre (que guarda las búsquedas un rato) y [Descubridor]. */
+class FuentesDeYouTube(private val buscador: Buscador, private val descubrir: Descubridor) : Fuentes {
   override fun canciones(texto: String) = buscador.buscar(texto).canciones
 
   override fun mezcla(video: String) = descubrir.mezcla(video)
