@@ -29,7 +29,16 @@ private const val MB = 1024 * 1024
 class AudiosEnLineaTest {
   private val carpeta: Path = Files.createTempDirectory("tonada-en-linea")
 
-  @AfterTest fun borrar() = carpeta.deleteRecursively()
+  /** El que baja suelta el archivo un momento después de cerrarlo, y Windows no borra uno abierto. */
+  @AfterTest
+  fun borrar() = esperar("que suelten los archivos") {
+    try {
+      carpeta.deleteRecursively()
+      true
+    } catch (_: java.io.IOException) {
+      false
+    }
+  }
 
   private fun audios(i: InternetDeMentira, maximo: Long = 100L * MB) = AudiosEnLinea(carpeta, DireccionesDeAudio(i::video), i::trozo, i::hayRed, maximo)
 
