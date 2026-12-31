@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f5f7">
+  <meta name="description" content="Qué hace Tonada con tus datos: nada sale de tu aparato si no entras con una cuenta, y con cuenta todo queda en tu propio Google Drive.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Privacidad de Tonada</title>
+  <link rel="icon" href="icons/favicon.png" type="image/png" sizes="64x64">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="pagina.css">
+</head>
+<body class="hoja">
+  <main class="dia">
+    <div class="ancho escrito">
+      <p><a href="./">Volver a Tonada</a></p>
+      <h1>Privacidad</h1>
+      <p>Tonada es una app gratis de música, sin publicidad y de código abierto. Quien la hizo no recibe ningún dato tuyo: no hay un servidor de Tonada, ni estadísticas, ni nada que te siga.</p>
+      <p class="fecha">Vale desde el 31 de diciembre de 2026.</p>
+
+      <h2>Sin cuenta</h2>
+      <p>Tu música, tus listas y tus ♥ se quedan en tu aparato. Tonada se conecta a internet solo para esto:</p>
+      <ul>
+        <li><strong>YouTube y YouTube Music:</strong> reciben lo que buscas y, para armar las mezclas del Inicio, el nombre y el artista de algunas de tus canciones. Las mezclas se apagan en Ajustes.</li>
+        <li><strong>Spotify:</strong> se lee la página pública del enlace que compartes con Tonada.</li>
+        <li><strong>GitHub:</strong> se pregunta si hay una versión nueva. En Android, si la hay, se baja de ahí.</li>
+      </ul>
+      <p>Como en cualquier página que abres, esos servicios ven la dirección de tu conexión. No se les manda tu nombre ni tu cuenta.</p>
+
+      <h2>Si entras con tu cuenta de Google</h2>
+      <p>Es opcional y sirve para tener la misma música en todos tus aparatos.</p>
+      <h3>Qué puede ver Tonada</h3>
+      <ul>
+        <li>En tu Google Drive, <strong>solo los archivos que ella misma guardó</strong>. El permiso que pide (<code>drive.file</code>) no le deja ver nada más de lo que tengas ahí.</li>
+        <li>Tu nombre, tu correo y cuánto espacio te queda en Drive, para mostrártelos en Ajustes.</li>
+      </ul>
+      <h3>Para qué los usa</h3>
+      <p>Guarda en tu Drive, en una carpeta que se llama Tonada, las canciones que subes y un cuaderno por cada aparato. El cuaderno lleva el nombre del aparato, los datos de las canciones, tus ♥, tus listas y cuántas veces escuchaste cada una. Con eso tus otros aparatos se ponen al día. No se usan para nada más.</p>
+      <h3>Dónde quedan</h3>
+      <p>En tu Google Drive y en tus aparatos. La llave que da Google para no pedirte la contraseña cada vez se guarda en cada aparato: cifrada en Android, en el llavero en el iPhone, y en el computador en un archivo que solo puede leer tu usuario. Tonada nunca ve tu contraseña, porque la escribes en la página de Google.</p>
+      <h3>Con quién se comparten</h3>
+      <p>Con nadie. Los datos van directo entre tu aparato y Google. No se venden, no se usan para publicidad ni para entrenar inteligencia artificial, y ninguna persona los lee.</p>
+      <p>El uso que hace Tonada de la información que recibe de las API de Google cumple la <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Política de Datos del Usuario de los Servicios de las API de Google</a>, incluidos los requisitos de uso limitado.</p>
+
+      <h2>Cómo borrar todo</h2>
+      <ul>
+        <li><strong>En un aparato:</strong> Ajustes, «Salir de la cuenta». Se borra la llave y se queda tu música.</li>
+        <li><strong>El permiso:</strong> quítaselo a Tonada en <a href="https://myaccount.google.com/connections" rel="noopener">tu cuenta de Google</a>. Deja de entrar en todos tus aparatos.</li>
+        <li><strong>Lo guardado:</strong> borra la carpeta Tonada de tu Google Drive.</li>
+      </ul>
+
+      <h2>Preguntas y cambios</h2>
+      <p>Si tienes una pregunta, escríbela en <a href="https://github.com/Camilo13/tonada/issues" rel="noopener">GitHub</a>, que es público: no pongas ahí datos personales. Si algo de esto cambia, cambia en esta página, y <a href="https://github.com/Camilo13/tonada/commits/main/privacidad.html" rel="noopener">ahí mismo se ve qué cambió</a>.</p>
+    </div>
+
+    <footer class="ancho pie">
+      <p>Tonada es software libre (GNU GPL 3): el código está en <a href="https://github.com/Camilo13/tonada" rel="noopener">GitHub</a>.</p>
+    </footer>
+  </main>
+</body>
+</html>

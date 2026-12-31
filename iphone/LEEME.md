@@ -29,8 +29,8 @@ Se hace una vez, con el iPhone conectado al computador por el cable:
 
 1. **Bajar la app** de la [última versión](https://github.com/Camilo13/tonada/releases/latest): es
    `Tonada-iPhone.ipa`.
-2. **Ponerle la clave de la cuenta**, si es para quien hizo Tonada. GitHub la arma sin ella, porque ese
-   archivo lo puede bajar cualquiera. Con `local.properties` como lo explica [CUENTA.md](../CUENTA.md):
+2. **Ponerle la clave de la cuenta**, si se tiene. Mientras esta versión esté en prueba, GitHub la arma sin
+   ella. Con `local.properties` como lo explica [CUENTA.md](../CUENTA.md):
 
    ```bash
    python3 iphone/preparar-ipa.py ~/Descargas/Tonada-iPhone.ipa ~/Descargas/Tonada-lista.ipa
