@@ -1,0 +1,31 @@
+# La app de iPhone, en un Mac prestado de GitHub: es el único que la puede armar.
+name: iPhone
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, iphone]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    name: Pruebas en el simulador
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Probar
+        run: ./gradlew --no-daemon :iphone:iosSimulatorArm64Test --info
