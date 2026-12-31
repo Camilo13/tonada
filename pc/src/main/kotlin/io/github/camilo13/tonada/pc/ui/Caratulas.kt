@@ -139,9 +139,9 @@ private fun imagenDe(c: Cancion, grande: Boolean): ImageBitmap? =
 /** El color de la carátula de lo que suena, para el fondo del reproductor grande. */
 @Composable
 fun colorDeLaPortada(c: EnLaCola): Color {
-  val tuya = c.tuya
-  val imagen = if (tuya != null) imagenDe(tuya, grande = false) else imagenDeInternet(c.deInternet?.imagen, grande = false)
-  return remember(imagen, c.id) { colorDeFondo(imagen?.let { i -> IntArray(i.width * i.height).also(i::readPixels) }, tuya?.album ?: c.artista) }
+  val archivo = c.archivo
+  val imagen = if (archivo != null) imagenDe(archivo, grande = false) else imagenDeInternet(c.deInternet?.imagen, grande = false)
+  return remember(imagen, c.id) { colorDeFondo(imagen?.let { i -> IntArray(i.width * i.height).also(i::readPixels) }, archivo?.album ?: c.artista) }
 }
 
 /** La carátula de una de internet; mientras llega (o si no hay), un cuadro de color con una nota. */

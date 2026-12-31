@@ -48,14 +48,20 @@ data class EstadoDelReproductor(
   val enLinea: Map<String, EnInternet> = emptyMap(),
   /** De dónde salió la cola: «Me gusta», «Mezcla de…». null si no se sabe (Tonada recién abierta). */
   val origen: String? = null,
+  /** Las de la cola que se abrieron con Tonada sin estar en tu música, por su id. */
+  val sueltas: Map<String, Cancion> = emptyMap(),
 ) {
   /** La de la cola que es de tu música o de internet; null si ya no está. */
   fun cual(id: String?, vista: Vista?): EnLaCola? =
-    id?.let { i -> vista?.cancion(i)?.let { EnLaCola(i, it.titulo, it.artista, it.duracionMs, tuya = it) } ?: enLinea[i]?.let { EnLaCola(i, it.titulo, it.artista.orEmpty(), it.duracionMs, deInternet = it) } }
+    id?.let { i -> vista?.cancion(i)?.let { EnLaCola(i, it.titulo, it.artista, it.duracionMs, tuya = it) } ?: enLinea[i]?.let { EnLaCola(i, it.titulo, it.artista.orEmpty(), it.duracionMs, deInternet = it) } ?: sueltas[i]?.let { EnLaCola(i, it.titulo, it.artista, it.duracionMs, suelta = it) } }
 }
 
 /** Una de la cola, venga de donde venga. */
-data class EnLaCola(val id: String, val titulo: String, val artista: String, val duracionMs: Long, val tuya: Cancion? = null, val deInternet: EnInternet? = null)
+data class EnLaCola(val id: String, val titulo: String, val artista: String, val duracionMs: Long, val tuya: Cancion? = null, val deInternet: EnInternet? = null, val suelta: Cancion? = null) {
+  /** La que está en un archivo de este computador. */
+  val archivo: Cancion?
+    get() = tuya ?: suelta
+}
 
 /** Una de internet para poner a sonar. Si ya la tienes, suena [tuya]. */
 data class ParaSonar(val cancion: EnInternet, val tuya: Cancion? = null) {
@@ -147,7 +153,11 @@ class Reproductor(
   /** Una cola nueva que empieza por la de [inicio]. [origen]: de dónde sale. Con [modo], cambia el modo («Mezclar»). */
   fun tocar(canciones: List<Cancion>, inicio: Int, origen: String? = null, modo: Modo? = null): Job {
     agregando?.cancel()
-    return hacer { otraCola(canciones.map { it.id }, emptyList(), inicio, origen, modo) }
+    return hacer {
+      val sueltas = canciones.filter { it.esSuelta }.associateBy { it.id }
+      if (sueltas.isNotEmpty()) _estado.update { it.copy(sueltas = it.sueltas + sueltas) }
+      otraCola(canciones.map { it.id }, emptyList(), inicio, origen, modo)
+    }
   }
 
   /** Lo mismo con lo de internet: las que ya tienes suenan de tu música. */
@@ -213,6 +223,9 @@ class Reproductor(
 
   fun playPausa() = hacer { if (_estado.value.sonando) pausar() else sonar() }
 
+  /** Los controles del sistema dicen cuál de las dos quieren. */
+  fun ponerASonar(si: Boolean) = hacer { if (si != _estado.value.sonando) if (si) sonar() else pausar() }
+
   fun siguiente() = hacer {
     val e = _estado.value
     e.cola.siguiente()?.let { ponerCola(it, sonar = e.sonando) }
@@ -239,6 +252,13 @@ class Reproductor(
   fun alTocarAleatorio() = cambiarModo { it.alTocarAleatorio() }
 
   fun alTocarRepetir() = cambiarModo { it.alTocarRepetir() }
+
+  /** Desde los controles del sistema: el modo, sin decir nada. */
+  fun ponerModo(modo: Modo) = hacer {
+    if (modo == _estado.value.cola.modo) return@hacer
+    _estado.update { it.copy(cola = it.cola.conModo(modo)) }
+    guardar()
+  }
 
   private fun cambiarModo(cambio: (Modo) -> Pair<Modo, String>) = hacer {
     val (nuevo, texto) = cambio(_estado.value.cola.modo)
@@ -273,6 +293,14 @@ class Reproductor(
     while (id in cola.ids) cola = cola.sin(cola.ids.indexOf(id))
     if (cola == e.cola) return@hacer
     if (e.cola.idActual == id) ponerCola(cola, sonar = e.sonando) else _estado.update { it.copy(cola = cola) }
+    guardar()
+  }
+
+  /** Una suelta que se guardó en tu música: en la cola ahora es [c], y sigue sonando igual. */
+  fun yaEsTuya(id: String, c: Cancion) = hacer {
+    if (id !in _estado.value.cola.ids) return@hacer
+    if (lista == id) lista = c.id
+    _estado.update { e -> e.copy(cola = e.cola.copy(ids = e.cola.ids.map { if (it == id) c.id else it }), sueltas = e.sueltas - id) }
     guardar()
   }
 
@@ -354,7 +382,7 @@ class Reproductor(
     contada = false
     pendienteMs = null
     val id = cola.idActual
-    val c = id?.let { biblioteca.vistaLista().cancion(it) }
+    val c = id?.let { biblioteca.vistaLista().cancion(it) ?: _estado.value.sueltas[it] }
     val video = videoEnLinea(id).takeIf { c == null && id in _estado.value.enLinea }
     lista = c?.id
     when {
@@ -371,7 +399,7 @@ class Reproductor(
       }
     }
     val hay = c != null || video != null
-    _estado.update { it.copy(cola = cola, sonando = sonar && hay, enLinea = it.enLinea.filterKeys(cola.ids.toSet()::contains)) }
+    _estado.update { it.copy(cola = cola, sonando = sonar && hay, enLinea = it.enLinea.filterKeys(cola.ids.toSet()::contains), sueltas = it.sueltas.filterKeys(cola.ids.toSet()::contains)) }
     // Una que se borró mientras estaba en la cola.
     if (!hay && id != null && sonar) saltarLaQueFallo("")
     guardar()
@@ -388,7 +416,7 @@ class Reproductor(
       }
       is Aviso.NoSuena -> {
         if (a.cual != abierta) return
-        val titulo = lista?.let { biblioteca.cancion(it)?.titulo ?: _estado.value.enLinea[it]?.titulo }.orEmpty()
+        val titulo = lista?.let { biblioteca.cancion(it)?.titulo ?: _estado.value.enLinea[it]?.titulo ?: _estado.value.sueltas[it]?.titulo }.orEmpty()
         lista = null
         val aviso =
           when (a.motivo) {

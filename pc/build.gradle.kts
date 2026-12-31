@@ -25,6 +25,7 @@ dependencies {
   implementation(libs.kotlinx.coroutines.swing)
   implementation(libs.sqlite.bundled)
   implementation(libs.ffmpeg)
+  implementation(libs.jna)
   runtimeOnly(variantOf(libs.ffmpeg) { classifier(sistema) })
   runtimeOnly(variantOf(libs.javacpp) { classifier(sistema) })
 
@@ -58,6 +59,10 @@ compose.desktop {
         // Siempre el mismo: así una versión nueva reemplaza la instalada.
         upgradeUuid = "8d2f6f0e-6a0b-4b3c-9d0e-5f1c7b1a9e42"
         iconFile.set(project.file("iconos/tonada.ico"))
+        // Para que salga en «Abrir con».
+        for ((extension, tipo) in listOf("mp3" to "audio/mpeg", "m4a" to "audio/mp4", "aac" to "audio/aac", "ogg" to "audio/ogg", "opus" to "audio/opus", "flac" to "audio/flac", "wav" to "audio/wav", "wma" to "audio/x-ms-wma")) {
+          fileAssociation(tipo, extension, "Audio ${extension.uppercase()}")
+        }
       }
     }
   }

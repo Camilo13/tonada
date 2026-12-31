@@ -4,14 +4,16 @@ La misma Tonada en Linux y Windows, con una ventana hecha para el computador. Us
 biblioteca, los colores y los íconos de `compartido/`; aquí está solo lo propio del PC.
 
 Lo que ya hace: mostrar la música de una carpeta (y enterarse sola cuando cambia), buscar, artistas,
-álbumes, carpetas, ♥, listas, la cola, aleatorio y repetir, apagarse sola, volumen, editar cómo se
-ven los nombres, y seguir donde iba al abrirla. Todo sin internet. Con internet: buscar en YouTube
-Music, oír sin guardar, guardar en la música, y abrir enlaces de YouTube y de Spotify (canciones,
-álbumes y listas) pegándolos en Buscar. Y, con una cuenta, tener la misma música que en el celular
-([CUENTA.md](../CUENTA.md)).
+álbumes, carpetas, ♥, listas, la cola, el reproductor grande, aleatorio y repetir, apagarse sola,
+volumen, editar cómo se ven los nombres, eliminar canciones (una semana en la papelera), y seguir
+donde iba al abrirla. Todo sin internet. Con internet: el Inicio con mezclas, canciones que no
+tienes, artistas y Explorar; buscar en YouTube Music, oír sin guardar, guardar en la música, y abrir
+enlaces de YouTube y de Spotify (canciones, álbumes y listas) pegándolos en Buscar. Y, con una
+cuenta, tener la misma música que en el celular ([CUENTA.md](../CUENTA.md)).
 
-Lo que falta: el Inicio con internet («Para ti», mezclas y Explorar, que están en Android), borrar
-archivos, y responder a las teclas de música cuando la ventana no está al frente.
+Con el resto del computador: responde a las teclas de música aunque la ventana esté atrás, sale en
+los controles de música del escritorio de Linux, abre archivos con «Abrir con Tonada» (suenan sin
+guardarse), guarda los que se arrastran a la ventana, y avisa cuando hay una versión nueva.
 
 ## Correrla
 
@@ -33,6 +35,12 @@ Guarda sus cosas en `~/.local/share/tonada` (Linux) o `%LOCALAPPDATA%\Tonada` (W
 | `internet/MusicaDeInternet.kt` | De dónde sale lo de internet. En las pruebas se cambia por uno de mentira |
 | `internet/AudiosEnLinea.kt`, `internet/AudioEnLinea.kt` | Lo que se oye sin guardarlo: llega mientras suena |
 | `internet/Bajadas.kt`, `internet/GuardarEnPc.kt` | La fila de lo que se guarda, y cómo queda en el disco |
+| `Papelera.kt` | Lo que se elimina, una semana, y cómo vuelve a su sitio |
+| `DeAfuera.kt` | Los archivos que se abren con Tonada o se arrastran a la ventana |
+| `sistema/EnElSistema.kt` | Une las tres de abajo y el aviso de versión nueva con la app |
+| `sistema/BusDeLinux.kt`, `sistema/Mpris.kt` | Los controles de música del escritorio de Linux, por D-Bus |
+| `sistema/TeclasDeWindows.kt` | Las teclas de música en Windows |
+| `sistema/Puerta.kt` | Una segunda Tonada le pasa a la abierta lo que le pidieron abrir |
 | `LoYaLeido.kt` | Recuerda lo que decía cada archivo, para no abrirlos todos cada vez |
 | `Reproductor.kt` | La cola, los modos, el apagado y los conteos, con las reglas de `compartido/` |
 | `audio/Motor.kt` | El hilo que hace sonar una canción a la vez |

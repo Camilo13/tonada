@@ -1,36 +1,33 @@
 package io.github.camilo13.tonada.datos
 
-import android.util.Log
+import com.grack.nanojson.JsonArray
+import com.grack.nanojson.JsonObject
+import com.grack.nanojson.JsonParser
 import io.github.camilo13.tonada.reglas.Publicacion
 import io.github.camilo13.tonada.reglas.VersionNueva
 import io.github.camilo13.tonada.reglas.versionNueva
 import io.github.camilo13.tonada.youtube.leerHasta
 import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URI
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
 
 /**
- * Le pregunta a GitHub qué versiones de Tonada hay publicadas. No manda nada del celular (ni
+ * Le pregunta a GitHub qué versiones de Tonada hay publicadas. No manda nada del aparato (ni
  * canciones, ni listas, ni ajustes): solo pide la lista pública de versiones, como cuando se abre
  * la página de Releases.
+ * [alFallar]: para anotar por qué no se pudo.
  */
-class Versiones {
+class Versiones(private val alFallar: (Throwable) -> Unit = {}) {
   /**
    * La versión más nueva que [instalada], o null. Sin internet, o si GitHub no responde a
-   * tiempo, también null: no se avisa nada. La llama actualizar/Actualizador.kt.
+   * tiempo, también null: no se avisa nada. [elegir]: las que le sirven a este aparato.
    */
-  suspend fun consultar(instalada: String): VersionNueva? {
-    return withContext(Dispatchers.IO) {
-      runCatching { versionNueva(instalada, leer()) }
-        .onFailure { Log.i(ETIQUETA, "No se pudo ver si hay versión nueva (${it.javaClass.simpleName})") }
-        .getOrNull()
-    }
-  }
+  suspend fun consultar(instalada: String, elegir: (List<Publicacion>) -> List<Publicacion> = { it }): VersionNueva? =
+    withContext(Dispatchers.IO) { runCatching { versionNueva(instalada, elegir(leer())) }.onFailure(alFallar).getOrNull() }
 
   private fun leer(): List<Publicacion> {
-    val conexion = URL(DIRECCION).openConnection() as HttpURLConnection
+    val conexion = URI(DIRECCION).toURL().openConnection() as HttpURLConnection
     try {
       conexion.connectTimeout = 8_000
       conexion.readTimeout = 8_000
@@ -46,7 +43,6 @@ class Versiones {
   }
 
   private companion object {
-    const val ETIQUETA = "Tonada"
     /** Las últimas 20 publicaciones del repositorio (las v1.x de la Tonada vieja también llegan). */
     const val DIRECCION = "https://api.github.com/repos/Camilo13/tonada/releases?per_page=20"
     /** La lista pesa unas decenas de KB; más de 1 MB sería algo raro y no se lee. */
@@ -55,20 +51,13 @@ class Versiones {
 }
 
 /** Lo que hace falta de cada publicación de la respuesta de GitHub. */
-private fun publicacionesDe(json: String): List<Publicacion> {
-  val lista = JSONArray(json)
-  return (0 until lista.length()).mapNotNull { i ->
-    val p = lista.optJSONObject(i) ?: return@mapNotNull null
-    val archivos = p.optJSONArray("assets")
+internal fun publicacionesDe(json: String): List<Publicacion> =
+  JsonParser.array().from(json).filterIsInstance<JsonObject>().map { p ->
     Publicacion(
-      etiqueta = p.optString("tag_name"),
+      etiqueta = p.getString("tag_name", ""),
       // Si no dice, se toma como borrador: no se avisa de algo que no se sabe si está publicado.
-      borrador = p.optBoolean("draft", true),
-      pagina = p.optString("html_url"),
-      archivos =
-        (0 until (archivos?.length() ?: 0)).mapNotNull { j ->
-          archivos?.optJSONObject(j)?.let { it.optString("name") to it.optString("browser_download_url") }
-        },
+      borrador = p.getBoolean("draft", true),
+      pagina = p.getString("html_url", ""),
+      archivos = p.getArray("assets", JsonArray()).filterIsInstance<JsonObject>().map { it.getString("name", "") to it.getString("browser_download_url", "") },
     )
   }
-}

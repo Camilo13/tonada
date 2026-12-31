@@ -98,13 +98,13 @@ fun BotonIcono(
 
 /** Un botón con dibujo y palabras. [lleno]: el principal de la página. */
 @Composable
-fun BotonConIcono(icono: ImageVector, texto: String, lleno: Boolean = false, activo: Boolean = true, alTocar: () -> Unit) {
+fun BotonConIcono(icono: ImageVector, texto: String, modifier: Modifier = Modifier, lleno: Boolean = false, activo: Boolean = true, alTocar: () -> Unit) {
   val contenido: @Composable RowScope.() -> Unit = {
     Icon(icono, null, Modifier.size(18.dp))
     Spacer(Modifier.width(8.dp))
     Text(texto)
   }
-  if (lleno) Button(alTocar, enabled = activo, content = contenido) else OutlinedButton(alTocar, enabled = activo, content = contenido)
+  if (lleno) Button(alTocar, modifier, enabled = activo, content = contenido) else OutlinedButton(alTocar, modifier, enabled = activo, content = contenido)
 }
 
 /** Mientras se escribe aquí, la barra espaciadora escribe y no pausa. */

@@ -1,5 +1,6 @@
 package io.github.camilo13.tonada.pc
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.DpSize
@@ -9,6 +10,10 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import io.github.camilo13.tonada.pc.audio.leerEtiquetas
+import io.github.camilo13.tonada.pc.sistema.EnElSistema
+import io.github.camilo13.tonada.pc.sistema.Puerta
+import io.github.camilo13.tonada.pc.sistema.TeclasDeWindows
+import io.github.camilo13.tonada.pc.sistema.comoRuta
 import io.github.camilo13.tonada.pc.ui.Aplicacion
 import io.github.camilo13.tonada.pc.ui.iconoDeVentana
 import io.github.camilo13.tonada.ui.FONDO_ENTRADA
@@ -28,20 +33,27 @@ val VERSION: String = System.getProperty("tonada.version") ?: "0.0-dev"
 
 fun main(args: Array<String>) {
   if ("--comprobar" in args) return comprobar()
+  // Lo que se abrió con Tonada desde el administrador de archivos.
+  val archivos = args.filterNot { it.startsWith("--") }.mapNotNull(::comoRuta)
+  val puerta = Puerta(Lugares.datos)
   if (!Lugares.soyLaUnica()) {
-    JOptionPane.showMessageDialog(null, "Tonada ya está abierta.", "Tonada", JOptionPane.INFORMATION_MESSAGE)
+    if (!puerta.tocar(archivos)) JOptionPane.showMessageDialog(null, "Tonada ya está abierta.", "Tonada", JOptionPane.INFORMATION_MESSAGE)
     return
   }
   val tonada = TonadaPc()
   tonada.empezar()
+  if (archivos.isNotEmpty()) tonada.abrirDeAfuera(archivos)
+  val sistema = EnElSistema(tonada, Lugares.datos, puerta)
   application {
     val icono = remember { iconoDeVentana() }
+    val forma = rememberWindowState(size = DpSize(1180.dp, 760.dp), position = WindowPosition.PlatformDefault)
     Window(
       onCloseRequest = {
+        sistema.close()
         runBlocking { tonada.terminar() }
         exitApplication()
       },
-      state = rememberWindowState(size = DpSize(1180.dp, 760.dp), position = WindowPosition.PlatformDefault),
+      state = forma,
       title = "Tonada",
       icon = icono,
       onPreviewKeyEvent = { tonada.teclado(it) },
@@ -50,6 +62,12 @@ fun main(args: Array<String>) {
         window.minimumSize = Dimension(760, 520)
         // Mientras se dibuja el primer cuadro: el fondo de la entrada, y no un destello blanco.
         window.background = java.awt.Color(FONDO_ENTRADA.toArgb())
+      }
+      LaunchedEffect(Unit) {
+        tonada.alFrente.collect {
+          forma.isMinimized = false
+          window.toFront()
+        }
       }
       Aplicacion(tonada)
     }
@@ -76,6 +94,7 @@ private fun comprobar() {
       check(JavaScript.run("function doble(a) { return a + a }", "doble", "si") == "sisi") { "No puede leer YouTube" }
       tonada.terminar()
     }
+    if (Lugares.enWindows) TeclasDeWindows {}.close()
     println("Tonada $VERSION está completa")
   } catch (e: Throwable) {
     e.printStackTrace()

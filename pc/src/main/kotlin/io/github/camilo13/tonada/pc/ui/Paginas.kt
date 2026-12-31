@@ -120,7 +120,6 @@ fun PaginaActual(p: Pagina, vista: Vista, suena: String?, apariencia: Apariencia
       Canciones(c?.nombre ?: "Carpeta", c?.canciones.orEmpty(), suena, etiqueta = c?.padre?.removePrefix(" / ") ?: "Carpeta", volver = true, icono = Iconos.carpeta)
     }
     is Pagina.DeLista -> DeLista(p.id, vista, suena)
-    else -> Unit
   }
 }
 

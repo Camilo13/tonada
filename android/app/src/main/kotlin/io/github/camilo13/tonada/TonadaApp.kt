@@ -2,6 +2,7 @@ package io.github.camilo13.tonada
 
 import android.app.Application
 import android.content.Context
+import android.util.Log
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
@@ -151,7 +152,7 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
 
   /** Lo que sonó en línea, guardado un tiempo (hasta 150 MB): volver a oírlo no gasta internet. */
   val cacheEnLinea by lazy { CacheEnLinea(this) }
-  val actualizador by lazy { Actualizador(this, Versiones(), preferencias, avisos) }
+  val actualizador by lazy { Actualizador(this, Versiones { Log.i("Tonada", "No se pudo ver si hay versión nueva (${it.javaClass.simpleName})") }, preferencias, avisos) }
 
   // Las carátulas de tu música salen de los archivos del celular. De internet solo se bajan las
   // de Buscar, el Inicio y Explorar, y solo de los servidores de imágenes de YouTube (y las carátulas de Spotify); se guardan

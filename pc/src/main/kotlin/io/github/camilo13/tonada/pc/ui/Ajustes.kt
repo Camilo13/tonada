@@ -102,6 +102,10 @@ fun Ajustes(a: Apariencia, vista: Vista) {
     }
     Parte("El teclado") {
       Text("Espacio: oír o pausar. Ctrl y las flechas ← →: anterior y siguiente. Ctrl y ↑ ↓: el volumen. Alt y ←: la página de antes.")
+      Nota("Las teclas de música del teclado funcionan aunque la ventana esté atrás.")
+    }
+    Parte("Guardar tus archivos") {
+      Text("Arrastra canciones o carpetas a la ventana y quedan en tu música. También puedes abrir una con Tonada desde el administrador de archivos: suena de una vez, sin guardarla.")
     }
     Parte("Acerca de") { Text("Tonada $VERSION para computador. Software libre, con licencia GPL-3.0.") }
   }
