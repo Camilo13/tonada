@@ -63,3 +63,9 @@ jobs:
         run: |
           app=pc/build/compose/binaries/main/app/Tonada
           if [[ "$RUNNER_OS" == Windows ]]; then "$app/Tonada.exe" --comprobar; else "$app/bin/Tonada" --comprobar; fi
+
+      # Con los instaladores de verdad: que se actualice sola y no se lleve los ♥ ni las listas.
+      - name: Actualizar y desinstalar en Windows
+        if: matrix.nombre == 'PC en Windows'
+        shell: pwsh
+        run: pc/probar-instalador.ps1

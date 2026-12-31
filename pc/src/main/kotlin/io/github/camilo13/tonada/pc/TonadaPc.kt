@@ -19,6 +19,8 @@ import io.github.camilo13.tonada.inicio.FuentesDeYouTube
 import io.github.camilo13.tonada.inicio.IdsEnLaBase
 import io.github.camilo13.tonada.inicio.InicioEnLinea
 import io.github.camilo13.tonada.inicio.Recomendador
+import io.github.camilo13.tonada.pc.actualizar.Actualizador
+import io.github.camilo13.tonada.pc.actualizar.Instalador
 import io.github.camilo13.tonada.pc.audio.Parlantes
 import io.github.camilo13.tonada.pc.audio.Salida
 import io.github.camilo13.tonada.pc.audio.SonidoDePc
@@ -28,7 +30,6 @@ import io.github.camilo13.tonada.pc.internet.GuardarEnPc
 import io.github.camilo13.tonada.pc.internet.InternetDeVerdad
 import io.github.camilo13.tonada.pc.internet.MusicaDeInternet
 import io.github.camilo13.tonada.pc.internet.horaDe
-import io.github.camilo13.tonada.reglas.VersionNueva
 import io.github.camilo13.tonada.reglas.YOUTUBE_PIDE_COMPROBAR
 import io.github.camilo13.tonada.reproductor.Reproductor
 import io.github.camilo13.tonada.reproductor.esSuelta
@@ -44,9 +45,6 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -61,6 +59,7 @@ class TonadaPc(
   musicaDelSistema: Path = Lugares.musica(),
   clave: ClaveDeGoogle = claveDeGoogle(),
   val internet: MusicaDeInternet = InternetDeVerdad(),
+  instalador: Instalador? = null,
   abrirSalida: () -> Salida = ::Parlantes,
 ) {
   private val trabajo = SupervisorJob()
@@ -151,8 +150,7 @@ class TonadaPc(
   /** Que la ventana pase adelante. */
   val alFrente = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
-  private val _versionNueva = MutableStateFlow<VersionNueva?>(null)
-  val versionNueva: StateFlow<VersionNueva?> = _versionNueva.asStateFlow()
+  val actualizador = Actualizador(datos.resolve("versiones"), VERSION, instalador, alcance) { _avisos.trySend(AvisoDeAfuera(it)) }
 
   /** Lo que se elimina, una semana. */
   val papelera = Papelera(datos.resolve("papelera"), nuestra, biblioteca) { reproductor.sacar(it.id).join() }
@@ -201,16 +199,6 @@ class TonadaPc(
       val g = deAfuera.guardar(rutas)
       for ((ruta, c) in g.canciones) reproductor.estado.value.sueltas.values.firstOrNull { rutaDe(it.rutaRelativa, it.nombreArchivo) == ruta }?.let { reproductor.yaEsTuya(it.id, c) }
       _avisos.send(AvisoDeAfuera(g.texto))
-    }
-  }
-
-  /** Al abrir y una vez al día. [consultar]: null si no hay o si no se pudo saber. */
-  fun mirarVersiones(consultar: suspend () -> VersionNueva?) {
-    alcance.launch {
-      while (true) {
-        consultar()?.let { _versionNueva.value = it }
-        delay(UN_DIA_MS)
-      }
     }
   }
 

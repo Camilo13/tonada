@@ -11,7 +11,7 @@ import kotlin.io.path.readLines
 
 /** Las carpetas de cada sistema: dónde guarda Tonada lo suyo y dónde suele estar la música. */
 object Lugares {
-  private val casa = Path.of(System.getProperty("user.home"))
+  val casa: Path = Path.of(System.getProperty("user.home"))
   private val sistema = System.getProperty("os.name").lowercase()
   val enWindows = "win" in sistema
 
@@ -26,6 +26,12 @@ object Lugares {
       }
     (elegida ?: normal).createDirectories()
   }
+
+  /**
+   * Donde queda el programa en Windows (lo dice pc/build.gradle.kts). Nunca en la carpeta de [datos]: al
+   * actualizar o desinstalar, el instalador borra entera la del programa.
+   */
+  val programaEnWindows: Path by lazy { (variable("LOCALAPPDATA") ?: casa.resolve("AppData/Local")).resolve("Programs/Tonada") }
 
   private var candado: FileLock? = null
 

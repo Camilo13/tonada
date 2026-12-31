@@ -21,8 +21,12 @@ import io.github.camilo13.tonada.cuenta.google.DuenoDeCuenta
 import io.github.camilo13.tonada.datos.Apariencia
 import io.github.camilo13.tonada.pc.ParlantesDeMentira
 import io.github.camilo13.tonada.pc.TonadaPc
+import io.github.camilo13.tonada.pc.actualizar.Instalador
+import io.github.camilo13.tonada.pc.actualizar.Novedad
+import io.github.camilo13.tonada.pc.actualizar.huellaDe
 import io.github.camilo13.tonada.pc.esperar
 import io.github.camilo13.tonada.pc.poner
+import io.github.camilo13.tonada.reglas.ArchivoPublicado
 import io.github.camilo13.tonada.reglas.TamanoLetra
 import io.github.camilo13.tonada.reglas.Tema
 import io.github.camilo13.tonada.reglas.VersionNueva
@@ -30,6 +34,7 @@ import io.github.camilo13.tonada.ui.AccionesDeCuenta
 import io.github.camilo13.tonada.ui.PanelDeCuenta
 import io.github.camilo13.tonada.ui.TemaTonada
 import java.nio.file.Path
+import java.util.concurrent.CountDownLatch
 import kotlin.io.path.createDirectories
 import kotlin.io.path.fileSize
 import kotlin.io.path.writeBytes
@@ -80,7 +85,7 @@ class VentanaTest : ConFotos() {
       foto(t, "9d-agregar", Pagina.Canciones) { dialogo = Dialogo.AgregarCanciones(vista.listas.first().lista.id) }
       foto(t, "9e-eliminar", Pagina.Canciones) { dialogo = Dialogo.Eliminar(cs.last()) }
       dibujar(1180, 760, { TemaTonada(Apariencia()) { SueltaAqui() } }) { escena -> fotos.resolve("9g-soltar.png").writeBytes(checkNotNull(escena.render().encodeToData()).bytes) }
-      t.mirarVersiones { VersionNueva("3.0", "https://github.com/Camilo13/tonada/releases/tag/v3.0") }
+      t.actualizador.mirar { VersionNueva("3.0", "https://github.com/Camilo13/tonada/releases/tag/v3.0") }
       if (deVerdad == null) {
         runBlocking { t.papelera.eliminar(cs.last()) }
         foto(t, "9f-eliminadas", Pagina.Eliminadas)
@@ -147,6 +152,38 @@ class VentanaTest : ConFotos() {
       // Al final ya no está el fondo de la entrada encima: se ve la barra de abajo.
       assertTrue(fotos.resolve("c-entrada-fin.png").fileSize() > 3 * fotos.resolve("a-entrada-blanco.png").fileSize() / 2)
     } finally {
+      runBlocking { t.terminar() }
+    }
+  }
+
+  @Test
+  fun `la version nueva se ve en cada momento`() {
+    val sigue = CountDownLatch(1)
+    val quieto =
+      object : Instalador {
+        override val tipo = "msi"
+
+        override fun preparar(bajada: Path, en: Path) = sigue.await()
+
+        override fun instalarAlCerrarse(bajada: Path, en: Path, abrir: Boolean, proceso: Long) = Unit
+      }
+    val datos = raiz.resolve("datos").createDirectories()
+    // Ya se había bajado: solo falta prepararla.
+    val bajada = datos.resolve("versiones").createDirectories().resolve("Tonada-9.9.msi").apply { writeBytes(ByteArray(10)) }
+    val t = TonadaPc(datos, raiz.resolve("musica").createDirectories(), instalador = quieto) { ParlantesDeMentira() }
+    try {
+      t.empezar()
+      t.actualizador.mirar { VersionNueva("9.9", "la página", ArchivoPublicado("x", "x", huellaDe(bajada), 10)) }
+      esperar("que se entere") { t.actualizador.novedad.value == Novedad.Hay("9.9") }
+      foto(t, "f-version-hay", Pagina.Inicio)
+      t.actualizador.actualizar()
+      esperar("prepararla") { t.actualizador.novedad.value == Novedad.Revisando("9.9") }
+      foto(t, "f-version-preparando", Pagina.Inicio, Apariencia(tema = Tema.SOL))
+      sigue.countDown()
+      esperar("que quede lista") { t.actualizador.novedad.value == Novedad.Lista("9.9") }
+      foto(t, "f-version-lista", Pagina.Ajustes, alto = 1500)
+    } finally {
+      sigue.countDown()
       runBlocking { t.terminar() }
     }
   }

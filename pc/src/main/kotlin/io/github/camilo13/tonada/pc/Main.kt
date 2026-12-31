@@ -9,6 +9,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import io.github.camilo13.tonada.pc.actualizar.Instalador
 import io.github.camilo13.tonada.pc.audio.leerEtiquetas
 import io.github.camilo13.tonada.pc.sistema.EnElSistema
 import io.github.camilo13.tonada.pc.sistema.Puerta
@@ -40,19 +41,21 @@ fun main(args: Array<String>) {
     if (!puerta.tocar(archivos)) JOptionPane.showMessageDialog(null, "Tonada ya está abierta.", "Tonada", JOptionPane.INFORMATION_MESSAGE)
     return
   }
-  val tonada = TonadaPc()
+  val tonada = TonadaPc(instalador = Instalador.deAqui())
   tonada.empezar()
   if (archivos.isNotEmpty()) tonada.abrirDeAfuera(archivos)
   val sistema = EnElSistema(tonada, Lugares.datos, puerta)
   application {
     val icono = remember { iconoDeVentana() }
     val forma = rememberWindowState(size = DpSize(1180.dp, 760.dp), position = WindowPosition.PlatformDefault)
+    val cerrar = {
+      sistema.close()
+      runBlocking { tonada.terminar() }
+      tonada.actualizador.alSalir()
+      exitApplication()
+    }
     Window(
-      onCloseRequest = {
-        sistema.close()
-        runBlocking { tonada.terminar() }
-        exitApplication()
-      },
+      onCloseRequest = cerrar,
       state = forma,
       title = "Tonada",
       icon = icono,
@@ -69,6 +72,7 @@ fun main(args: Array<String>) {
           window.toFront()
         }
       }
+      LaunchedEffect(Unit) { tonada.actualizador.cerrar.collect { cerrar() } }
       Aplicacion(tonada)
     }
   }

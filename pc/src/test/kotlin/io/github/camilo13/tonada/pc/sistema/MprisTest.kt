@@ -35,7 +35,8 @@ class MprisTest {
   fun cerrar() {
     bus?.destroy()
     bus?.waitFor()
-    raiz.deleteRecursively()
+    // La carátula de la última puede estar guardándose todavía.
+    esperar("borrar la carpeta") { runCatching { raiz.deleteRecursively() }.isSuccess }
   }
 
   @Test

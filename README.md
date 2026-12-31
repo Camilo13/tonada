@@ -58,6 +58,9 @@ Cuando sale una versión nueva, Tonada la baja sola con Wi-Fi y avisa: basta toc
 (Android pregunta antes). Si tenías la Tonada de antes (la 1.x, que abría la página dentro de
 Chrome), la nueva se instala encima como una actualización.
 
+En el computador sale un botón, *Actualizar*, encima de Ajustes: la baja mientras la música sigue, comprueba
+que sea la que se publicó y, al cerrarse Tonada, la instala y la abre otra vez.
+
 ## Instalarla en el computador
 
 - **Linux:** descomprime `Tonada-Linux.tar.gz`, abre la carpeta en la terminal y escribe

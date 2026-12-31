@@ -27,12 +27,14 @@ data class Publicacion(
   val borrador: Boolean,
   /** La página de la publicación (html_url). */
   val pagina: String,
-  /** Nombre y enlace de descarga (browser_download_url) de cada archivo. */
-  val archivos: List<Pair<String, String>> = emptyList(),
+  val archivos: List<ArchivoPublicado> = emptyList(),
 )
 
-/** La versión que conviene instalar y por dónde se baja. */
-data class VersionNueva(val version: String, val enlace: String)
+/** Un archivo de una publicación. [huella]: su SHA-256, para saber que llegó entero y es el que se publicó. */
+data class ArchivoPublicado(val nombre: String, val enlace: String, val huella: String? = null, val bytes: Long = 0)
+
+/** La versión que conviene instalar y por dónde se baja. [instalador]: el del computador, si se puede instalar sola. */
+data class VersionNueva(val version: String, val enlace: String, val instalador: ArchivoPublicado? = null)
 
 /**
  * Los números de una versión: «0.2» → [0, 2], «1.10-prueba» → [1, 10]. Lo que va después del
@@ -66,27 +68,32 @@ fun enlaceSeguro(enlace: String): Boolean {
  * null. Se baja la APK si está; si no, se abre la página de la publicación.
  */
 fun versionNueva(instalada: String, publicaciones: List<Publicacion>): VersionNueva? {
-  val actual = numerosDe(instalada) ?: return null
-  val mejor =
-    publicaciones
-      .asSequence()
-      .filter { !it.borrador && it.etiqueta.startsWith(PREFIJO_ETIQUETA) }
-      .mapNotNull { p -> numerosDe(p.etiqueta.removePrefix(PREFIJO_ETIQUETA))?.let { p to it } }
-      .filter { (_, n) -> !esMasNueva(PRIMERA_VERSION, n) && esMasNueva(n, actual) }
-      .maxWithOrNull { (_, a), (_, b) -> if (esMasNueva(a, b)) 1 else if (esMasNueva(b, a)) -1 else 0 }
-      ?: return null
-  val (publicacion, numeros) = mejor
-  val apk = publicacion.archivos.firstOrNull { (nombre, enlace) -> nombre == NOMBRE_APK && enlaceSeguro(enlace) }?.second
+  val (publicacion, numeros) = laMasNueva(instalada, publicaciones) ?: return null
+  val apk = publicacion.archivos.firstOrNull { it.nombre == NOMBRE_APK && enlaceSeguro(it.enlace) }?.enlace
   val enlace = apk ?: publicacion.pagina.takeIf { enlaceSeguro(it) } ?: return null
   return VersionNueva(numeros.joinToString("."), enlace)
 }
 
 /**
- * Para el computador: solo las versiones que ya traen su instalador ([archivo]), y se abre la página
- * de la versión, que dice cómo se instala.
+ * Para el computador: solo las versiones que ya traen su instalador ([archivo]). El enlace es la página
+ * de la versión, que dice cómo se instala. El instalador solo va si se puede comprobar lo que llegue.
  */
-fun lasQueTraen(archivo: String, publicaciones: List<Publicacion>): List<Publicacion> =
-  publicaciones.filter { p -> p.archivos.any { it.first == archivo } }.map { it.copy(archivos = emptyList()) }
+fun versionParaPc(instalada: String, archivo: String, publicaciones: List<Publicacion>): VersionNueva? {
+  val (publicacion, numeros) = laMasNueva(instalada, publicaciones.filter { p -> p.archivos.any { it.nombre == archivo } }) ?: return null
+  if (!enlaceSeguro(publicacion.pagina)) return null
+  val instalador = publicacion.archivos.first { it.nombre == archivo }.takeIf { enlaceSeguro(it.enlace) && it.huella != null && it.bytes > 0 }
+  return VersionNueva(numeros.joinToString("."), publicacion.pagina, instalador)
+}
+
+private fun laMasNueva(instalada: String, publicaciones: List<Publicacion>): Pair<Publicacion, List<Int>>? {
+  val actual = numerosDe(instalada) ?: return null
+  return publicaciones
+    .asSequence()
+    .filter { !it.borrador && it.etiqueta.startsWith(PREFIJO_ETIQUETA) }
+    .mapNotNull { p -> numerosDe(p.etiqueta.removePrefix(PREFIJO_ETIQUETA))?.let { p to it } }
+    .filter { (_, n) -> !esMasNueva(PRIMERA_VERSION, n) && esMasNueva(n, actual) }
+    .maxWithOrNull { (_, a), (_, b) -> if (esMasNueva(a, b)) 1 else if (esMasNueva(b, a)) -1 else 0 }
+}
 
 /** El texto del aviso. */
 fun textoVersionNueva(version: String) = "Hay una versión nueva de Tonada ($version)."
