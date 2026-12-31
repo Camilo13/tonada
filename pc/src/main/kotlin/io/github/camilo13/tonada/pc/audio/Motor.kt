@@ -1,15 +1,19 @@
 package io.github.camilo13.tonada.pc.audio
 
+import io.github.camilo13.tonada.youtube.Motivo
 import java.io.Closeable
+import java.io.IOException
 import java.nio.file.Path
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /** Lo que cuenta el motor. [cual] es el número que devolvió [Motor.abrir]. */
 sealed interface Aviso {
   data class Termino(val cual: Int) : Aviso
 
-  data class NoSuena(val cual: Int) : Aviso
+  /** [motivo]: por qué no llegó, si venía de internet. null si el audio no sirve. */
+  data class NoSuena(val cual: Int, val motivo: Motivo? = null) : Aviso
 
   data object SinParlantes : Aviso
 }
@@ -22,7 +26,12 @@ class Motor(private val abrirSalida: () -> Salida, private val avisar: (Aviso) -
   private val ordenes = LinkedBlockingQueue<() -> Unit>()
   @Volatile private var cerrado = false
   @Volatile private var hastaMs = 0.0
-  private var ultima = 0
+  @Volatile private var ultima = 0
+
+  /** Está esperando que llegue de internet lo que sigue. */
+  @Volatile
+  var cargando = false
+    private set
 
   /** De 0 a 1. */
   @Volatile var volumen = 1f
@@ -31,6 +40,9 @@ class Motor(private val abrirSalida: () -> Salida, private val avisar: (Aviso) -
   @Volatile private var salida: Salida? = null
   private var cancion: Decodificador? = null
   private var cual = 0
+
+  /** De dónde sale la de ahora, si es de internet. Lo pone el hilo; de afuera solo se cierra, para que no espere más. */
+  @Volatile private var fuente: Fuente? = null
   private var sonando = false
 
   private val hilo = thread(name = "Tonada: sonido", isDaemon = true) { trabajar() }
@@ -40,22 +52,45 @@ class Motor(private val abrirSalida: () -> Salida, private val avisar: (Aviso) -
     get() = (hastaMs - (salida?.pendienteMs ?: 0)).toLong().coerceAtLeast(0)
 
   /** Deja lista la canción en [desdeMs], sonando o en pausa. Devuelve su número, para los avisos. */
+  fun abrir(ruta: Path, desdeMs: Long, sonar: Boolean): Int = abrir(desdeMs, sonar, deInternet = false) { AudioAbierto(ruta) }
+
+  /** Lo mismo con una de internet. [crear] corre en el hilo del sonido, cuando ya se soltó la de antes. */
+  fun abrir(crear: () -> Fuente, desdeMs: Long, sonar: Boolean): Int =
+    abrir(desdeMs, sonar, deInternet = true) { numero ->
+      val f = crear()
+      fuente = f
+      // Entretanto pidieron otra: ya no hace falta esperar esta.
+      if (numero != ultima) f.close()
+      AudioAbierto(f)
+    }
+
   @Synchronized
-  fun abrir(ruta: Path, desdeMs: Long, sonar: Boolean): Int {
+  private fun abrir(desdeMs: Long, sonar: Boolean, deInternet: Boolean, audio: (Int) -> AudioAbierto): Int {
     val numero = ++ultima
+    noEsperarMas()
     hastaMs = desdeMs.toDouble()
+    cargando = deInternet
     ordenes += {
       soltar()
       cual = numero
       try {
-        cancion = Decodificador(ruta).also { if (desdeMs > 0) it.irA(desdeMs) }
+        cancion = Decodificador(audio(numero)).also { if (desdeMs > 0) it.irA(desdeMs) }
         poner(sonar)
-      } catch (_: NoEsAudio) {
-        avisar(Aviso.NoSuena(numero))
+      } catch (_: IOException) {
+        avisar(Aviso.NoSuena(numero, fuente?.falla?.motivo))
+        noEsperarMas()
       }
-      hastaMs = desdeMs.toDouble()
+      if (numero == ultima) {
+        cargando = false
+        hastaMs = desdeMs.toDouble()
+      }
     }
     return numero
+  }
+
+  /** Si el hilo está esperando que llegue algo de internet, deja de esperar. */
+  private fun noEsperarMas() {
+    fuente?.close()
   }
 
   fun seguir() {
@@ -74,7 +109,11 @@ class Motor(private val abrirSalida: () -> Salida, private val avisar: (Aviso) -
     }
   }
 
+  @Synchronized
   fun parar() {
+    ultima++
+    noEsperarMas()
+    cargando = false
     ordenes += {
       soltar()
       hastaMs = 0.0
@@ -101,6 +140,8 @@ class Motor(private val abrirSalida: () -> Salida, private val avisar: (Aviso) -
     salida?.vaciar()
     cancion?.close()
     cancion = null
+    fuente?.close()
+    fuente = null
   }
 
   /** Si desconectan los audífonos se abre otra vez la salida, que ya es la que quedó puesta en el sistema. */
@@ -122,21 +163,34 @@ class Motor(private val abrirSalida: () -> Salida, private val avisar: (Aviso) -
 
   private fun trabajar() {
     while (!cerrado) {
-      val orden = if (sonando) ordenes.poll() else ordenes.take()
+      val orden =
+        when {
+          !sonando -> ordenes.take()
+          cargando -> ordenes.poll(MIRAR_CADA_MS, TimeUnit.MILLISECONDS)
+          else -> ordenes.poll()
+        }
       if (orden != null) {
         orden()
         continue
       }
       val c = cancion ?: continue
+      // De internet: mejor un silencio que quedarse pegado leyendo, y se vuelve con algo por delante.
+      val falta = fuente?.alcanza(if (cargando) PARA_SEGUIR else PARA_LEER) == false
+      if (falta && cual == ultima) cargando = true
+      if (falta) continue
+      cargando = false
       val pedazo = c.leer()
       if (pedazo != null) {
         aplicarVolumen(pedazo, volumen)
         darle(pedazo)
         hastaMs = c.posicionMs
       } else {
-        salida?.terminar()
         sonando = false
-        avisar(Aviso.Termino(cual))
+        // Ya pidieron otra: esta no terminó, la cortaron.
+        if (cual != ultima) continue
+        salida?.terminar()
+        val falla = fuente?.falla
+        avisar(if (falla != null) Aviso.NoSuena(cual, falla.motivo) else Aviso.Termino(cual))
       }
     }
     soltar()
@@ -145,8 +199,17 @@ class Motor(private val abrirSalida: () -> Salida, private val avisar: (Aviso) -
 
   override fun close() {
     cerrado = true
+    noEsperarMas()
     ordenes += {}
     hilo.join(1_000)
+  }
+
+  private companion object {
+    const val MIRAR_CADA_MS = 50L
+
+    /** Lo que tiene que haber llegado para leer sin esperar, y para volver a sonar (unos 8 segundos). */
+    const val PARA_LEER = 64 * 1024
+    const val PARA_SEGUIR = 128 * 1024
   }
 }
 

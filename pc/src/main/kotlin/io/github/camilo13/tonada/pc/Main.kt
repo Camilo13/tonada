@@ -21,6 +21,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.io.path.deleteRecursively
 import kotlin.system.exitProcess
 import kotlinx.coroutines.runBlocking
+import org.schabi.newpipe.extractor.utils.JavaScript
 
 /** La versión que se instaló, o «0.0-dev» si se corre desde el código. */
 val VERSION: String = System.getProperty("tonada.version") ?: "0.0-dev"
@@ -71,6 +72,8 @@ private fun comprobar() {
       // Lo que usa Google para hablar seguro. Sin el módulo jdk.crypto.ec, Java no avisa: solo falla al conectar.
       check(SSLContext.getDefault().supportedSSLParameters.cipherSuites.any { "ECDHE" in it }) { "No puede hablar con Google" }
       KeyPairGenerator.getInstance("EC").generateKeyPair()
+      // El lector de YouTube resuelve sus cuentas con un poco de JavaScript.
+      check(JavaScript.run("function doble(a) { return a + a }", "doble", "si") == "sisi") { "No puede leer YouTube" }
       tonada.terminar()
     }
     println("Tonada $VERSION está completa")

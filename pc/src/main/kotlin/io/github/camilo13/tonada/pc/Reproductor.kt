@@ -4,15 +4,24 @@ import io.github.camilo13.tonada.datos.Biblioteca
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.DondeIba
 import io.github.camilo13.tonada.datos.Preferencias
+import io.github.camilo13.tonada.datos.Vista
 import io.github.camilo13.tonada.pc.audio.Aviso
 import io.github.camilo13.tonada.pc.audio.Motor
 import io.github.camilo13.tonada.pc.audio.Salida
+import io.github.camilo13.tonada.pc.internet.AudiosEnLinea
 import io.github.camilo13.tonada.reglas.Apagado
 import io.github.camilo13.tonada.reglas.ContadorDeFallas
 import io.github.camilo13.tonada.reglas.Modo
+import io.github.camilo13.tonada.reglas.TEXTO_CONEXION_LENTA
+import io.github.camilo13.tonada.reglas.TEXTO_SE_FUE_EL_INTERNET
 import io.github.camilo13.tonada.reglas.ahoraMs
+import io.github.camilo13.tonada.reglas.idEnLinea
 import io.github.camilo13.tonada.reglas.umbralDeEscucha
+import io.github.camilo13.tonada.reglas.videoEnLinea
 import io.github.camilo13.tonada.reproductor.ColaDeReproduccion
+import io.github.camilo13.tonada.youtube.EnInternet
+import io.github.camilo13.tonada.youtube.Motivo
+import io.github.camilo13.tonada.youtube.NoSePudo
 import java.io.Closeable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,7 +44,22 @@ data class EstadoDelReproductor(
   val sonando: Boolean = false,
   val volumen: Int = 100,
   val apagado: Apagado = Apagado(),
-)
+  /** Las de internet que hay en la cola, por su id («yt:…»). */
+  val enLinea: Map<String, EnInternet> = emptyMap(),
+) {
+  /** La de la cola que es de tu música o de internet; null si ya no está. */
+  fun cual(id: String?, vista: Vista?): EnLaCola? =
+    id?.let { i -> vista?.cancion(i)?.let { EnLaCola(i, it.titulo, it.artista, it.duracionMs, tuya = it) } ?: enLinea[i]?.let { EnLaCola(i, it.titulo, it.artista.orEmpty(), it.duracionMs, deInternet = it) } }
+}
+
+/** Una de la cola, venga de donde venga. */
+data class EnLaCola(val id: String, val titulo: String, val artista: String, val duracionMs: Long, val tuya: Cancion? = null, val deInternet: EnInternet? = null)
+
+/** Una de internet para poner a sonar. Si ya la tienes, suena [tuya]. */
+data class ParaSonar(val cancion: EnInternet, val tuya: Cancion? = null) {
+  val id: String
+    get() = tuya?.id ?: idEnLinea(cancion.id)
+}
 
 /**
  * El reproductor del computador: la cola, los modos, el apagado y los conteos, con las mismas
@@ -46,6 +70,9 @@ class Reproductor(
   private val biblioteca: Biblioteca,
   private val preferencias: Preferencias,
   private val alcance: CoroutineScope,
+  private val audios: AudiosEnLinea,
+  /** Por qué YouTube no da canciones por un rato, y hasta cuándo. */
+  private val textoDePausa: () -> String,
   abrirSalida: () -> Salida,
 ) : Closeable {
   private val turno = Dispatchers.Default.limitedParallelism(1)
@@ -68,11 +95,23 @@ class Reproductor(
   private var contada = false
   private var latidos = 0
   private var cuenta: Job? = null
+  private var preparada: String? = null
+
+  /** Cambia cada vez que ponen otra cosa a sonar: lo que se iba agregando a la cola de antes, para. */
+  @Volatile private var tanda = 0
+  private var agregando: Job? = null
+
+  /** Una de internet que no se ha abierto (Tonada recién abierta, o se fue la conexión): dónde sigue al darle play. */
+  @Volatile private var pendienteMs: Long? = null
 
   private var guardaVolumen: Job? = null
 
   val posicionMs: Long
-    get() = motor.posicionMs
+    get() = pendienteMs ?: motor.posicionMs
+
+  /** Está sonando, pero falta que llegue de internet lo que sigue. */
+  val cargando: Boolean
+    get() = motor.cargando
 
   private fun hacer(bloque: suspend () -> Unit): Job = alcance.launch(turno) { uno.withLock { bloque() } }
 
@@ -93,20 +132,76 @@ class Reproductor(
     val d = preferencias.leerDondeIba() ?: return@hacer
     val vista = biblioteca.vistaLista()
     val elegida = d.cola[d.indice]
-    val ids = d.cola.filter { vista.cancion(it) != null }
+    val enLinea = d.enLinea.associateBy { idEnLinea(it.id) }
+    val ids = d.cola.filter { vista.cancion(it) != null || it in enLinea }
     if (ids.isEmpty() || _estado.value.cola.ids.isNotEmpty()) return@hacer
     val sigue = elegida in ids
+    _estado.update { it.copy(enLinea = enLinea) }
     ponerCola(ColaDeReproduccion.de(ids, ids.indexOf(elegida).coerceAtLeast(0), d.modo), sonar = false, desdeMs = if (sigue) d.posicionMs else 0)
   }
 
   // ---------- Lo que se toca en la ventana ----------
 
   /** Una cola nueva que empieza por la de [inicio]. Con [modo], cambia el modo («Mezclar»). */
-  fun tocar(canciones: List<Cancion>, inicio: Int, modo: Modo? = null) = hacer {
-    if (canciones.isEmpty()) return@hacer
+  fun tocar(canciones: List<Cancion>, inicio: Int, modo: Modo? = null): Job {
+    agregando?.cancel()
+    return hacer { otraCola(canciones.map { it.id }, emptyList(), inicio, modo) }
+  }
+
+  /** Lo mismo con lo de internet: las que ya tienes suenan de tu música. */
+  fun tocarDeInternet(canciones: List<ParaSonar>, inicio: Int, modo: Modo? = null): Job {
+    agregando?.cancel()
+    return hacer { otraCola(canciones.map { it.id }, canciones, inicio, modo) }
+  }
+
+  private suspend fun otraCola(ids: List<String>, deInternet: List<ParaSonar>, inicio: Int, modo: Modo?) {
+    if (ids.isEmpty()) return
     fallas.sono()
-    val elegido = modo ?: _estado.value.cola.modo
-    ponerCola(ColaDeReproduccion.de(canciones.map { it.id }, inicio, elegido), sonar = true)
+    tanda++
+    recordar(deInternet)
+    ponerCola(ColaDeReproduccion.de(ids, inicio, modo ?: _estado.value.cola.modo), sonar = true)
+  }
+
+  private fun recordar(deInternet: List<ParaSonar>) {
+    val nuevas = deInternet.filter { it.tuya == null }.associate { it.id to it.cancion }
+    if (nuevas.isNotEmpty()) _estado.update { it.copy(enLinea = it.enLinea + nuevas) }
+  }
+
+  /**
+   * Una lista de Spotify: cada canción hay que buscarla en YouTube Music, así que suena la primera
+   * que se encuentra y las demás se van buscando mientras suena, siempre [POR_DELANTE] por delante y
+   * no las 100 de una vez. Si ponen otra cosa a sonar, se deja de buscar.
+   *
+   * [pasos] da cada una lista para sonar, o null si no se encontró. [alNoHaber]: no se encontró
+   * ninguna. [alFallar]: se dejó de buscar porque no se pudo (sin internet, pausa…).
+   */
+  fun tocarBuscando(pasos: List<suspend () -> ParaSonar?>, alNoHaber: () -> Unit, alFallar: (NoSePudo) -> Unit) {
+    agregando?.cancel()
+    agregando =
+      alcance.launch {
+        try {
+          var i = 0
+          var primera: ParaSonar? = null
+          while (i < pasos.size && primera == null) primera = pasos[i++]()
+          if (primera == null) return@launch alNoHaber()
+          var mia = 0
+          hacer {
+              otraCola(listOf(primera.id), listOf(primera), 0, null)
+              mia = tanda
+            }
+            .join()
+          while (i < pasos.size && tanda == mia) {
+            if (_estado.value.cola.faltan.size >= POR_DELANTE) {
+              delay(LATIDO_MS)
+              continue
+            }
+            val otra = pasos[i++]() ?: continue
+            hacer { if (tanda == mia) meter(listOf(otra.id), listOf(otra), despues = false) }.join()
+          }
+        } catch (e: NoSePudo) {
+          alFallar(e)
+        }
+      }
   }
 
   fun mezclar(canciones: List<Cancion>) {
@@ -123,11 +218,15 @@ class Reproductor(
   /** Si ya va por más de 3 segundos, vuelve al principio; si no, a la de antes. */
   fun anterior() = hacer {
     val e = _estado.value
-    val antes = if (motor.posicionMs > VOLVER_AL_PRINCIPIO_MS) null else e.cola.anterior()
-    if (antes != null) ponerCola(antes, sonar = e.sonando) else motor.irA(0)
+    val antes = if (posicionMs > VOLVER_AL_PRINCIPIO_MS) null else e.cola.anterior()
+    when {
+      antes != null -> ponerCola(antes, sonar = e.sonando)
+      pendienteMs != null -> pendienteMs = 0
+      else -> motor.irA(0)
+    }
   }
 
-  fun irA(ms: Long) = hacer { motor.irA(ms) }
+  fun irA(ms: Long) = hacer { if (pendienteMs != null) pendienteMs = ms else motor.irA(ms) }
 
   fun saltarA(posicion: Int) = hacer {
     val cola = _estado.value.cola
@@ -145,9 +244,14 @@ class Reproductor(
     guardar()
   }
 
-  fun agregar(canciones: List<Cancion>, despues: Boolean) = hacer {
+  fun agregar(canciones: List<Cancion>, despues: Boolean) = hacer { meter(canciones.map { it.id }, emptyList(), despues) }
+
+  fun agregarDeInternet(c: ParaSonar, despues: Boolean) = hacer { meter(listOf(c.id), listOf(c), despues) }
+
+  private suspend fun meter(ids: List<String>, deInternet: List<ParaSonar>, despues: Boolean) {
+    recordar(deInternet)
     val antes = _estado.value.cola
-    val nueva = antes.con(canciones.map { it.id }, despues)
+    val nueva = antes.con(ids, despues)
     if (antes.ids.isEmpty()) ponerCola(nueva, sonar = false) else _estado.update { it.copy(cola = nueva) }
     guardar()
   }
@@ -212,7 +316,7 @@ class Reproductor(
   private suspend fun sonar() {
     val e = _estado.value
     if (e.cola.idActual == null) return
-    if (lista != e.cola.idActual) return ponerCola(e.cola, sonar = true)
+    if (lista != e.cola.idActual) return ponerCola(e.cola, sonar = true, desdeMs = pendienteMs ?: 0)
     motor.seguir()
     _estado.update { it.copy(sonando = true) }
   }
@@ -226,17 +330,28 @@ class Reproductor(
   private suspend fun ponerCola(cola: ColaDeReproduccion, sonar: Boolean, desdeMs: Long = 0) {
     oidoMs = 0
     contada = false
-    val c = cola.idActual?.let { biblioteca.vistaLista().cancion(it) }
+    pendienteMs = null
+    val id = cola.idActual
+    val c = id?.let { biblioteca.vistaLista().cancion(it) }
+    val video = videoEnLinea(id).takeIf { c == null && id in _estado.value.enLinea }
     lista = c?.id
-    if (c != null) {
-      abierta = motor.abrir(rutaDe(c.rutaRelativa, c.nombreArchivo), desdeMs, sonar)
-    } else {
-      abierta = 0
-      motor.parar()
+    when {
+      c != null -> abierta = motor.abrir(rutaDe(c.rutaRelativa, c.nombreArchivo), desdeMs, sonar)
+      video != null && sonar -> {
+        lista = id
+        abierta = motor.abrir({ audios.abrir(video) }, desdeMs, sonar = true)
+      }
+      else -> {
+        abierta = 0
+        motor.parar()
+        // En pausa no se le pide nada a YouTube: se abre al darle play.
+        if (video != null) pendienteMs = desdeMs
+      }
     }
-    _estado.update { it.copy(cola = cola, sonando = sonar && c != null) }
+    val hay = c != null || video != null
+    _estado.update { it.copy(cola = cola, sonando = sonar && hay, enLinea = it.enLinea.filterKeys(cola.ids.toSet()::contains)) }
     // Una que se borró mientras estaba en la cola.
-    if (c == null && cola.idActual != null && sonar) saltarLaQueFallo("")
+    if (!hay && id != null && sonar) saltarLaQueFallo("")
     guardar()
   }
 
@@ -251,9 +366,22 @@ class Reproductor(
       }
       is Aviso.NoSuena -> {
         if (a.cual != abierta) return
-        val titulo = lista?.let { biblioteca.cancion(it) }?.titulo.orEmpty()
+        val titulo = lista?.let { biblioteca.cancion(it)?.titulo ?: _estado.value.enLinea[it]?.titulo }.orEmpty()
         lista = null
-        saltarLaQueFallo(titulo)
+        val aviso =
+          when (a.motivo) {
+            Motivo.SIN_INTERNET -> TEXTO_SE_FUE_EL_INTERNET
+            Motivo.LENTA -> TEXTO_CONEXION_LENTA
+            Motivo.ROBOT -> textoDePausa()
+            // Esta no sale, pero las demás sí.
+            Motivo.NO_SE_PUEDE,
+            Motivo.CAMBIO,
+            null -> return saltarLaQueFallo(titulo)
+          }
+        // Las siguientes de internet tampoco saldrían: se queda aquí, y sigue al darle play.
+        pendienteMs = motor.posicionMs
+        _estado.update { it.copy(sonando = false) }
+        _mensajes.tryEmit(aviso)
       }
       Aviso.SinParlantes -> {
         _estado.update { it.copy(sonando = false) }
@@ -272,7 +400,9 @@ class Reproductor(
   /** Cada segundo: cuenta lo que se ha oído y, de vez en cuando, guarda dónde va. */
   private suspend fun latir() {
     if (!_estado.value.sonando) return
+    if (motor.cargando) return
     if (motor.posicionMs > LATIDO_MS) fallas.sono()
+    if (motor.posicionMs > PREPARAR_DESDE_MS) prepararLaQueSigue()
     oidoMs += LATIDO_MS
     val c = lista?.let { biblioteca.cancion(it) }
     if (!contada && c != null && oidoMs >= umbralDeEscucha(c.duracionMs)) {
@@ -282,10 +412,18 @@ class Reproductor(
     if (++latidos % GUARDAR_CADA == 0) guardar()
   }
 
-  private suspend fun guardar() {
+  /** Si la que sigue es de internet, que llegue el comienzo mientras suena esta. */
+  private fun prepararLaQueSigue() {
     val cola = _estado.value.cola
+    val sigue = cola.faltan.firstOrNull()?.let { cola.ids[it] }?.takeIf { it in _estado.value.enLinea && it != preparada } ?: return
+    preparada = sigue
+    videoEnLinea(sigue)?.let(audios::preparar)
+  }
+
+  private suspend fun guardar() {
+    val (cola, enLinea) = _estado.value.let { it.cola to it.enLinea }
     if (cola.ids.isEmpty()) return
-    preferencias.guardarDondeIba(DondeIba(cola.ids, cola.actual, motor.posicionMs, cola.modo))
+    preferencias.guardarDondeIba(DondeIba(cola.ids, cola.actual, posicionMs, cola.modo, enLinea.values.toList()))
   }
 
   /** Al cerrar la ventana: guarda dónde iba y suelta los parlantes. */
@@ -304,5 +442,11 @@ class Reproductor(
     const val VOLVER_AL_PRINCIPIO_MS = 3_000L
     const val LATIDO_MS = 1_000L
     const val GUARDAR_CADA = 10
+
+    /** Si van saltando canciones, no se le pide a YouTube la que sigue a cada una. */
+    const val PREPARAR_DESDE_MS = 5_000L
+
+    /** Las que se buscan en YouTube Music antes de que les toque sonar. */
+    const val POR_DELANTE = 2
   }
 }

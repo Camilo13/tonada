@@ -13,8 +13,20 @@ import io.github.camilo13.tonada.datos.BaseTonada
 import io.github.camilo13.tonada.datos.Biblioteca
 import io.github.camilo13.tonada.datos.Preferencias
 import io.github.camilo13.tonada.datos.abrir
+import io.github.camilo13.tonada.importar.DesdeYouTube
+import io.github.camilo13.tonada.inicio.IdsEnLaBase
 import io.github.camilo13.tonada.pc.audio.Parlantes
 import io.github.camilo13.tonada.pc.audio.Salida
+import io.github.camilo13.tonada.pc.internet.AudiosEnLinea
+import io.github.camilo13.tonada.pc.internet.Bajadas
+import io.github.camilo13.tonada.pc.internet.GuardarEnPc
+import io.github.camilo13.tonada.pc.internet.InternetDeVerdad
+import io.github.camilo13.tonada.pc.internet.MusicaDeInternet
+import io.github.camilo13.tonada.pc.internet.horaDe
+import io.github.camilo13.tonada.reglas.YOUTUBE_PIDE_COMPROBAR
+import io.github.camilo13.tonada.youtube.DireccionesDeAudio
+import io.github.camilo13.tonada.youtube.Guardia
+import io.github.camilo13.tonada.youtube.SpotifyEnYouTube
 import java.nio.file.Path
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +36,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import okio.FileSystem
 import okio.Path.Companion.toOkioPath
 
@@ -32,6 +45,7 @@ class TonadaPc(
   datos: Path = Lugares.datos,
   musicaDelSistema: Path = Lugares.musica(),
   clave: ClaveDeGoogle = claveDeGoogle(),
+  val internet: MusicaDeInternet = InternetDeVerdad(),
   abrirSalida: () -> Salida = ::Parlantes,
 ) {
   private val trabajo = SupervisorJob()
@@ -46,6 +60,9 @@ class TonadaPc(
   /** De dónde sale la música: la que se eligió en Ajustes o, si no, la del sistema. */
   val carpeta = preferencias.carpeta.map { it?.let(Path::of) ?: musicaDelSistema }
 
+  /** La carpeta «Tonada» de adentro: ahí queda lo que se baja. */
+  private val nuestra = CarpetaTonada(carpeta, musicaDelSistema)
+
   val biblioteca = Biblioteca(CarpetaDeMusica(carpeta, LoYaLeido(datos.resolve("ya-leido"))), base, alcance)
 
   val cuenta =
@@ -53,7 +70,7 @@ class TonadaPc(
       clave,
       DelAparato(
         nombre = if (Lugares.enWindows) "PC con Windows" else "PC con Linux",
-        archivos = ArchivosDePc(carpeta, musicaDelSistema),
+        archivos = ArchivosDePc(nuestra),
         caja = CajaEnArchivo(datos.resolve("cuenta")),
         puerta = PuertaDelNavegador(::abrirEnElNavegador),
         internet = InternetDeJava(),
@@ -68,24 +85,55 @@ class TonadaPc(
       alcance,
     )
 
-  val reproductor = Reproductor(biblioteca, preferencias, alcance, abrirSalida)
+  /** Cuida que no se le pidan a YouTube más canciones seguidas de las que aguanta. La pausa sigue aunque se cierre Tonada. */
+  private val guardia =
+    Guardia().also { g ->
+      g.alCambiar = { e -> alcance.launch { preferencias.guardarGuardia(Guardia.comoTexto(e)) } }
+      alcance.launch { g.cargar(Guardia.deTexto(preferencias.leerGuardia())) }
+    }
+
+  /** Lo que se lee de YouTube para escuchar o bajar: una sola vez por canción, mientras sirve. */
+  val direcciones = DireccionesDeAudio(internet::video, guardia, datos.resolve("lecturas").toFile())
+
+  /** Lo que se oye de internet. */
+  val audios = AudiosEnLinea(datos.resolve("en-linea"), direcciones, internet::trozo, internet::hayRed)
+
+  /** Cada canción de Spotify en YouTube Music, buscada una vez y recordada. */
+  val spotifyEnYouTube =
+    SpotifyEnYouTube({ internet.buscador.buscar(it).canciones }, IdsEnLaBase(base.enYouTube()), enPausa = { guardia.pausaHasta() != null })
+
+  val reproductor = Reproductor(biblioteca, preferencias, alcance, audios, { textoDePausa(guardia.pausaHasta()) }, abrirSalida)
+
+  /** Lo que se guarda de internet en tu música. */
+  val bajadas =
+    Bajadas(biblioteca, preferencias, nuestra, alcance) { avance ->
+      val aqui = GuardarEnPc(nuestra, audios, internet::hayRed, datos.resolve("de-paso"))
+      DesdeYouTube(aqui, direcciones, internet::deSpotify, spotifyEnYouTube, internet::trozo, internet::imagen, avance)
+    }
 
   /** Lee la carpeta ahora y cada vez que cambie, y deja lista la canción donde iba. */
   @OptIn(FlowPreview::class)
   fun empezar() {
     reproductor.recuperar()
     cuenta.empezar()
+    bajadas.empezar()
     alcance.launch { biblioteca.cambios().debounce(ESPERAR_MS).collect { biblioteca.sincronizar() } }
   }
 
   suspend fun terminar() {
     reproductor.terminar()
     // Suelta los archivos de los ajustes y de la base antes de salir.
-    trabajo.cancelAndJoin()
+    // Una bajada a la mitad puede tardar en soltar la conexión: no se espera por ella.
+    withTimeoutOrNull(CERRAR_EN_MS) { trabajo.cancelAndJoin() }
     base.close()
   }
 
   private companion object {
     const val ESPERAR_MS = 300L
+    const val CERRAR_EN_MS = 3_000L
   }
 }
+
+/** Las palabras del aviso del celular, sin nombrar el celular. */
+private fun textoDePausa(hasta: Long?): String =
+  if (hasta == null) YOUTUBE_PIDE_COMPROBAR else "YouTube pidió una pausa por muchas canciones seguidas. Prueba otra vez a las ${horaDe(hasta)} Tu música suena normal."

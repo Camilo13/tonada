@@ -66,12 +66,28 @@ fun Aplicacion(tonada: TonadaPc) {
 
 /** La ventana entera: a la izquierda a dónde ir, en el centro la página y abajo lo que suena. */
 @Composable
-fun Ventana(tonada: TonadaPc, apariencia: Apariencia, inicial: Pagina = Pagina.Inicio) {
+fun Ventana(tonada: TonadaPc, apariencia: Apariencia, inicial: Pagina = Pagina.Inicio, buscado: String = "") {
   val alcance = rememberCoroutineScope()
-  val estado = remember(tonada) { EstadoDeVentana(tonada, alcance).apply { ir(inicial) } }
+  val estado =
+    remember(tonada) {
+      EstadoDeVentana(tonada, alcance).apply {
+        ir(inicial)
+        busqueda = buscado
+      }
+    }
   val vista by tonada.biblioteca.vista.collectAsState()
   val reproductor by tonada.reproductor.estado.collectAsState()
-  LaunchedEffect(estado) { tonada.reproductor.mensajes.collect { estado.avisar(it) } }
+  LaunchedEffect(estado) { tonada.reproductor.mensajes.collect { estado.decir(it) } }
+  LaunchedEffect(estado) {
+    tonada.bajadas.avisos.collect { a ->
+      val (cancion, otraVez) = a.cancion to a.otraVez
+      when {
+        cancion != null -> estado.decir(a.texto, "Oír") { tonada.reproductor.tocar(listOf(cancion), 0) }
+        otraVez != null -> estado.decir(a.texto, "Reintentar") { tonada.bajadas.guardar(listOf(otraVez)) }
+        else -> estado.decir(a.texto)
+      }
+    }
+  }
 
   CompositionLocalProvider(LocalVentana provides estado) {
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
@@ -84,6 +100,7 @@ fun Ventana(tonada: TonadaPc, apariencia: Apariencia, inicial: Pagina = Pagina.I
           }
           if (estado.colaAbierta) vista?.let { PanelDeCola(reproductor, it, Modifier.width(320.dp).fillMaxHeight()) }
         }
+        TiraDeBajadas()
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         BarraDelReproductor(reproductor, vista)
       }

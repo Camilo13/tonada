@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.pc.audio.leerCaratula
 import io.github.camilo13.tonada.pc.rutaDe
+import io.github.camilo13.tonada.reglas.esImagenDeInternet
+import io.github.camilo13.tonada.reglas.imagenGrande
 import io.github.camilo13.tonada.reglas.tono
 import io.github.camilo13.tonada.ui.Iconos
 import io.github.camilo13.tonada.ui.LocalTemaClaro
@@ -71,6 +73,20 @@ private object Caratulas {
     }
   }
 
+  private val deInternet = guardadas(400)
+
+  fun yaTraida(url: String?, grande: Boolean): ImageBitmap? = url?.let { deInternet["$grande:$it"]?.imagen }
+
+  /** La de una de internet. Solo de los servidores de carátulas de YouTube y de Spotify. */
+  suspend fun traer(url: String, grande: Boolean, pedir: (String) -> ByteArray): ImageBitmap? {
+    if (!esImagenDeInternet(url)) return null
+    yaTraida(url, grande)?.let { return it }
+    return withContext(lectores) {
+      // Si no llega o está dañada, se queda el cuadro de color; la próxima vez se intenta de nuevo.
+      runCatching { cuadrada(pedir(if (grande) imagenGrande(url) else url), if (grande) 480 else 128) }.getOrNull()?.also { deInternet["$grande:$url"] = Leida(it) }
+    }
+  }
+
   /** El cuadro del centro, del tamaño en que se va a ver. */
   private fun cuadrada(bytes: ByteArray, maximo: Int): ImageBitmap =
     ImagenSkia.makeFromEncoded(bytes).use { original ->
@@ -95,10 +111,22 @@ private fun colorDe(texto: String?, claro: Boolean): Pair<Color, Color> {
 @Composable
 fun Portada(c: Cancion, modifier: Modifier = Modifier, grande: Boolean = false, forma: Shape = RoundedCornerShape(4.dp)) {
   val imagen by produceState(Caratulas.yaLeida(c, grande), c.id, c.tamano, grande) { value = Caratulas.leer(c, grande) }
-  val (fondo, tinta) = colorDe(c.album ?: c.artista, LocalTemaClaro.current)
+  Marco(imagen, c.album ?: c.artista, modifier, forma)
+}
+
+/** La carátula de una de internet; mientras llega (o si no hay), un cuadro de color con una nota. */
+@Composable
+fun PortadaDeInternet(url: String?, deQuien: String?, modifier: Modifier = Modifier, grande: Boolean = false, forma: Shape = RoundedCornerShape(4.dp)) {
+  val internet = LocalVentana.current.tonada.internet
+  val imagen by produceState(Caratulas.yaTraida(url, grande), url, grande) { value = url?.let { Caratulas.traer(it, grande, internet::caratula) } }
+  Marco(imagen, deQuien, modifier, forma)
+}
+
+@Composable
+private fun Marco(imagen: ImageBitmap?, deQuien: String?, modifier: Modifier, forma: Shape) {
+  val (fondo, tinta) = colorDe(deQuien, LocalTemaClaro.current)
   Box(modifier.clip(forma).background(fondo), contentAlignment = Alignment.Center) {
-    val i = imagen
-    if (i != null) Image(i, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    if (imagen != null) Image(imagen, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     else Icon(Iconos.nota, null, Modifier.fillMaxSize(0.42f), tint = tinta)
   }
 }

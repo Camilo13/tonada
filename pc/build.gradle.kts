@@ -49,7 +49,7 @@ compose.desktop {
       licenseFile.set(rootProject.file("LICENSE"))
       // Lo que dice ./gradlew :pc:suggestRuntimeModules.
       // Más jdk.crypto.ec, que no sale ahí: es el candado de https de Google.
-      modules("java.instrument", "java.management", "jdk.unsupported", "jdk.crypto.ec")
+      modules("java.instrument", "java.management", "java.net.http", "jdk.dynalink", "jdk.unsupported", "jdk.crypto.ec")
       linux { iconFile.set(project.file("iconos/tonada.png")) }
       windows {
         menu = true
@@ -78,4 +78,8 @@ val claveDeGoogle =
 tasks.processResources { from(claveDeGoogle) }
 
 // ./gradlew :pc:test -Ptonada.musica=/home/…/Música dibuja las páginas con esa música.
-tasks.withType<Test>().configureEach { providers.gradleProperty("tonada.musica").orNull?.let { systemProperty("tonada.musica", it) } }
+tasks.withType<Test>().configureEach {
+  providers.gradleProperty("tonada.musica").orNull?.let { systemProperty("tonada.musica", it) }
+  // Muchas esperan a que suene algo: varias a la vez, si el computador tiene con qué.
+  maxParallelForks = (Runtime.getRuntime().availableProcessors() / 4).coerceAtLeast(1)
+}

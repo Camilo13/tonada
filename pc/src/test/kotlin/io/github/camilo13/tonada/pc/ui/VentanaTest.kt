@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
@@ -20,17 +21,27 @@ import io.github.camilo13.tonada.cuenta.ReglasDeCuenta
 import io.github.camilo13.tonada.cuenta.google.ClaveDeGoogle
 import io.github.camilo13.tonada.cuenta.google.DuenoDeCuenta
 import io.github.camilo13.tonada.datos.Apariencia
+import io.github.camilo13.tonada.pc.ParaSonar
 import io.github.camilo13.tonada.pc.ParlantesDeMentira
 import io.github.camilo13.tonada.pc.TonadaPc
 import io.github.camilo13.tonada.pc.esperar
+import io.github.camilo13.tonada.pc.internet.InternetDeMentira
 import io.github.camilo13.tonada.pc.poner
+import io.github.camilo13.tonada.reglas.EnFila
+import io.github.camilo13.tonada.reglas.EnlaceDeSpotify
 import io.github.camilo13.tonada.reglas.TamanoLetra
 import io.github.camilo13.tonada.reglas.Tema
+import io.github.camilo13.tonada.reglas.TipoDeSpotify
 import io.github.camilo13.tonada.ui.AccionesDeCuenta
 import io.github.camilo13.tonada.ui.PanelDeCuenta
 import io.github.camilo13.tonada.ui.TemaTonada
+import io.github.camilo13.tonada.youtube.CancionDeSpotify
+import io.github.camilo13.tonada.youtube.DeSpotify
+import io.github.camilo13.tonada.youtube.EnInternet
+import io.github.camilo13.tonada.youtube.ListaCompartida
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.coroutines.ContinuationInterceptor
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.createDirectories
 import kotlin.io.path.deleteRecursively
@@ -39,9 +50,11 @@ import kotlin.io.path.writeBytes
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.skia.Color
 import org.jetbrains.skia.Image
+import org.jetbrains.skia.Surface as Lienzo
 
 /**
  * Dibuja cada página de la ventana, sin abrir ninguna, y deja la foto en pc/build/capturas para
@@ -54,18 +67,25 @@ class VentanaTest {
 
   @AfterTest fun borrar() = raiz.deleteRecursively()
 
-  private fun foto(t: TonadaPc, nombre: String, pagina: Pagina, a: Apariencia = Apariencia(), ancho: Int = 1180, alto: Int = 760) {
-    val escena = ImageComposeScene(ancho, alto, Density(1f), Dispatchers.Unconfined) { TemaTonada(a) { Ventana(t, a, pagina) } }
-    try {
+  private fun foto(t: TonadaPc, nombre: String, pagina: Pagina, a: Apariencia = Apariencia(), ancho: Int = 1180, alto: Int = 760, buscado: String = "") {
+    dibujar(ancho, alto, { TemaTonada(a) { Ventana(t, a, pagina, buscado) } }) { escena ->
       var imagen: Image = escena.render()
       // Unos cuadros más, para que lleguen las carátulas.
-      for (i in 1..12) {
-        Thread.sleep(40)
+      for (i in 1..if (buscado.isEmpty()) 12 else 30) {
+        delay(40)
         imagen = escena.render(i * 40_000_000L)
       }
       val png = checkNotNull(imagen.encodeToData()).bytes
       assertTrue(png.size > 5_000, "$nombre salió vacía")
       fotos.resolve("$nombre.png").writeBytes(png)
+    }
+  }
+
+  /** Todo en un solo hilo, como en la ventana de verdad: Compose no se puede tocar desde varios. */
+  private fun dibujar(ancho: Int, alto: Int, contenido: @Composable () -> Unit, usar: suspend (ImageComposeScene) -> Unit) = runBlocking {
+    val escena = ImageComposeScene(ancho, alto, Density(1f), checkNotNull(coroutineContext[ContinuationInterceptor]), contenido)
+    try {
+      usar(escena)
     } finally {
       escena.close()
     }
@@ -108,6 +128,52 @@ class VentanaTest {
   }
 
   @Test
+  fun `lo de internet se dibuja`() {
+    val musica = raiz.resolve("musica")
+    for (n in listOf("Los Tales - La buena", "Los Tales - Otra tarde")) poner("wav", musica, n)
+    fun una(l: Char, titulo: String, ms: Long = 2_000) = EnInternet(l.toString().repeat(11), titulo, "Los Tales", ms, "https://lh3.googleusercontent.com/$l=w120-h120")
+    val album = EnlaceDeSpotify(TipoDeSpotify.LISTA, "l".repeat(22))
+    val tema = EnlaceDeSpotify(TipoDeSpotify.CANCION, "t".repeat(22))
+    fun deSpotify(l: Char, titulo: String, ms: Long = 2_000) = CancionDeSpotify(l.toString().repeat(22), titulo, listOf("Los Tales"), ms, "https://i.scdn.co/image/$l")
+    val internet =
+      InternetDeMentira().apply {
+        resultados = listOf(una('a', "La buena"), una('b', "Una canción con un nombre larguísimo que de verdad no cabe en el renglón de la ventana"), una('c', "Está en la fila", 245_000), una('d', "La que baja", 3_725_000))
+        imagen = Lienzo.makeRasterN32Premul(64, 64).use { s ->
+          s.canvas.clear(Color.makeRGB(200, 90, 40))
+          checkNotNull(s.makeImageSnapshot().encodeToData()).bytes
+        }
+        listas = mapOf("PL" + "x".repeat(20) to ListaCompartida("Para la carretera", "Ana", resultados + una('e', "Otra tarde", 90_000)))
+        deSpotify = mapOf(
+          album to DeSpotify(TipoDeSpotify.LISTA, album.id, "Mis de siempre", "Ana", "https://i.scdn.co/image/x", listOf(deSpotify('p', "La buena"), deSpotify('q', "Otra tarde", 90_000), deSpotify('r', "La nueva"))),
+          tema to DeSpotify(TipoDeSpotify.CANCION, tema.id, "La nueva", "Los Tales", null, listOf(deSpotify('r', "La nueva"))),
+        )
+      }
+    val t = TonadaPc(raiz.resolve("datos").createDirectories(), musica, internet = internet) { ParlantesDeMentira(msPorPedazo = 60) }
+    try {
+      foto(t, "p-ajustes-internet", Pagina.Ajustes, alto = 1500)
+      t.empezar()
+      esperar("leer la carpeta") { t.biblioteca.vista.value?.canciones?.size == 2 }
+      t.reproductor.tocarDeInternet(internet.resultados.drop(1).map { ParaSonar(it) }, 0)
+      esperar("que suene") { t.reproductor.posicionMs > 0 }
+      internet.demoraMs = 60_000
+      t.bajadas.guardar(listOf(EnFila("a".repeat(11), "La buena"), EnFila("d".repeat(11), "La que baja"), EnFila("c".repeat(11), "Está en la fila")))
+      esperar("la pregunta y la que baja") { t.bajadas.pregunta.value != null && t.bajadas.ahora.value?.id?.startsWith("d") == true }
+      foto(t, "f-buscar", Pagina.Buscar, buscado = "la buena")
+      foto(t, "g-buscar-claro", Pagina.Buscar, Apariencia(tema = Tema.SOL), ancho = 760, alto = 520, buscado = "la buena")
+      foto(t, "h-buscar-nada", Pagina.Buscar)
+      foto(t, "i-video", Pagina.Buscar, buscado = "https://youtu.be/${"c".repeat(11)}")
+      foto(t, "j-spotify", Pagina.Buscar, buscado = "https://open.spotify.com/track/${tema.id}")
+      foto(t, "k-lista", Pagina.DeYouTube("PL" + "x".repeat(20)))
+      foto(t, "l-lista-spotify", Pagina.Buscar, buscado = "https://open.spotify.com/playlist/${album.id}")
+      foto(t, "m-no-llega", Pagina.DeYouTube("PL" + "z".repeat(20)))
+      internet.conRed = false
+      foto(t, "n-sin-red", Pagina.Buscar, buscado = "algo que no hay")
+    } finally {
+      runBlocking { t.terminar() }
+    }
+  }
+
+  @Test
   fun `la cuenta se dibuja en cada momento`() {
     val adentro =
       EstadoDeCuenta(
@@ -128,7 +194,7 @@ class VentanaTest {
       )
     val nada = AccionesDeCuenta({}, {}, {}, {}, {}, {})
     for ((nombre, a) in listOf("d-cuenta" to Apariencia(), "e-cuenta-clara" to Apariencia(tema = Tema.SOL, letra = TamanoLetra.entries.last()))) {
-      val escena = ImageComposeScene(1500, 1100, Density(1f), Dispatchers.Unconfined) {
+      val contenido = @Composable {
         TemaTonada(a) {
           Surface(Modifier.fillMaxSize()) {
             FlowRow(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(32.dp), verticalArrangement = Arrangement.spacedBy(32.dp)) {
@@ -137,11 +203,9 @@ class VentanaTest {
           }
         }
       }
-      try {
+      dibujar(1500, 1100, contenido) { escena ->
         escena.render(0)
         fotos.resolve("$nombre.png").writeBytes(checkNotNull(escena.render(400_000_000).encodeToData()).bytes)
-      } finally {
-        escena.close()
       }
     }
   }
@@ -151,21 +215,21 @@ class VentanaTest {
     val musica = raiz.resolve("musica")
     poner("mp3", musica, "x")
     val t = TonadaPc(raiz.resolve("datos").createDirectories(), musica) { ParlantesDeMentira() }
-    val escena = ImageComposeScene(1180, 760, Density(1f), Dispatchers.Unconfined) { Aplicacion(t) }
     try {
       t.empezar()
       esperar("leer la carpeta") { t.biblioteca.vista.value?.canciones?.size == 1 }
-      // Un cuadro cada 16 ms del reloj de la escena; la animación dura cerca de un segundo.
-      val fotosDe = mapOf(5 to "a-entrada-blanco", 45 to "b-entrada-color", 220 to "c-entrada-fin")
-      for (i in 1..220) {
-        val imagen = escena.render(i * 16_000_000L)
-        Thread.sleep(8)
-        fotosDe[i]?.let { fotos.resolve("$it.png").writeBytes(checkNotNull(imagen.encodeToData()).bytes) }
+      dibujar(1180, 760, { Aplicacion(t) }) { escena ->
+        // Un cuadro cada 16 ms del reloj de la escena; la animación dura cerca de un segundo.
+        val fotosDe = mapOf(5 to "a-entrada-blanco", 45 to "b-entrada-color", 220 to "c-entrada-fin")
+        for (i in 1..220) {
+          val imagen = escena.render(i * 16_000_000L)
+          delay(8)
+          fotosDe[i]?.let { fotos.resolve("$it.png").writeBytes(checkNotNull(imagen.encodeToData()).bytes) }
+        }
       }
       // Al final ya no está el fondo de la entrada encima: se ve la barra de abajo.
       assertTrue(fotos.resolve("c-entrada-fin.png").fileSize() > 3 * fotos.resolve("a-entrada-blanco.png").fileSize() / 2)
     } finally {
-      escena.close()
       runBlocking { t.terminar() }
     }
   }

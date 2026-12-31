@@ -49,9 +49,9 @@ class ParlantesDeMentira(private val msPorPedazo: Long = 0) : Salida {
 }
 
 /** Espera a que algo pase, hasta 10 segundos. */
-fun esperar(que: String, condicion: () -> Boolean) = runBlocking {
+fun esperar(que: String, hastaMs: Long = 10_000, condicion: () -> Boolean) = runBlocking {
   try {
-    withTimeout(10_000) { while (!condicion()) delay(10) }
+    withTimeout(hastaMs) { while (!condicion()) delay(10) }
   } catch (e: TimeoutCancellationException) {
     throw AssertionError("No pasó: $que", e)
   }

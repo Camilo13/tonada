@@ -34,7 +34,7 @@ class CuentaEnPcTest {
 
   @Test
   fun `lo que baja queda en la carpeta Tonada con su nombre y la biblioteca lo reconoce`() = runBlocking {
-    val archivos = ArchivosDePc(flowOf(musica), musica)
+    val archivos = ArchivosDePc(CarpetaTonada(flowOf(musica), musica))
     val bajado = raiz.resolve("bajado").apply { writeText("audio") }.toOkioPath()
     // La carpeta de música del sistema todavía no existe: se crea.
     archivos.comprobarQueCaben(10)
@@ -54,7 +54,7 @@ class CuentaEnPcTest {
   fun `solo sube sola la carpeta Tonada de la musica`() = runBlocking {
     // Que el camino hasta la música diga «Tonada» no cuenta.
     val donde = raiz.resolve("Tonada/Música").createDirectories()
-    val archivos = ArchivosDePc(flowOf(donde), musica)
+    val archivos = ArchivosDePc(CarpetaTonada(flowOf(donde), musica))
     val t = TonadaPc(raiz.resolve("datos").createDirectories(), donde) { ParlantesDeMentira() }
     try {
       for (n in listOf("Tonada/una.mp3", "Tonada/adentro/otra.mp3", "Rock/tercera.mp3")) {
@@ -73,7 +73,7 @@ class CuentaEnPcTest {
 
   @Test
   fun `si el disco de la musica no esta no se inventa una carpeta`() = runBlocking {
-    val archivos = ArchivosDePc(flowOf(raiz.resolve("disco/Música")), musica)
+    val archivos = ArchivosDePc(CarpetaTonada(flowOf(raiz.resolve("disco/Música")), musica))
     assertEquals(Motivo.SIN_CARPETA, assertFailsWith<FallaDeCuenta> { archivos.comprobarQueCaben(1) }.motivo)
     assertFalse(Files.exists(raiz.resolve("disco")))
   }

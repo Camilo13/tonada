@@ -31,14 +31,17 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -58,18 +61,20 @@ import io.github.camilo13.tonada.datos.Vista
 import io.github.camilo13.tonada.datos.buscar
 import io.github.camilo13.tonada.datos.deArtista
 import io.github.camilo13.tonada.pc.Escribiendo
+import io.github.camilo13.tonada.reglas.loQueTraeElEnlace
 import io.github.camilo13.tonada.reglas.plural
 import io.github.camilo13.tonada.ui.Iconos
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val MARGEN = 24.dp
+internal val MARGEN = 24.dp
 
 /** Lo que se ve en el centro. [suena] es el id de la que suena. */
 @Composable
 fun PaginaActual(p: Pagina, vista: Vista, suena: String?, apariencia: Apariencia) {
   if (p == Pagina.Ajustes) return Ajustes(apariencia, vista)
-  if (vista.canciones.isEmpty()) return SinMusica()
+  val sirveSinMusica = p == Pagina.Buscar || p is Pagina.DeYouTube || p is Pagina.DeSpotify
+  if (vista.canciones.isEmpty() && !sirveSinMusica) return SinMusica()
   // Cada página empieza arriba, aunque la de antes estuviera bajada.
   key(p) {
     when (p) {
@@ -102,6 +107,8 @@ fun PaginaActual(p: Pagina, vista: Vista, suena: String?, apariencia: Apariencia
         Canciones(c?.nombre ?: "Carpeta", c?.canciones.orEmpty(), suena, etiqueta = c?.padre?.removePrefix(" / ") ?: "Carpeta", volver = true, icono = Iconos.carpeta)
       }
       is Pagina.DeLista -> DeLista(p.id, vista, suena)
+      is Pagina.DeYouTube,
+      is Pagina.DeSpotify -> PaginaDeInternet(p, vista, suena)
       Pagina.Ajustes -> Unit
     }
   }
@@ -125,6 +132,7 @@ private fun SinMusica() {
   val carpeta by v.tonada.carpeta.collectAsState(null)
   Vacio(Iconos.nota, "Aquí va tu música", "Tonada busca en ${carpeta ?: "tu carpeta de música"}. Pon canciones ahí o elige otra carpeta.") {
     BotonDeCarpeta(carpeta?.toString())
+    TextButton(onClick = { v.ir(Pagina.Buscar) }) { Text("O búscala en internet") }
   }
 }
 
@@ -307,21 +315,25 @@ private fun Buscar(vista: Vista, suena: String?) {
       value = withContext(Dispatchers.Default) { buscar(v.busqueda, vista.canciones, vista.artistas, vista.albumes, vista.listas) }
     }
   val lista = rememberLazyListState()
+  var todas by remember(v.busqueda) { mutableStateOf(false) }
   Column(Modifier.padding(horizontal = MARGEN)) {
     OutlinedTextField(
       v.busqueda,
       { v.busqueda = it },
       Modifier.padding(start = 12.dp, top = 24.dp, bottom = 12.dp).widthIn(max = 520.dp).fillMaxWidth().focusRequester(foco).onFocusChanged { Escribiendo.ahora = it.isFocused },
-      placeholder = { Text("Canción, artista, álbum o lista") },
+      placeholder = { Text("Canción, artista o un enlace de YouTube o Spotify") },
       leadingIcon = { Icon(Iconos.buscar, null, Modifier.size(20.dp)) },
       trailingIcon = { if (v.busqueda.isNotEmpty()) BotonIcono(Iconos.cerrar, "Borrar", { v.busqueda = "" }) },
       singleLine = true,
       shape = RoundedCornerShape(24.dp),
     )
-    if (v.busqueda.isBlank()) return@Column
-    if (r.vacio) return@Column Vacio(Iconos.buscar, "Nada con «${v.busqueda.trim()}»", "Prueba con otra palabra")
+    if (v.busqueda.isBlank()) return@Column AyudaDeBuscar()
+    val enlace = remember(v.busqueda) { loQueTraeElEnlace(v.busqueda) }
+    if (enlace != null) return@Column EnlacePegado(enlace, vista, suena)
+    val enInternet = seccionEnInternet(vista, suena)
     Box(Modifier.fillMaxSize()) {
       LazyColumn(state = lista, contentPadding = PaddingValues(bottom = 24.dp)) {
+        if (r.vacio) item { Nota("«${v.busqueda.trim()}» no está en tu música.") }
         grupos("Artistas", r.artistas) { g -> Tarjeta(g.nombre, "Artista", irAlArtista(g)) { Portada(g.muestra, Modifier.size(120.dp), grande = true, forma = CircleShape) } }
         grupos("Álbumes", r.albumes) { g -> Tarjeta(g.nombre, g.artista, irAlAlbum(g)) { Portada(g.muestra, Modifier.size(120.dp), grande = true, forma = RoundedCornerShape(8.dp)) } }
         grupos("Listas", r.listas) { l ->
@@ -330,15 +342,21 @@ private fun Buscar(vista: Vista, suena: String?) {
           }
         }
         if (r.canciones.isNotEmpty()) item { Subtitulo("Canciones") }
-        itemsIndexed(r.canciones, key = { _, c -> c.id }) { i, c -> FilaCancion(c, c.id == suena, { v.tonada.reproductor.tocar(r.canciones, i) }) }
+        // Con lo de internet abajo, de las tuyas se ven unas pocas primero.
+        val pocas = if (todas) r.canciones else r.canciones.take(POCAS_TUYAS)
+        itemsIndexed(pocas, key = { _, c -> c.id }) { i, c -> FilaCancion(c, c.id == suena, { v.tonada.reproductor.tocar(r.canciones, i) }) }
+        if (pocas.size < r.canciones.size) item { TextButton(onClick = { todas = true }, Modifier.padding(start = 4.dp)) { Text("Ver las ${r.canciones.size}") } }
+        enInternet()
       }
       BarraDeDesplazamiento(lista, Modifier.align(Alignment.CenterEnd))
     }
   }
 }
 
+private const val POCAS_TUYAS = 5
+
 @Composable
-private fun Subtitulo(texto: String) {
+internal fun Subtitulo(texto: String) {
   Text(texto, Modifier.padding(start = 12.dp, top = 16.dp, bottom = 6.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold)
 }
 

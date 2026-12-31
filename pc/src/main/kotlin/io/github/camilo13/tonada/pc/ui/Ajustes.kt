@@ -22,6 +22,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +68,7 @@ fun Ajustes(a: Apariencia, vista: Vista) {
       Text("${resumen(vista.canciones)} · ${formatoTamano(vista.tamanoTotal)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Parte("Tu cuenta") { PanelDeCuenta(v.tonada.cuenta, p, conDatosMoviles = false) }
+    Parte("Internet", "Lo que oyes de internet se guarda un tiempo, hasta 300 MB, para que repetirlo no gaste internet. Pasado eso se borra solo lo más viejo.") { LoQueSono() }
     Parte("Cómo se ve") {
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (t in Tema.entries) FilterChip(a.tema == t, { alcance.launch { p.ponerTema(t) } }, { Text(t.nombre) })
@@ -104,6 +109,32 @@ private fun Parte(titulo: String, ayuda: String? = null, contenido: @Composable 
     Text(titulo, fontSize = 17.sp, fontWeight = FontWeight.Bold)
     if (ayuda != null) Text(ayuda, color = MaterialTheme.colorScheme.onSurfaceVariant)
     contenido()
+  }
+}
+
+@Composable
+private fun LoQueSono() {
+  val audios = LocalVentana.current.tonada.audios
+  val alcance = rememberCoroutineScope()
+  var ocupa by remember { mutableStateOf<Long?>(null) }
+  LaunchedEffect(Unit) { ocupa = withContext(Dispatchers.IO) { audios.ocupa() } }
+  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    val o = ocupa ?: return@Row
+    Text(if (o == 0L) "Ahora no ocupa nada." else "Ahora ocupa ${formatoTamano(o)}.")
+    if (o > 0) {
+      OutlinedButton(
+        onClick = {
+          alcance.launch {
+            ocupa = withContext(Dispatchers.IO) {
+              audios.borrarTodo()
+              audios.ocupa()
+            }
+          }
+        }
+      ) {
+        Text("Borrar")
+      }
+    }
   }
 }
 
