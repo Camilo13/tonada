@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -68,7 +69,10 @@ fun Ajustes(a: Apariencia, vista: Vista) {
       Text("${resumen(vista.canciones)} · ${formatoTamano(vista.tamanoTotal)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Parte("Tu cuenta") { PanelDeCuenta(v.tonada.cuenta, p, conDatosMoviles = false) }
-    Parte("Internet", "Lo que oyes de internet se guarda un tiempo, hasta 300 MB, para que repetirlo no gaste internet. Pasado eso se borra solo lo más viejo.") { LoQueSono() }
+    Parte("Internet", "Lo que oyes de internet se guarda un tiempo, hasta 300 MB, para que repetirlo no gaste internet. Pasado eso se borra solo lo más viejo.") {
+      LoQueSono()
+      InicioConInternet()
+    }
     Parte("Cómo se ve") {
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (t in Tema.entries) FilterChip(a.tema == t, { alcance.launch { p.ponerTema(t) } }, { Text(t.nombre) })
@@ -111,6 +115,24 @@ private fun Parte(titulo: String, ayuda: String? = null, contenido: @Composable 
     contenido()
   }
 }
+
+/** Apagado, el Inicio no le pide nada a YouTube Music. */
+@Composable
+private fun InicioConInternet() {
+  val v = LocalVentana.current
+  val alcance = rememberCoroutineScope()
+  val prendido = v.ajustesEnLinea.collectAsState().value?.inicio ?: return
+  Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.weight(1f)) {
+      Text("Mezclas y Explorar en el Inicio", fontWeight = FontWeight.SemiBold)
+      Text(if (prendido) INICIO_PRENDIDO else "Apagado: el Inicio muestra solo lo de tu computador y no le pide nada a YouTube Music.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Switch(prendido, { alcance.launch { v.tonada.preferencias.ponerInicioConInternet(it) } })
+  }
+}
+
+private const val INICIO_PRENDIDO =
+  "Con internet, el Inicio trae mezclas hechas con lo que más escuchas y Explorar. Para eso busca en YouTube Music, sin cuenta, el artista y el nombre de algunas de tus canciones; nada más sale del computador."
 
 @Composable
 private fun LoQueSono() {

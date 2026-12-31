@@ -46,6 +46,8 @@ data class EstadoDelReproductor(
   val apagado: Apagado = Apagado(),
   /** Las de internet que hay en la cola, por su id («yt:…»). */
   val enLinea: Map<String, EnInternet> = emptyMap(),
+  /** De dónde salió la cola: «Me gusta», «Mezcla de…». null si no se sabe (Tonada recién abierta). */
+  val origen: String? = null,
 ) {
   /** La de la cola que es de tu música o de internet; null si ya no está. */
   fun cual(id: String?, vista: Vista?): EnLaCola? =
@@ -142,23 +144,24 @@ class Reproductor(
 
   // ---------- Lo que se toca en la ventana ----------
 
-  /** Una cola nueva que empieza por la de [inicio]. Con [modo], cambia el modo («Mezclar»). */
-  fun tocar(canciones: List<Cancion>, inicio: Int, modo: Modo? = null): Job {
+  /** Una cola nueva que empieza por la de [inicio]. [origen]: de dónde sale. Con [modo], cambia el modo («Mezclar»). */
+  fun tocar(canciones: List<Cancion>, inicio: Int, origen: String? = null, modo: Modo? = null): Job {
     agregando?.cancel()
-    return hacer { otraCola(canciones.map { it.id }, emptyList(), inicio, modo) }
+    return hacer { otraCola(canciones.map { it.id }, emptyList(), inicio, origen, modo) }
   }
 
   /** Lo mismo con lo de internet: las que ya tienes suenan de tu música. */
-  fun tocarDeInternet(canciones: List<ParaSonar>, inicio: Int, modo: Modo? = null): Job {
+  fun tocarDeInternet(canciones: List<ParaSonar>, inicio: Int, origen: String? = null): Job {
     agregando?.cancel()
-    return hacer { otraCola(canciones.map { it.id }, canciones, inicio, modo) }
+    return hacer { otraCola(canciones.map { it.id }, canciones, inicio, origen) }
   }
 
-  private suspend fun otraCola(ids: List<String>, deInternet: List<ParaSonar>, inicio: Int, modo: Modo?) {
+  private suspend fun otraCola(ids: List<String>, deInternet: List<ParaSonar>, inicio: Int, origen: String?, modo: Modo? = null) {
     if (ids.isEmpty()) return
     fallas.sono()
     tanda++
     recordar(deInternet)
+    _estado.update { it.copy(origen = origen) }
     ponerCola(ColaDeReproduccion.de(ids, inicio, modo ?: _estado.value.cola.modo), sonar = true)
   }
 
@@ -175,7 +178,7 @@ class Reproductor(
    * [pasos] da cada una lista para sonar, o null si no se encontró. [alNoHaber]: no se encontró
    * ninguna. [alFallar]: se dejó de buscar porque no se pudo (sin internet, pausa…).
    */
-  fun tocarBuscando(pasos: List<suspend () -> ParaSonar?>, alNoHaber: () -> Unit, alFallar: (NoSePudo) -> Unit) {
+  fun tocarBuscando(pasos: List<suspend () -> ParaSonar?>, origen: String?, alNoHaber: () -> Unit, alFallar: (NoSePudo) -> Unit) {
     agregando?.cancel()
     agregando =
       alcance.launch {
@@ -186,7 +189,7 @@ class Reproductor(
           if (primera == null) return@launch alNoHaber()
           var mia = 0
           hacer {
-              otraCola(listOf(primera.id), listOf(primera), 0, null)
+              otraCola(listOf(primera.id), listOf(primera), 0, origen)
               mia = tanda
             }
             .join()
@@ -204,8 +207,8 @@ class Reproductor(
       }
   }
 
-  fun mezclar(canciones: List<Cancion>) {
-    if (canciones.isNotEmpty()) tocar(canciones, canciones.indices.random(), Modo.ALEATORIO)
+  fun mezclar(canciones: List<Cancion>, origen: String? = null) {
+    if (canciones.isNotEmpty()) tocar(canciones, canciones.indices.random(), origen, Modo.ALEATORIO)
   }
 
   fun playPausa() = hacer { if (_estado.value.sonando) pausar() else sonar() }

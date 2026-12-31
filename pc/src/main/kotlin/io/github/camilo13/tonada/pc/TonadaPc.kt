@@ -14,7 +14,11 @@ import io.github.camilo13.tonada.datos.Biblioteca
 import io.github.camilo13.tonada.datos.Preferencias
 import io.github.camilo13.tonada.datos.abrir
 import io.github.camilo13.tonada.importar.DesdeYouTube
+import io.github.camilo13.tonada.inicio.Explorar
+import io.github.camilo13.tonada.inicio.FuentesDeYouTube
 import io.github.camilo13.tonada.inicio.IdsEnLaBase
+import io.github.camilo13.tonada.inicio.InicioEnLinea
+import io.github.camilo13.tonada.inicio.Recomendador
 import io.github.camilo13.tonada.pc.audio.Parlantes
 import io.github.camilo13.tonada.pc.audio.Salida
 import io.github.camilo13.tonada.pc.internet.AudiosEnLinea
@@ -98,9 +102,22 @@ class TonadaPc(
   /** Lo que se oye de internet. */
   val audios = AudiosEnLinea(datos.resolve("en-linea"), direcciones, internet::trozo, internet::hayRed)
 
+  /** Cuál video de YouTube es cada canción tuya y cada una de Spotify. */
+  private val idsDeYouTube = IdsEnLaBase(base.enYouTube())
+
+  private fun enPausa() = guardia.pausaHasta() != null
+
   /** Cada canción de Spotify en YouTube Music, buscada una vez y recordada. */
-  val spotifyEnYouTube =
-    SpotifyEnYouTube({ internet.buscador.buscar(it).canciones }, IdsEnLaBase(base.enYouTube()), enPausa = { guardia.pausaHasta() != null })
+  val spotifyEnYouTube = SpotifyEnYouTube({ internet.buscador.buscar(it).canciones }, idsDeYouTube, enPausa = ::enPausa)
+
+  /** Las páginas de Explorar, guardadas un día en la memoria. */
+  val explorar by lazy { Explorar(internet.buscador, internet.descubrir, enPausa = ::enPausa) }
+
+  /** «Para ti» en el Inicio: lo de la última vez al abrir, y se renueva cada 12 horas. */
+  val inicioEnLinea by lazy {
+    val recomendador = Recomendador(FuentesDeYouTube(internet.buscador, internet.descubrir), idsDeYouTube)
+    InicioEnLinea(datos.resolve("inicio.json").toFile(), recomendador, alcance, enPausa = ::enPausa)
+  }
 
   val reproductor = Reproductor(biblioteca, preferencias, alcance, audios, { textoDePausa(guardia.pausaHasta()) }, abrirSalida)
 

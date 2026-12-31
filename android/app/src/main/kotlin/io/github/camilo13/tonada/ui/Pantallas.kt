@@ -344,7 +344,7 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
           }
         }
         if (hayInternet) {
-          item(key = "generos") { Seccion("Géneros") { Baldosas(GENEROS) { nav.ir(Ruta.Rincon(it.nombre, it.consulta)) } } }
+          item(key = "generos") { Seccion("Géneros") { Baldosas(GENEROS, Modifier.padding(horizontal = 16.dp)) { nav.ir(Ruta.Rincon(it.nombre, it.consulta)) } } }
         }
       }
       r.vacio && conInternet ->

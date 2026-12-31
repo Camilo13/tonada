@@ -1,15 +1,14 @@
 package io.github.camilo13.tonada.pc.internet
 
 import io.github.camilo13.tonada.reglas.EnlaceDeSpotify
-import io.github.camilo13.tonada.reglas.enlaceDeLista
 import io.github.camilo13.tonada.youtube.Buscador
 import io.github.camilo13.tonada.youtube.BuscadorEnLinea
 import io.github.camilo13.tonada.youtube.ConexionHttp
 import io.github.camilo13.tonada.youtube.DeSpotify
+import io.github.camilo13.tonada.youtube.Descubridor
 import io.github.camilo13.tonada.youtube.Descubrir
 import io.github.camilo13.tonada.youtube.LectorDeSpotify
 import io.github.camilo13.tonada.youtube.LectorDeYouTube
-import io.github.camilo13.tonada.youtube.ListaCompartida
 import io.github.camilo13.tonada.youtube.Trozo
 import io.github.camilo13.tonada.youtube.Video
 import java.io.IOException
@@ -21,6 +20,9 @@ import java.net.InetSocketAddress
 /** Lo que Tonada le pide a YouTube y a Spotify. Todo bloquea. En las pruebas hay uno de mentiras. */
 interface MusicaDeInternet {
   val buscador: Buscador
+
+  /** Mezclas, artistas, álbumes y listas de YouTube Music. */
+  val descubrir: Descubridor
 
   fun hayRed(): Boolean
 
@@ -35,8 +37,6 @@ interface MusicaDeInternet {
   /** Una carátula, por su dirección. */
   fun caratula(url: String): ByteArray
 
-  fun lista(id: String): ListaCompartida
-
   fun deSpotify(enlace: EnlaceDeSpotify): DeSpotify
 
   /** A dónde lleva un enlace corto de Spotify. */
@@ -47,9 +47,9 @@ interface MusicaDeInternet {
 class InternetDeVerdad : MusicaDeInternet {
   private val conexion by lazy { ConexionHttp() }
   private val lector by lazy { LectorDeYouTube(conexion) }
-  private val descubrir by lazy { Descubrir(conexion) }
   private val spotify by lazy { LectorDeSpotify() }
   override val buscador by lazy { BuscadorEnLinea(conexion) }
+  override val descubrir by lazy { Descubrir(conexion) }
 
   override fun hayRed(): Boolean = hayCamino()
 
@@ -60,8 +60,6 @@ class InternetDeVerdad : MusicaDeInternet {
   override fun imagen(video: Video) = lector.imagen(video)
 
   override fun caratula(url: String): ByteArray = conexion.todo(url, MAXIMO_DE_CARATULA)
-
-  override fun lista(id: String) = descubrir.listaCompartida(enlaceDeLista(id))
 
   override fun deSpotify(enlace: EnlaceDeSpotify) = spotify.leer(enlace)
 

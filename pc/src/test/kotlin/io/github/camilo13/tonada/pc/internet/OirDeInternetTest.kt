@@ -158,7 +158,7 @@ class OirDeInternetTest {
     val t = abrir(InternetDeMentira(), ParlantesDeMentira(msPorPedazo = 10))
     val buscadas = CopyOnWriteArrayList<Char>()
     val pasos = "abcdefg".map { l -> suspend { buscadas += l; if (l == 'a') null else ParaSonar(una(l)) } }
-    t.reproductor.tocarBuscando(pasos, {}, {})
+    t.reproductor.tocarBuscando(pasos, null, {}, {})
     esperar("empezar") { t.suena == "La b" && t.reproductor.estado.value.sonando }
     esperar("buscar dos más") { t.reproductor.estado.value.cola.ids.size == 3 }
     assertEquals("abcd".toList(), buscadas.toList())
@@ -172,9 +172,9 @@ class OirDeInternetTest {
 
     var nadie = false
     var falla: NoSePudo? = null
-    t.reproductor.tocarBuscando(listOf(suspend { null }), { nadie = true }, {})
+    t.reproductor.tocarBuscando(listOf(suspend { null }), null, { nadie = true }, {})
     esperar("ninguna") { nadie }
-    t.reproductor.tocarBuscando(listOf(suspend { throw NoSePudo(Motivo.SIN_INTERNET) }), {}, { falla = it })
+    t.reproductor.tocarBuscando(listOf(suspend { throw NoSePudo(Motivo.SIN_INTERNET) }), null, {}, { falla = it })
     esperar("la falla") { falla != null }
   }
 }

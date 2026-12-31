@@ -8,9 +8,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,17 +22,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -52,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import io.github.camilo13.tonada.cuenta.EnElMenu
 import io.github.camilo13.tonada.cuenta.enElMenu
 import io.github.camilo13.tonada.datos.Cancion
+import io.github.camilo13.tonada.pc.Escribiendo
 import io.github.camilo13.tonada.reglas.formatoDuracionLarga
 import io.github.camilo13.tonada.reglas.formatoTiempo
 import io.github.camilo13.tonada.reglas.plural
@@ -83,6 +92,45 @@ fun BotonIcono(
   ) {
     IconButton(onClick = alTocar, modifier = modifier.size(36.dp), enabled = activo) {
       Icon(icono, texto, Modifier.size(tamano), tint = if (activo) color else color.copy(alpha = 0.38f))
+    }
+  }
+}
+
+/** Un botón con dibujo y palabras. [lleno]: el principal de la página. */
+@Composable
+fun BotonConIcono(icono: ImageVector, texto: String, lleno: Boolean = false, activo: Boolean = true, alTocar: () -> Unit) {
+  val contenido: @Composable RowScope.() -> Unit = {
+    Icon(icono, null, Modifier.size(18.dp))
+    Spacer(Modifier.width(8.dp))
+    Text(texto)
+  }
+  if (lleno) Button(alTocar, enabled = activo, content = contenido) else OutlinedButton(alTocar, enabled = activo, content = contenido)
+}
+
+/** Mientras se escribe aquí, la barra espaciadora escribe y no pausa. */
+@Composable
+fun Modifier.escribiendo(): Modifier {
+  DisposableEffect(Unit) { onDispose { Escribiendo.ahora = false } }
+  return onFocusChanged { Escribiendo.ahora = it.isFocused }
+}
+
+/** Arriba de una página: qué es, cómo se llama y lo que se puede hacer con todo lo que trae. */
+@Composable
+fun Encabezado(titulo: String, etiqueta: String?, sub: String?, volver: Boolean = false, arte: (@Composable (Modifier) -> Unit)? = null, botones: @Composable () -> Unit) {
+  val v = LocalVentana.current
+  Column {
+    if (volver) BotonIcono(Iconos.atras, "Volver", { v.volver() }, Modifier.padding(top = 12.dp))
+    Row(Modifier.padding(start = 12.dp, top = if (volver) 8.dp else 24.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+      if (arte != null) {
+        arte(Modifier.size(132.dp))
+        Spacer(Modifier.width(20.dp))
+      }
+      Column {
+        if (etiqueta != null) Text(etiqueta, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(titulo, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (sub != null) Text(sub, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) { botones() }
+      }
     }
   }
 }
@@ -198,7 +246,7 @@ private fun MenuDeCancion(c: Cancion, abierto: Boolean, enLista: String?, cerrar
 
 /** Un artista, un álbum o una carpeta en cuadros. */
 @Composable
-fun Tarjeta(titulo: String, sub: String, alTocar: () -> Unit, modifier: Modifier = Modifier, arte: @Composable () -> Unit) {
+fun Tarjeta(titulo: String, sub: String?, alTocar: () -> Unit, modifier: Modifier = Modifier, arte: @Composable () -> Unit) {
   val raton = remember { MutableInteractionSource() }
   val encima by raton.collectIsHoveredAsState()
   Column(
@@ -212,7 +260,7 @@ fun Tarjeta(titulo: String, sub: String, alTocar: () -> Unit, modifier: Modifier
     arte()
     Spacer(Modifier.height(10.dp))
     Text(titulo, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-    Text(sub, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (sub != null) Text(sub, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
   }
 }
 
@@ -234,5 +282,10 @@ fun Vacio(icono: ImageVector, titulo: String, texto: String? = null, boton: @Com
 
 @Composable
 fun BarraDeDesplazamiento(estado: LazyListState, modifier: Modifier) {
+  VerticalScrollbar(rememberScrollbarAdapter(estado), modifier.fillMaxHeight().padding(2.dp))
+}
+
+@Composable
+fun BarraDeDesplazamiento(estado: LazyGridState, modifier: Modifier) {
   VerticalScrollbar(rememberScrollbarAdapter(estado), modifier.fillMaxHeight().padding(2.dp))
 }

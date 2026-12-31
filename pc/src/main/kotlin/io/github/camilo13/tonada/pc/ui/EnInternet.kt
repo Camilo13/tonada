@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -18,7 +19,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -27,7 +30,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.Vista
+import io.github.camilo13.tonada.inicio.GENEROS
 import io.github.camilo13.tonada.reglas.BUSCAR_EN_VIDEOS
 import io.github.camilo13.tonada.reglas.DeUnEnlace
 import io.github.camilo13.tonada.reglas.EnFila
@@ -84,7 +88,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
-import kotlinx.coroutines.withContext
 
 /** La imagen que YouTube tiene de cualquier video. */
 fun imagenDeVideo(id: String) = "https://i.ytimg.com/vi/$id/hqdefault.jpg"
@@ -228,10 +231,28 @@ fun NoLlego(texto: String, otraVez: () -> Unit) {
 
 // ---------- En Buscar ----------
 
+/** Buscar sin haber escrito nada: tus artistas y, con internet, los géneros. */
 @Composable
-fun AyudaDeBuscar() {
-  Vacio(Iconos.buscar, "Busca en tu música y en internet", "También puedes pegar un enlace de YouTube o de Spotify: una canción, un álbum o una lista.")
+fun SinEscribir(vista: Vista) {
+  val v = LocalVentana.current
+  if (vista.canciones.isEmpty() && v.hayRed != true) {
+    return Vacio(Iconos.buscar, "Busca en tu música y en internet", AYUDA_DE_BUSCAR)
+  }
+  Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+    Nota(AYUDA_DE_BUSCAR)
+    if (vista.artistas.isNotEmpty()) {
+      Seccion("Tus artistas")
+      val artistas = remember(vista) { vista.artistas.sortedByDescending { it.canciones.size }.take(30) }
+      FlowRow(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (a in artistas) SuggestionChip({ v.ir(Pagina.Artista(a.nombre)) }, { Text(a.nombre) }) }
+    }
+    if (v.hayRed == true) {
+      Seccion("Géneros")
+      Box(Modifier.padding(horizontal = 12.dp)) { Rincones(GENEROS) }
+    }
+  }
 }
+
+private const val AYUDA_DE_BUSCAR = "También puedes pegar un enlace de YouTube o de Spotify: una canción, un álbum o una lista."
 
 /** «En internet», debajo de lo que hay en tu música. Busca sola cuando se deja de escribir. */
 @Composable
@@ -240,14 +261,7 @@ fun seccionEnInternet(vista: Vista, suena: String?): LazyListScope.() -> Unit {
   val busqueda = v.enLinea
   val consulta = v.busqueda
   val tipo = v.tipoDeBusqueda
-  // El sistema no avisa cuando se va o vuelve la red: se le pregunta cada tanto, sin gastar nada.
-  val hayRed by
-    produceState(true) {
-      while (true) {
-        value = withContext(Dispatchers.IO) { v.tonada.internet.hayRed() }
-        delay(3_000)
-      }
-    }
+  val hayRed = v.hayRed != false
   LaunchedEffect(consulta, hayRed, busqueda.intento, tipo) {
     delay(BusquedaEnLinea.ESPERA_LOCAL_MS)
     busqueda.buscar(consulta, hayRed, tipo)
@@ -283,7 +297,7 @@ fun seccionEnInternet(vista: Vista, suena: String?): LazyListScope.() -> Unit {
             }
           }
         }
-        filas(filas, suena)
+        filas(filas, suena, "Búsqueda «$consulta»")
         when {
           estado.trayendoMas -> item { Esperando("Trayendo más…") }
           estado.falloMas -> item { NoLlego("No se pudo traer más.", busqueda::verMas) }
@@ -294,14 +308,25 @@ fun seccionEnInternet(vista: Vista, suena: String?): LazyListScope.() -> Unit {
   }
 }
 
-/** Las filas. [spotify]: si son de Spotify, cada una por su id; [enYouTube]: el video de las que ya se encontraron. */
-fun LazyListScope.filas(filas: List<FilaDeInternet>, suena: String?, spotify: Map<String, CancionDeSpotify> = emptyMap(), enYouTube: Map<String, String> = emptyMap()) {
-  itemsIndexed(filas, key = { _, f -> "i:" + f.cancion.id }) { i, f ->
+/**
+ * Las filas, o las primeras [cuantas]: al tocar una, después siguen todas. [origen]: de dónde salen,
+ * para decirlo mientras suenan. [spotify]: si son de Spotify, cada una por su id; [enYouTube]: el
+ * video de las que ya se encontraron.
+ */
+fun LazyListScope.filas(
+  filas: List<FilaDeInternet>,
+  suena: String?,
+  origen: String?,
+  cuantas: Int = filas.size,
+  spotify: Map<String, CancionDeSpotify> = emptyMap(),
+  enYouTube: Map<String, String> = emptyMap(),
+) {
+  itemsIndexed(filas.take(cuantas), key = { _, f -> "i:" + f.cancion.id }) { i, f ->
     val v = LocalVentana.current
     val s = spotify[f.cancion.id]
     val video = if (s == null) f.cancion.id else enYouTube[s.id]
     val estaSonando = suena != null && (suena == f.tuya?.id || suena == f.otra?.id || (video != null && suena == idEnLinea(video)))
-    FilaDeCancionDeInternet(f, estaSonando, { v.oir(filas, i, spotify) }, conMenu = s == null) { v.alBoton(f, s) }
+    FilaDeCancionDeInternet(f, estaSonando, { v.oir(filas, i, origen, spotify) }, conMenu = s == null) { v.alBoton(f, s) }
   }
 }
 
@@ -348,29 +373,18 @@ private fun UnVideo(id: String) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
       Text("Video de YouTube", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Button(
-          enabled = !preparando,
-          onClick = {
-            preparando = true
-            alcance.launch {
-              try {
-                v.oirVideo(id)
-              } finally {
-                preparando = false
-              }
+        BotonConIcono(Iconos.play, if (preparando) "Preparando…" else "Oír", lleno = true, activo = !preparando) {
+          preparando = true
+          alcance.launch {
+            try {
+              v.oirVideo(id)
+            } finally {
+              preparando = false
             }
-          },
-        ) {
-          Icon(Iconos.play, null, Modifier.size(18.dp))
-          Spacer(Modifier.width(8.dp))
-          Text(if (preparando) "Preparando…" else "Oír")
+          }
         }
         if (f.estado == EstadoEnInternet.PARA_GUARDAR) {
-          OutlinedButton(onClick = { v.tonada.bajadas.guardar(listOf(EnFila(id, "Video de YouTube"))) }) {
-            Icon(Iconos.descargar, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Guardar en tu música")
-          }
+          BotonConIcono(Iconos.descargar, "Guardar en tu música") { v.tonada.bajadas.guardar(listOf(EnFila(id, "Video de YouTube"))) }
         } else {
           BotonDeInternet(f) { v.alBoton(f) }
         }
@@ -400,7 +414,7 @@ private fun UnaDeSpotify(e: DeUnEnlace.DeSpotify, vista: Vista, suena: String?) 
   val enYouTube by v.tonada.spotifyEnYouTube.encontradas.collectAsState()
   val f = filasDeInternet(remember(c) { listOf(EnInternet(id, c.titulo, c.artista, c.duracionMs, c.imagen)) }, vista.canciones, ::laTuyaDeSpotify).single()
   val estaSonando = suena != null && (suena == f.tuya?.id || enYouTube[c.id]?.let { suena == idEnLinea(it) } == true)
-  FilaDeCancionDeInternet(f, estaSonando, { v.oir(listOf(f), 0, mapOf(id to c)) }, conMenu = false) { v.alBoton(f, c) }
+  FilaDeCancionDeInternet(f, estaSonando, { v.oir(listOf(f), 0, "Un enlace de Spotify", mapOf(id to c)) }, conMenu = false) { v.alBoton(f, c) }
 }
 
 // ---------- Lo que se está guardando ----------

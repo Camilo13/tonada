@@ -21,6 +21,7 @@ import io.github.camilo13.tonada.cuenta.ReglasDeCuenta
 import io.github.camilo13.tonada.cuenta.google.ClaveDeGoogle
 import io.github.camilo13.tonada.cuenta.google.DuenoDeCuenta
 import io.github.camilo13.tonada.datos.Apariencia
+import io.github.camilo13.tonada.inicio.GENEROS
 import io.github.camilo13.tonada.pc.ParaSonar
 import io.github.camilo13.tonada.pc.ParlantesDeMentira
 import io.github.camilo13.tonada.pc.TonadaPc
@@ -35,10 +36,12 @@ import io.github.camilo13.tonada.reglas.TipoDeSpotify
 import io.github.camilo13.tonada.ui.AccionesDeCuenta
 import io.github.camilo13.tonada.ui.PanelDeCuenta
 import io.github.camilo13.tonada.ui.TemaTonada
+import io.github.camilo13.tonada.youtube.ArtistaEnInternet
 import io.github.camilo13.tonada.youtube.CancionDeSpotify
 import io.github.camilo13.tonada.youtube.DeSpotify
 import io.github.camilo13.tonada.youtube.EnInternet
 import io.github.camilo13.tonada.youtube.ListaCompartida
+import io.github.camilo13.tonada.youtube.ListaEnInternet
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.coroutines.ContinuationInterceptor
@@ -138,10 +141,7 @@ class VentanaTest {
     val internet =
       InternetDeMentira().apply {
         resultados = listOf(una('a', "La buena"), una('b', "Una canción con un nombre larguísimo que de verdad no cabe en el renglón de la ventana"), una('c', "Está en la fila", 245_000), una('d', "La que baja", 3_725_000))
-        imagen = Lienzo.makeRasterN32Premul(64, 64).use { s ->
-          s.canvas.clear(Color.makeRGB(200, 90, 40))
-          checkNotNull(s.makeImageSnapshot().encodeToData()).bytes
-        }
+        imagen = cuadro(200, 90, 40)
         listas = mapOf("PL" + "x".repeat(20) to ListaCompartida("Para la carretera", "Ana", resultados + una('e', "Otra tarde", 90_000)))
         deSpotify = mapOf(
           album to DeSpotify(TipoDeSpotify.LISTA, album.id, "Mis de siempre", "Ana", "https://i.scdn.co/image/x", listOf(deSpotify('p', "La buena"), deSpotify('q', "Otra tarde", 90_000), deSpotify('r', "La nueva"))),
@@ -172,6 +172,49 @@ class VentanaTest {
       runBlocking { t.terminar() }
     }
   }
+
+  @Test
+  fun `el inicio con internet y explorar se dibujan`() {
+    val musica = raiz.resolve("musica")
+    for (n in listOf("Los Tales - La buena", "Los Tales - Otra tarde", "Ana Ruiz - Mar", "Pedro - Lejos", "Pedro - Cerca")) poner("wav", musica, n)
+    fun imagen(l: String) = "https://lh3.googleusercontent.com/$l=w120-h120"
+    fun una(l: Char, titulo: String, de: String) = EnInternet(l.toString().repeat(11), titulo, de, 215_000, imagen("$l"))
+    val internet =
+      InternetDeMentira().apply {
+        // Las tres primeras son tuyas: de ellas salen las mezclas.
+        val tuyas = listOf(una('x', "La buena", "Los Tales"), una('y', "Mar", "Ana Ruiz"), una('z', "Lejos", "Pedro")).map { it.copy(duracionMs = 2_000) }
+        resultados = tuyas + listOf("Una que no tienes", "Otra que tampoco", "La de siempre", "Vuelve", "Mi pueblo", "Amanecer").mapIndexed { i, x -> una('a' + i, x, if (i % 2 == 0) "Los Tales" else "Grupo Nuevo") }
+        artistas = listOf("Los Tales", "Grupo Nuevo", "La Banda", "Los del Valle").map { ArtistaEnInternet(it, "https://music.youtube.com/channel/x", null, 1_250_000) }
+        albumes = listOf("El primero", "El segundo").map { ListaEnInternet(it, "https://music.youtube.com/playlist?list=PL" + "x".repeat(20), "Los Tales", imagen(it.takeLast(3)), 12) }
+        deLaGente = listOf("Vallenatos de oro", "Para la finca").map { ListaEnInternet(it, "https://music.youtube.com/playlist?list=PL" + "x".repeat(20), "Ana", imagen(it.takeLast(3)), 12) }
+        this.imagen = cuadro(40, 110, 160)
+      }
+    val t = TonadaPc(raiz.resolve("datos").createDirectories(), musica, internet = internet) { ParlantesDeMentira(msPorPedazo = 60) }
+    try {
+      t.empezar()
+      esperar("leer la carpeta") { t.biblioteca.vista.value?.canciones?.size == 5 }
+      foto(t, "q-inicio-armando", Pagina.Inicio)
+      esperar("armar las mezclas", hastaMs = 40_000) { t.inicioEnLinea.paraTi.value != null }
+      foto(t, "r-inicio-internet", Pagina.Inicio, alto = 2300)
+      foto(t, "s-inicio-chico", Pagina.Inicio, Apariencia(tema = Tema.SOL), ancho = 760, alto = 2000)
+      foto(t, "t-mezcla", Pagina.DeMezcla(t.inicioEnLinea.paraTi.value!!.mezclas.first()))
+      foto(t, "u-genero", Pagina.DeRincon(GENEROS[1]), alto = 1100)
+      foto(t, "v-artista", Pagina.ArtistaDeInternet("Los Tales"), alto = 1100)
+      foto(t, "w-artista-tuyo", Pagina.Artista("Los Tales"))
+      // Con el internet apagado en Ajustes, solo lo tuyo.
+      runBlocking { t.preferencias.ponerInicioConInternet(false) }
+      foto(t, "x-inicio-apagado", Pagina.Inicio)
+    } finally {
+      runBlocking { t.terminar() }
+    }
+  }
+
+  /** Una carátula de un solo color. */
+  private fun cuadro(r: Int, g: Int, b: Int): ByteArray =
+    Lienzo.makeRasterN32Premul(64, 64).use { s ->
+      s.canvas.clear(Color.makeRGB(r, g, b))
+      checkNotNull(s.makeImageSnapshot().encodeToData()).bytes
+    }
 
   @Test
   fun `la cuenta se dibuja en cada momento`() {

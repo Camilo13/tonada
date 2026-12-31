@@ -76,6 +76,12 @@ object Iconos {
 
   val repetir = icono("repetir") { REPETIR.forEach { trazo(it) } }
 
+  val renovar =
+    icono("renovar") {
+      trazo("M21 12a9 9 0 1 1-9-9c2.5 0 4.9 1 6.7 2.7L21 8")
+      trazo("M21 3v5h-5")
+    }
+
   val repetirUna =
     icono("repetirUna") {
       REPETIR.forEach { trazo(it) }
