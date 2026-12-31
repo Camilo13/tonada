@@ -42,10 +42,8 @@ app, con su cuenta, y con ese mismo entran todos: cada persona con la suya y a s
 
 Como `drive.file` no es un permiso confidencial, no aplican ni el aviso de «app sin verificar» ni el tope de
 100 personas ([público](https://support.google.com/cloud/answer/15549945),
-[permisos de Drive](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)). Lo que sí
-puede pasar es que la página de Google no diga «Tonada» sino un dominio, hasta
-[verificar la marca](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification),
-que es otro trámite y pide un dominio propio.
+[permisos de Drive](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)). Al entrar,
+Google dice «Ir a Tonada».
 
 ### Si se cambia de clave
 
@@ -134,3 +132,7 @@ El 30 de diciembre de 2026 se probó además con Google de verdad, entre la app 
 simulado: entrar, subir y bajar (también una de 12 MB, por partes), los ♥ y las listas en los dos sentidos,
 oír sin internet, quitar de la cuenta y salir. Y en un TECNO con Android 14: entrar, subir 21
 canciones, salir y volver a entrar sin que se subieran otra vez.
+
+El 31 de diciembre de 2026, con el acceso para todos, entró en la app de PC una cuenta distinta de la
+que creó el acceso: subió cuatro archivos de muestra y un segundo aparato los bajó idénticos. Con la llave de la
+clave anterior, Google contesta 401 y `unauthorized_client`, que es lo que hace pedir «Entrar otra vez».
