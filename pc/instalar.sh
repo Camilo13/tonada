@@ -22,9 +22,10 @@ cat > "$acceso" <<FIN
 Type=Application
 Name=Tonada
 Comment=Tu música, siempre contigo
-Exec="$destino/bin/Tonada"
+Exec="$destino/bin/Tonada" %F
 Icon=$destino/lib/Tonada.png
 Categories=AudioVideo;Audio;Player;
+MimeType=audio/mpeg;audio/mp4;audio/x-m4a;audio/aac;audio/ogg;audio/opus;audio/x-opus+ogg;audio/x-vorbis+ogg;audio/flac;audio/x-flac;audio/wav;audio/x-wav;audio/vnd.wave;audio/x-ms-wma;
 Terminal=false
 FIN
 echo "Listo: busca Tonada en el menú de aplicaciones."

@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import io.github.camilo13.tonada.datos.Vista
 import io.github.camilo13.tonada.pc.EnLaCola
 import io.github.camilo13.tonada.pc.EstadoDelReproductor
+import io.github.camilo13.tonada.pc.rutaDe
 import io.github.camilo13.tonada.reglas.Apagado
 import io.github.camilo13.tonada.reglas.Modo
 import io.github.camilo13.tonada.reglas.ahoraMs
@@ -107,6 +108,7 @@ private fun LoQueSuena(c: EnLaCola?, vista: Vista?, modifier: Modifier) {
 internal fun MeGustaOGuardar(c: EnLaCola, vista: Vista?) {
   val v = LocalVentana.current
   val tuya = c.tuya
+  if (c.suelta != null) return BotonIcono(Iconos.descargar, "Guardar en tu música", { v.tonada.guardarDeAfuera(listOf(rutaDe(c.suelta.rutaRelativa, c.suelta.nombreArchivo))) })
   if (tuya == null) {
     c.deInternet?.let { d -> filasDeInternet(listOf(d), vista?.canciones.orEmpty()).forEach { f -> BotonDeInternet(f) { v.alBoton(f) } } }
     return
@@ -122,8 +124,8 @@ internal fun MeGustaOGuardar(c: EnLaCola, vista: Vista?) {
 /** La carátula de una de la cola, sea tuya o de internet. */
 @Composable
 internal fun PortadaDe(c: EnLaCola, modifier: Modifier, grande: Boolean = false, forma: Shape = RoundedCornerShape(4.dp)) {
-  val tuya = c.tuya
-  if (tuya != null) Portada(tuya, modifier, grande, forma) else PortadaDeInternet(c.deInternet?.imagen, c.artista, modifier, grande, forma)
+  val archivo = c.archivo
+  if (archivo != null) Portada(archivo, modifier, grande, forma) else PortadaDeInternet(c.deInternet?.imagen, c.artista, modifier, grande, forma)
 }
 
 @Composable

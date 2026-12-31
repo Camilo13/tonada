@@ -81,6 +81,13 @@ fun versionNueva(instalada: String, publicaciones: List<Publicacion>): VersionNu
   return VersionNueva(numeros.joinToString("."), enlace)
 }
 
+/**
+ * Para el computador: solo las versiones que ya traen su instalador ([archivo]), y se abre la página
+ * de la versión, que dice cómo se instala.
+ */
+fun lasQueTraen(archivo: String, publicaciones: List<Publicacion>): List<Publicacion> =
+  publicaciones.filter { p -> p.archivos.any { it.first == archivo } }.map { it.copy(archivos = emptyList()) }
+
 /** El texto del aviso. */
 fun textoVersionNueva(version: String) = "Hay una versión nueva de Tonada ($version)."
 

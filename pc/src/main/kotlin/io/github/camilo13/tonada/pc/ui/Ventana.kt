@@ -82,6 +82,9 @@ fun Ventana(tonada: TonadaPc, apariencia: Apariencia, alAbrir: EstadoDeVentana.(
   LaunchedEffect(estado) { tonada.reproductor.mensajes.collect { estado.decir(it) } }
   LaunchedEffect(estado) { estado.mirarLaRed() }
   LaunchedEffect(estado) { tonada.teclas.collect(estado::alTeclear) }
+  LaunchedEffect(estado) {
+    tonada.avisos.collect { a -> if (a.porGuardar.isEmpty()) estado.decir(a.texto) else estado.decir(a.texto, "Guardar") { tonada.guardarDeAfuera(a.porGuardar) } }
+  }
   val comoSeDejo = rememberSaveableStateHolder()
   LaunchedEffect(estado) {
     tonada.bajadas.avisos.collect { a ->
@@ -96,24 +99,26 @@ fun Ventana(tonada: TonadaPc, apariencia: Apariencia, alAbrir: EstadoDeVentana.(
 
   CompositionLocalProvider(LocalVentana provides estado) {
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-      Column {
-        Row(Modifier.weight(1f)) {
-          Box(Modifier.weight(1f).fillMaxHeight()) {
-            Row {
-              Lateral(vista, Modifier.width(232.dp).fillMaxHeight())
-              Box(Modifier.weight(1f)) {
-                // Cada página empieza arriba, y al volver a una sigue donde iba.
-                vista?.let { comoSeDejo.SaveableStateProvider(estado.paso) { PaginaActual(estado.pagina, it, reproductor.cola.idActual, apariencia) } }
+      RecibeArchivos(tonada::guardarDeAfuera) {
+        Column {
+          Row(Modifier.weight(1f)) {
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+              Row {
+                Lateral(vista, Modifier.width(232.dp).fillMaxHeight())
+                Box(Modifier.weight(1f)) {
+                  // Cada página empieza arriba, y al volver a una sigue donde iba.
+                  vista?.let { comoSeDejo.SaveableStateProvider(estado.paso) { PaginaActual(estado.pagina, it, reproductor.cola.idActual, apariencia) } }
+                }
               }
+              EnGrande(estado.grande, reproductor.cual(reproductor.cola.idActual, vista), reproductor.origen, vista)
+              SnackbarHost(estado.avisos, Modifier.align(Alignment.BottomCenter).padding(12.dp).width(420.dp))
             }
-            EnGrande(estado.grande, reproductor.cual(reproductor.cola.idActual, vista), reproductor.origen, vista)
-            SnackbarHost(estado.avisos, Modifier.align(Alignment.BottomCenter).padding(12.dp).width(420.dp))
+            if (estado.colaAbierta) vista?.let { PanelDeCola(reproductor, it, Modifier.width(320.dp).fillMaxHeight()) }
           }
-          if (estado.colaAbierta) vista?.let { PanelDeCola(reproductor, it, Modifier.width(320.dp).fillMaxHeight()) }
+          TiraDeBajadas()
+          HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+          BarraDelReproductor(reproductor, vista)
         }
-        TiraDeBajadas()
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        BarraDelReproductor(reproductor, vista)
       }
       Dialogos(vista)
     }
@@ -159,6 +164,8 @@ private fun Lateral(vista: Vista?, modifier: Modifier) {
     }
     val eliminadas by v.tonada.papelera.eliminadas.collectAsState()
     if (eliminadas.isNotEmpty() || v.pagina == Pagina.Eliminadas) Ir(Iconos.basura, "Eliminadas", Pagina.Eliminadas)
+    val nueva by v.tonada.versionNueva.collectAsState()
+    nueva?.let { n -> BotonConIcono(Iconos.descargar, "Bajar Tonada ${n.version}", Modifier.fillMaxWidth().padding(vertical = 4.dp)) { v.abrirEnlace(n.enlace) } }
     Ir(Iconos.ajustes, "Ajustes", Pagina.Ajustes)
   }
 }

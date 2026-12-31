@@ -51,12 +51,7 @@ class CarpetaDeMusica(private val carpeta: Flow<Path>, private val yaLeido: LoYa
 
   private fun leido(ruta: Path, datos: BasicFileAttributes): Archivo? {
     val fecha = datos.lastModifiedTime().toMillis()
-    return yaLeido.oLeer(ruta, datos.size(), fecha) {
-      leerEtiquetas(ruta)?.let { e ->
-        val (titulo, artista) = nombreYArtista(e.titulo, e.artista, ruta.name)
-        archivoEn(ruta, datos.size(), titulo, artista, e.album.limpio(), e.pista, e.duracionMs, agregada = minOf(datos.creationTime().toMillis(), fecha))
-      }
-    }
+    return yaLeido.oLeer(ruta, datos.size(), fecha) { leerArchivo(ruta, datos.size(), agregada = minOf(datos.creationTime().toMillis(), fecha)) }
   }
 
   @OptIn(ExperimentalCoroutinesApi::class) override fun cambios(): Flow<Unit> = carpeta.distinctUntilChanged().flatMapLatest(::vigilar)
@@ -102,6 +97,13 @@ class CarpetaDeMusica(private val carpeta: Flow<Path>, private val yaLeido: LoYa
   }
 }
 
+/** Lo que dice un audio de sí mismo. null si no se puede oír. */
+internal fun leerArchivo(ruta: Path, tamano: Long, agregada: Long): Archivo? =
+  leerEtiquetas(ruta)?.let { e ->
+    val (titulo, artista) = nombreYArtista(e.titulo, e.artista, ruta.name)
+    archivoEn(ruta, tamano, titulo, artista, e.album.limpio(), e.pista, e.duracionMs, agregada)
+  }
+
 /** Un archivo del computador. No tiene número ni carátula aparte: eso es de MediaStore, en Android. */
 internal fun archivoEn(
   ruta: Path,
@@ -130,7 +132,8 @@ internal fun archivoEn(
 /** Dónde está el archivo de una canción en este computador. */
 fun rutaDe(rutaRelativa: String, nombreArchivo: String): Path = Path.of(rutaRelativa, nombreArchivo)
 
-private fun audiosEn(raiz: Path): List<Pair<Path, BasicFileAttributes>> = buildList {
+/** Los audios de una carpeta y de las de adentro. */
+internal fun audiosEn(raiz: Path): List<Pair<Path, BasicFileAttributes>> = buildList {
   Files.walkFileTree(
     raiz,
     object : SimpleFileVisitor<Path>() {

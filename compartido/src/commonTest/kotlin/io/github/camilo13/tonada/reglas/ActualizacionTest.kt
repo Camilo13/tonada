@@ -59,6 +59,14 @@ class ActualizacionTest {
   }
 
   @Test
+  fun alComputadorSoloLeSirvenLasQueTraenSuInstalador() {
+    val conInstalador = publicacion("v3.0").let { it.copy(archivos = it.archivos + ("Tonada-Linux.tar.gz" to "$base/download/v3.0/Tonada-Linux.tar.gz")) }
+    val hay = listOf(publicacion("v3.1"), conInstalador)
+    assertEquals(VersionNueva("3.0", "$base/tag/v3.0"), versionNueva("0.0-prueba4", lasQueTraen("Tonada-Linux.tar.gz", hay)))
+    assertNull(versionNueva("0.0-prueba4", lasQueTraen("Tonada-Windows.msi", hay)))
+  }
+
+  @Test
   fun laDePruebaSeComparaSinElSufijo() {
     assertNull(versionNueva("2.0-prueba", listOf(publicacion("v2.0"))))
     assertEquals("2.1", versionNueva("2.0-prueba", listOf(publicacion("v2.1")))?.version)

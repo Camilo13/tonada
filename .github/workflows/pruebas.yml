@@ -30,8 +30,9 @@ jobs:
             tareas: :app:lintDebug
           - nombre: PC en Linux
             tareas: :pc:test :pc:createDistributable
+          # También arma el instalador: solo se puede en Windows.
           - nombre: PC en Windows
-            tareas: :pc:test :pc:createDistributable
+            tareas: :pc:test :pc:createDistributable :pc:packageMsi
             en: windows-latest
           # En un Mac prestado de GitHub: las mismas pruebas, en el simulador del iPhone.
           - nombre: Compartido en iPhone

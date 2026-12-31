@@ -54,12 +54,12 @@ paquete, y la app la sigue usando igual. Cada tanda es una rama hacia `develop`.
 2. **La biblioteca** y su base de datos, con la canción separada de su archivo. Hecho.
 3. **Lo de internet** (YouTube y Spotify), en `jvmComunMain`: usa Java, así que sirve igual en
    Android y en PC. Hecho: buscar, leer los enlaces, cuidarse de la comprobación de robot de YouTube
-   (`Guardia`) y guardar (`DesdeYouTube`). Falta el Inicio con internet, que sigue solo en Android.
+   (`Guardia`), guardar (`DesdeYouTube`), y el Inicio con mezclas y Explorar.
 4. **Las pantallas**. Ya están los colores, los íconos y el logo. El celular y el computador tienen
    cada uno las suyas, porque se usan distinto; las del iPhone saldrán de las de Android.
 
-La app de PC ya suena sin internet, ya tiene YouTube y Spotify, y la cuenta con Google Drive está en
-Android y en PC. Siguen la app del iPhone y el servidor propio.
+La app de PC ya hace lo mismo que la de Android, y la cuenta con Google Drive está en las dos. Siguen
+la app del iPhone y el servidor propio.
 
 ## Pruebas
 
