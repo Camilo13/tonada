@@ -1,5 +1,5 @@
 # Prueba cada cambio antes de unirlo: lo compartido, la app de Android, la de PC en Linux y en
-# Windows, y que lo compartido también funcione en iPhone. No firma ni publica nada: de eso se encarga apk.yml.
+# Windows, las pantallas del iPhone y que lo compartido también funcione en él. No firma ni publica nada: de eso se encarga apk.yml.
 name: Pruebas
 
 on:
@@ -28,6 +28,8 @@ jobs:
             tareas: :compartido:jvmTest :app:testDebugUnitTest
           - nombre: Lint de Android
             tareas: :app:lintDebug
+          - nombre: Las pantallas del iPhone, en Linux
+            tareas: :iphone:jvmTest :iphone:compileKotlinIosArm64
           - nombre: PC en Linux
             tareas: :pc:test :pc:createDistributable
           # También arma el instalador: solo se puede en Windows.
