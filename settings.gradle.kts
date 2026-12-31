@@ -42,6 +42,8 @@ include(":compartido")
 
 include(":pc")
 
+include(":iphone")
+
 include(":app")
 
 project(":app").projectDir = file("android/app")
