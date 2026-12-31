@@ -15,6 +15,9 @@ import platform.AVFAudio.AVAudioPlayer
 import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSURL
 
+/** Los tonos de 2 segundos con los que se prueba el PC, uno en cada formato. */
+fun sonidos(): Path = (NSProcessInfo.processInfo.environment["TONADA_SONIDOS"] as String).toPath()
+
 /** Con lo que de verdad trae el iPhone para oír, en el simulador de un Mac. */
 @OptIn(ExperimentalForeignApi::class)
 class SonidoEnElSimuladorTest {
@@ -28,18 +31,28 @@ class SonidoEnElSimuladorTest {
     println("El opus en CAF: $oido")
     assertEquals(2.0, oido.segundos, 0.03)
     assertTrue(oido.cruces > 200, "Es silencio: $oido")
-    val reproductor = assertNotNull(AVAudioPlayer(NSURL.fileURLWithPath(caf.toString()), null))
+    val reproductor = assertNotNull(reproductor(caf), "AVAudioPlayer no lo abre")
     assertEquals(2.0, reproductor.duration, 0.03)
-    assertTrue(reproductor.prepareToPlay())
+    // En un Mac sin salida de sonido no se prepara ninguno: tiene que pasarle lo mismo que a un wav.
+    assertEquals(reproductor(sonidos() / "tono.wav")?.prepareToPlay(), reproductor.prepareToPlay())
   }
 
   /** Para saber qué abre el iPhone sin ayuda. No falla: lo cuenta. */
   @Test
   fun loQueAbreSolo() {
-    for (f in listOf("mp3", "m4a", "flac", "wav", "opus", "ogg", "webm")) println("$f: ${oir(sonidos() / "tono.$f")}")
+    println("iOS ${NSProcessInfo.processInfo.operatingSystemVersionString}")
+    for (f in listOf("mp3", "m4a", "flac", "wav", "opus", "ogg", "webm")) {
+      val r = reproductor(sonidos() / "tono.$f")
+      println("$f: ${oir(sonidos() / "tono.$f")}, AVAudioPlayer: ${r?.duration} s, se prepara: ${r?.prepareToPlay()}")
+    }
   }
 
-  private fun sonidos(): Path = (NSProcessInfo.processInfo.environment["TONADA_SONIDOS"] as String).toPath()
+  private fun reproductor(ruta: Path): AVAudioPlayer? =
+    try {
+      AVAudioPlayer(NSURL.fileURLWithPath(ruta.toString()), null)
+    } catch (_: Throwable) {
+      null
+    }
 
   private data class Oido(val segundos: Double, val cruces: Int)
 
