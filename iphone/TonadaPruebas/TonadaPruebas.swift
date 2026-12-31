@@ -64,8 +64,14 @@ final class TonadaPruebas: XCTestCase {
     XCTAssert(cerrar.waitForExistence(timeout: 20), "No abrió Safari")
     sleep(5)
     foto("8-google")
-    cerrar.tap()
-    XCTAssert(ver("No se dio el permiso.").waitForExistence(timeout: 10))
+    // Safari es otro programa y no siempre siente el primer toque: se cuenta cuántos hicieron falta.
+    var toques = 0
+    repeat {
+      cerrar.tap()
+      toques += 1
+    } while !ver("No se dio el permiso.").waitForExistence(timeout: 8) && cerrar.exists && toques < 4
+    print("Toques para cerrar Safari: \(toques)")
+    XCTAssert(ver("No se dio el permiso.").exists, "Safari no se cerró con \(toques) toques")
     XCTAssert(ver("Entrar con Google").exists)
     foto("9-se-arrepintio")
   }
