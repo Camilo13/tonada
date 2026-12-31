@@ -14,7 +14,7 @@ class ActualizacionTest {
       etiqueta = etiqueta,
       borrador = borrador,
       pagina = "$base/tag/$etiqueta",
-      archivos = if (conApk) listOf(NOMBRE_APK to "$base/download/$etiqueta/$NOMBRE_APK") else emptyList(),
+      archivos = if (conApk) listOf(ArchivoPublicado(NOMBRE_APK, "$base/download/$etiqueta/$NOMBRE_APK")) else emptyList(),
     )
 
   @Test
@@ -60,10 +60,15 @@ class ActualizacionTest {
 
   @Test
   fun alComputadorSoloLeSirvenLasQueTraenSuInstalador() {
-    val conInstalador = publicacion("v3.0").let { it.copy(archivos = it.archivos + ("Tonada-Linux.tar.gz" to "$base/download/v3.0/Tonada-Linux.tar.gz")) }
-    val hay = listOf(publicacion("v3.1"), conInstalador)
-    assertEquals(VersionNueva("3.0", "$base/tag/v3.0"), versionNueva("0.0-prueba4", lasQueTraen("Tonada-Linux.tar.gz", hay)))
-    assertNull(versionNueva("0.0-prueba4", lasQueTraen("Tonada-Windows.msi", hay)))
+    val suyo = ArchivoPublicado("Tonada-Linux.tar.gz", "$base/download/v3.0/Tonada-Linux.tar.gz", "ab".repeat(32), 100)
+    fun conInstalador(a: ArchivoPublicado) = listOf(publicacion("v3.1"), publicacion("v3.0").let { it.copy(archivos = it.archivos + a) })
+    assertEquals(VersionNueva("3.0", "$base/tag/v3.0", suyo), versionParaPc("0.0-prueba4", "Tonada-Linux.tar.gz", conInstalador(suyo)))
+    assertNull(versionParaPc("0.0-prueba4", "Tonada-Windows.msi", conInstalador(suyo)))
+    assertNull(versionParaPc("3.0", "Tonada-Linux.tar.gz", conInstalador(suyo)))
+    // Lo que no se puede comprobar, o viene de otra parte, no se instala solo: queda la página.
+    for (raro in listOf(suyo.copy(huella = null), suyo.copy(bytes = 0), suyo.copy(enlace = "https://otro.com/Tonada-Linux.tar.gz"))) {
+      assertEquals(VersionNueva("3.0", "$base/tag/v3.0"), versionParaPc("2.9", "Tonada-Linux.tar.gz", conInstalador(raro)))
+    }
   }
 
   @Test
@@ -89,7 +94,7 @@ class ActualizacionTest {
   @Test
   fun sinApkAbreLaPaginaYConEnlacesRarosNoAvisa() {
     assertEquals("$base/tag/v2.1", versionNueva("2.0", listOf(publicacion("v2.1", conApk = false)))?.enlace)
-    val rara = Publicacion("v2.1", false, "https://otro.com/x", listOf(NOMBRE_APK to "https://otro.com/Tonada.apk"))
+    val rara = Publicacion("v2.1", false, "https://otro.com/x", listOf(ArchivoPublicado(NOMBRE_APK, "https://otro.com/Tonada.apk")))
     assertNull(versionNueva("2.0", listOf(rara)))
   }
 

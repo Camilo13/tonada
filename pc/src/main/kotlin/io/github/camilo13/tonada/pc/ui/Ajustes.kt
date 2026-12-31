@@ -107,7 +107,10 @@ fun Ajustes(a: Apariencia, vista: Vista) {
     Parte("Guardar tus archivos") {
       Text("Arrastra canciones o carpetas a la ventana y quedan en tu música. También puedes abrir una con Tonada desde el administrador de archivos: suena de una vez, sin guardarla.")
     }
-    Parte("Acerca de") { Text("Tonada $VERSION para computador. Software libre, con licencia GPL-3.0.") }
+    Parte("Acerca de") {
+      Text("Tonada $VERSION para computador. Software libre, con licencia GPL-3.0.")
+      Nota("Cuando hay una versión nueva sale un botón a la izquierda, encima de Ajustes. Tu música, tus ♥ y tus listas se quedan.")
+    }
   }
 }
 

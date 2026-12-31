@@ -3,6 +3,7 @@ package io.github.camilo13.tonada.datos
 import com.grack.nanojson.JsonArray
 import com.grack.nanojson.JsonObject
 import com.grack.nanojson.JsonParser
+import io.github.camilo13.tonada.reglas.ArchivoPublicado
 import io.github.camilo13.tonada.reglas.Publicacion
 import io.github.camilo13.tonada.reglas.VersionNueva
 import io.github.camilo13.tonada.reglas.versionNueva
@@ -21,10 +22,10 @@ import kotlinx.coroutines.withContext
 class Versiones(private val alFallar: (Throwable) -> Unit = {}) {
   /**
    * La versión más nueva que [instalada], o null. Sin internet, o si GitHub no responde a
-   * tiempo, también null: no se avisa nada. [elegir]: las que le sirven a este aparato.
+   * tiempo, también null: no se avisa nada. [elegir]: la que le sirve a este aparato.
    */
-  suspend fun consultar(instalada: String, elegir: (List<Publicacion>) -> List<Publicacion> = { it }): VersionNueva? =
-    withContext(Dispatchers.IO) { runCatching { versionNueva(instalada, elegir(leer())) }.onFailure(alFallar).getOrNull() }
+  suspend fun consultar(instalada: String, elegir: (List<Publicacion>) -> VersionNueva? = { versionNueva(instalada, it) }): VersionNueva? =
+    withContext(Dispatchers.IO) { runCatching { elegir(leer()) }.onFailure(alFallar).getOrNull() }
 
   private fun leer(): List<Publicacion> {
     val conexion = URI(DIRECCION).toURL().openConnection() as HttpURLConnection
@@ -58,6 +59,12 @@ internal fun publicacionesDe(json: String): List<Publicacion> =
       // Si no dice, se toma como borrador: no se avisa de algo que no se sabe si está publicado.
       borrador = p.getBoolean("draft", true),
       pagina = p.getString("html_url", ""),
-      archivos = p.getArray("assets", JsonArray()).filterIsInstance<JsonObject>().map { it.getString("name", "") to it.getString("browser_download_url", "") },
+      archivos =
+        p.getArray("assets", JsonArray()).filterIsInstance<JsonObject>().map {
+          ArchivoPublicado(it.getString("name", ""), it.getString("browser_download_url", ""), huellaDe(it.getString("digest", "")), it.getLong("size", 0))
+        },
     )
   }
+
+/** «sha256:» y 64 letras o números. Las publicaciones viejas no la traen. */
+private fun huellaDe(texto: String?): String? = texto?.let { Regex("sha256:([0-9a-f]{64})").matchEntire(it.lowercase())?.groupValues?.get(1) }

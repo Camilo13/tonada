@@ -5,6 +5,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
@@ -46,7 +48,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.camilo13.tonada.datos.Apariencia
 import io.github.camilo13.tonada.datos.Vista
+import io.github.camilo13.tonada.pc.Escribiendo
 import io.github.camilo13.tonada.pc.TonadaPc
+import io.github.camilo13.tonada.pc.actualizar.Novedad
 import io.github.camilo13.tonada.reproductor.EnLaCola
 import io.github.camilo13.tonada.ui.Entrada
 import io.github.camilo13.tonada.ui.Iconos
@@ -164,9 +168,36 @@ private fun Lateral(vista: Vista?, modifier: Modifier) {
     }
     val eliminadas by v.tonada.papelera.eliminadas.collectAsState()
     if (eliminadas.isNotEmpty() || v.pagina == Pagina.Eliminadas) Ir(Iconos.basura, "Eliminadas", Pagina.Eliminadas)
-    val nueva by v.tonada.versionNueva.collectAsState()
-    nueva?.let { n -> BotonConIcono(Iconos.descargar, "Bajar Tonada ${n.version}", Modifier.fillMaxWidth().padding(vertical = 4.dp)) { v.abrirEnlace(n.enlace) } }
+    VersionNueva()
     Ir(Iconos.ajustes, "Ajustes", Pagina.Ajustes)
+  }
+}
+
+/** El aviso de una versión nueva. La que ya está lista se abre sola si no suena nada; si suena, espera el toque. */
+@Composable
+private fun VersionNueva() {
+  val v = LocalVentana.current
+  val a = v.tonada.actualizador
+  val novedad by a.novedad.collectAsState()
+  LaunchedEffect(novedad is Novedad.Lista) {
+    if (novedad is Novedad.Lista && !v.tonada.reproductor.estado.value.sonando && v.dialogo == null && !Escribiendo.ahora) a.abrirLaNueva()
+  }
+  val n = novedad ?: return
+  val ancho = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+  when (n) {
+    is Novedad.EnLaPagina -> BotonConIcono(Iconos.descargar, "Bajar Tonada ${n.version}", ancho) { v.abrirEnlace(n.enlace) }
+    is Novedad.Hay -> BotonConIcono(Iconos.descargar, "Actualizar a la ${n.version}", ancho) { a.actualizar() }
+    is Novedad.Bajando -> AvanceDeLaNueva("Bajando la ${n.version}: ${(n.parte * 100).toInt()} %", n.parte)
+    is Novedad.Revisando -> AvanceDeLaNueva("Preparando la ${n.version}…", 1f)
+    is Novedad.Lista -> BotonConIcono(Iconos.descargar, "Abrir la ${n.version}", ancho, lleno = true) { a.abrirLaNueva() }
+  }
+}
+
+@Composable
+private fun AvanceDeLaNueva(texto: String, parte: Float) {
+  Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Text(texto, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    LinearProgressIndicator({ parte }, Modifier.fillMaxWidth(), drawStopIndicator = {})
   }
 }
 

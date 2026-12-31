@@ -12,8 +12,8 @@ tipos="audio/mpeg audio/mp4 audio/x-m4a audio/aac audio/ogg audio/opus audio/x-v
 # El menú y «Abrir con» se enteran del cambio.
 avisar() { if command -v update-desktop-database >/dev/null; then update-desktop-database "$programas/applications" || true; fi; }
 
-rm -rf "$destino"
 if [ "${1:-}" = quitar ]; then
+  rm -rf "$destino"
   rm -f "$acceso"
   avisar
   echo "Listo: Tonada ya no está instalada. Tus ♥ y tus listas siguen guardados."
@@ -25,7 +25,13 @@ abre_con() { command -v xdg-mime >/dev/null && xdg-mime query default "$1" 2>/de
 antes=$(for t in $tipos; do echo "$t $(abre_con "$t")"; done)
 
 mkdir -p "$(dirname "$destino")" "$(dirname "$acceso")"
-cp -r "$aqui/Tonada" "$destino"
+# Primero se copia al lado y después se cambian: si algo falla, queda la que había.
+trap 'rm -rf "$destino.nueva"' EXIT
+rm -rf "$destino.nueva" "$destino.vieja"
+cp -r "$aqui/Tonada" "$destino.nueva"
+if [ -e "$destino" ]; then mv "$destino" "$destino.vieja"; fi
+mv "$destino.nueva" "$destino"
+rm -rf "$destino.vieja"
 cat > "$acceso" <<FIN
 [Desktop Entry]
 Type=Application

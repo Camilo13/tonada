@@ -56,6 +56,9 @@ compose.desktop {
         menu = true
         shortcut = true
         perUserInstall = true
+        // Queda en AppData/Local/Programs/Tonada. Sin esto quedaría en AppData/Local/Tonada, donde están los ♥ y
+        // las listas, y el instalador borra esa carpeta entera al actualizar o desinstalar.
+        installationPath = "Programs\\Tonada"
         // Siempre el mismo: así una versión nueva reemplaza la instalada.
         upgradeUuid = "8d2f6f0e-6a0b-4b3c-9d0e-5f1c7b1a9e42"
         iconFile.set(project.file("iconos/tonada.ico"))
@@ -83,6 +86,8 @@ tasks.processResources { from(claveDeGoogle) }
 // ./gradlew :pc:test -Ptonada.musica=/home/…/Música dibuja las páginas con esa música.
 tasks.withType<Test>().configureEach {
   providers.gradleProperty("tonada.musica").orNull?.let { systemProperty("tonada.musica", it) }
+  // Lo pone pc/probar-instalador.ps1.
+  providers.gradleProperty("tonada.msi").orNull?.let { systemProperty("tonada.msi", it) }
   // Muchas esperan a que suene algo: varias a la vez, si el computador tiene con qué.
   maxParallelForks = (Runtime.getRuntime().availableProcessors() / 4).coerceAtLeast(1)
 }

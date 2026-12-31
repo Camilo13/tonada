@@ -4,13 +4,11 @@ import io.github.camilo13.tonada.datos.Versiones
 import io.github.camilo13.tonada.pc.Lugares
 import io.github.camilo13.tonada.pc.TonadaPc
 import io.github.camilo13.tonada.pc.VERSION
-import io.github.camilo13.tonada.reglas.lasQueTraen
+import io.github.camilo13.tonada.pc.actualizar.Instalador
+import io.github.camilo13.tonada.reglas.versionParaPc
 import java.io.Closeable
 import java.io.IOException
 import java.nio.file.Path
-
-/** Los archivos que publica .github/workflows/apk.yml para el computador. */
-private val INSTALADOR = if (Lugares.enWindows) "Tonada-Windows.msi" else "Tonada-Linux.tar.gz"
 
 /**
  * Lo que une a Tonada con el resto del computador: las teclas de música, los archivos que se abren
@@ -25,7 +23,7 @@ class EnElSistema(private val tonada: TonadaPc, datos: Path, puerta: Puerta) : C
 
   init {
     val versiones = Versiones()
-    tonada.mirarVersiones { versiones.consultar(VERSION) { lasQueTraen(INSTALADOR, it) } }
+    tonada.actualizador.mirar { versiones.consultar(VERSION) { versionParaPc(VERSION, Instalador.ARCHIVO, it) } }
   }
 
   private fun alTocar(a: TeclasDeWindows.Accion) {
