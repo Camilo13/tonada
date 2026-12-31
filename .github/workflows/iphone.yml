@@ -32,8 +32,20 @@ jobs:
         with:
           path: ~/.konan
           key: konan-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: Prender un iPhone
+        run: |
+          id=$(xcrun simctl list devices available --json | python3 -c "
+          import json, sys
+          for sistema, aparatos in sorted(json.load(sys.stdin)['devices'].items(), reverse=True):
+              for a in aparatos:
+                  if 'iOS' in sistema and a['name'].startswith('iPhone'):
+                      print(a['udid']); print(sistema, a['name'], file=sys.stderr); sys.exit()
+          ")
+          echo "IPHONE=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id"
       - name: Probar
-        run: ./gradlew --no-daemon :iphone:iosSimulatorArm64Test --info
+        run: ./gradlew --no-daemon :iphone:iosSimulatorArm64Test -Ptonada.iphone="$IPHONE" --info
 
   app:
     name: La app en el simulador, con fotos

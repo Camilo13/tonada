@@ -55,3 +55,12 @@ tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
   // Así le llega a lo que corre adentro del simulador.
   environment("SIMCTL_CHILD_TONADA_SONIDOS", sonidos)
 }
+
+// ./gradlew :iphone:iosSimulatorArm64Test -Ptonada.iphone=<udid>: en ese, que ya está prendido. Kotlin las corre con el iPhone
+// apagado, y así no hay llavero ni quien revise los certificados de internet.
+tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest>().configureEach {
+  providers.gradleProperty("tonada.iphone").orNull?.let {
+    device.set(it)
+    standalone.set(false)
+  }
+}
