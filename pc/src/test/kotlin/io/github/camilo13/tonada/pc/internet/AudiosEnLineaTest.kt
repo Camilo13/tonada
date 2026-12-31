@@ -88,6 +88,8 @@ class AudiosEnLineaTest {
     val i = InternetDeMentira(bytes(40 * MB))
     val f = audios(i).abrir("v")
     f.leer(0, ByteArray(100), 100)
+    esperar("lo de adelante") { i.pedidos.size >= 8 }
+    // Y ahí para.
     Thread.sleep(400)
     val pedidos = i.pedidos.size
     assertTrue(pedidos in 8..10, "Se pidieron $pedidos MB")

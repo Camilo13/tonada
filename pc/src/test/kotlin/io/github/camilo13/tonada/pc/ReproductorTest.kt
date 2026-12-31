@@ -83,7 +83,7 @@ class ReproductorTest {
     esperar("la pausa") { !t.reproductor.estado.value.sonando }
     t.reproductor.irA(1_200)
     t.reproductor.ponerVolumen(35)
-    Thread.sleep(700)
+    esperar("adelantar") { t.reproductor.posicionMs in 1_100..1_300 }
     abiertas -= t
     runBlocking { t.terminar() }
 
