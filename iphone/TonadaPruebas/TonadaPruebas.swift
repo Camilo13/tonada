@@ -84,19 +84,27 @@ final class TonadaPruebas: XCTestCase {
     foto("10-buscar")
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.16)).tap()
     sleep(2)
-    app.typeText("los kjarkas llorando se fue\n")
+    // Una que se pueda ver en el país de los Mac de GitHub: las de Los Kjarkas no.
+    app.typeText("rick astley never gonna\n")
     XCTAssert(ver("Videos y mixes").waitForExistence(timeout: 20), "No buscó")
-    sleep(8)
+    XCTAssert(ver("Never Gonna Give You Up").waitForExistence(timeout: 20), "No la encontró")
+    sleep(4)
     foto("11-en-internet")
-    app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.505)).tap()
+    ver("Never Gonna Give You Up").tap()
     sleep(15)
     foto("12-suena-de-internet")
-    // Con la app escondida sigue sonando, y la de al lado también es de internet.
+    XCTAssert(ver("Pausa").exists, "No suena")
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.835)).tap()
+    XCTAssert(ver("Cerrar el reproductor").waitForExistence(timeout: 5))
+    sleep(1)
+    foto("13-antes-de-esconderla")
+    // Escondida sigue sonando: en las dos fotos se ve cuánto avanzó el reloj.
     XCUIDevice.shared.press(.home)
-    sleep(10)
+    sleep(25)
     app.activate()
     sleep(2)
-    foto("13-al-volver")
+    foto("14-al-volver")
+    XCTAssert(ver("Pausa").exists, "Se quedó callada")
   }
 
   private func ver(_ texto: String) -> XCUIElement {
