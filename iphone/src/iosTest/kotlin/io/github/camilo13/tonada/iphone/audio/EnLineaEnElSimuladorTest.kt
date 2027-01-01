@@ -1,15 +1,21 @@
 package io.github.camilo13.tonada.iphone.audio
 
+import io.github.camilo13.tonada.cuenta.Pedido
 import io.github.camilo13.tonada.cuenta.Red
 import io.github.camilo13.tonada.iphone.Carpeta
 import io.github.camilo13.tonada.iphone.cuenta.InternetDeIphone
 import io.github.camilo13.tonada.iphone.internet.Lecturas
 import io.github.camilo13.tonada.iphone.internet.OirEnLinea
+import io.github.camilo13.tonada.iphone.internet.Spotify
 import io.github.camilo13.tonada.iphone.internet.YouTube
+import io.github.camilo13.tonada.iphone.internet.soloTramas
+import io.github.camilo13.tonada.reglas.EnlaceDeSpotify
 import io.github.camilo13.tonada.reglas.TEXTO_SOLO_CON_WIFI
+import io.github.camilo13.tonada.reglas.TipoDeSpotify
 import io.github.camilo13.tonada.reproductor.Aviso
 import io.github.camilo13.tonada.youtube.Motivo
 import io.github.camilo13.tonada.youtube.Pista
+import io.github.camilo13.tonada.youtube.Prioridad
 import io.github.camilo13.tonada.youtube.TipoDeBusqueda
 import io.github.camilo13.tonada.youtube.Video
 import kotlin.random.Random
@@ -142,7 +148,8 @@ class EnLineaEnElSimuladorTest {
   @Test
   fun youTubeDeVerdad() {
     if (NSProcessInfo.processInfo.environment["TONADA_EN_VIVO"] != "1") return
-    val youtube = YouTube(InternetDeIphone(disco, raiz / "subiendo"))
+    val internet = InternetDeIphone(disco, raiz / "subiendo")
+    val youtube = YouTube(internet)
     disco.createDirectories(raiz)
     val lecturas = Lecturas(disco, raiz / "lecturas", alPausar = { println("En vivo: pausa $it") }, leer = youtube::video)
     val carpeta = Carpeta(disco, raiz, { Long.MAX_VALUE }, raiz / "ya-leido.json", ::etiquetasDeApple)
@@ -153,8 +160,19 @@ class EnLineaEnElSimuladorTest {
         s.abrirDeInternet(p.canciones.first().id, 30_000)
         esperar("que suene o lo diga", 60) { s.posicionMs > 33_000 || avisos.isNotEmpty() }
         println("En vivo: va en ${s.posicionMs} ms, avisos: $avisos")
+        runBlocking(Dispatchers.Default) {
+          val pedazos = youtube.pedazos(lecturas.video(p.canciones.first().id, Prioridad.ESCUCHAR))
+          val primero = internet.pedir(Pedido("GET", pedazos.first())) { r -> r.codigo to soloTramas(r.cuerpo.readByteString()).size }
+          println("En vivo: ${pedazos.size} pedazos, el primero: $primero")
+        }
       } catch (e: Throwable) {
         println("En vivo: $e")
+      }
+      try {
+        val d = runBlocking(Dispatchers.Default) { Spotify(internet).leer(EnlaceDeSpotify(TipoDeSpotify.CANCION, "4PTG3Z6ehGkBFwjybzWkR8")) }
+        println("En vivo: de Spotify, «${d.nombre}» de ${d.de}")
+      } catch (e: Throwable) {
+        println("En vivo: Spotify, $e")
       }
     }
   }

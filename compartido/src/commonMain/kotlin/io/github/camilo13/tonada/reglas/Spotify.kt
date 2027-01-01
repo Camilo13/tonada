@@ -162,4 +162,4 @@ const val SOLO_LAS_PRIMERAS = "Spotify muestra sin cuenta las primeras $MAXIMO_D
 
 /** Cómo traer los «Me gusta», que no se pueden compartir: pasarlos a una lista. */
 const val COMO_TRAER_ME_GUSTA =
-  "Tus «Me gusta» de Spotify no se comparten como una lista. En Spotify para computador (o en open.spotify.com), ábrelos, selecciónalos todos con Ctrl+A, clic derecho → «Agregar a playlist» → «Nueva playlist», y comparte esa lista con Tonada. Si son más de $MAXIMO_DE_SPOTIFY, en varias listas."
+  "Tus «Me gusta» de Spotify no se comparten como una lista. En Spotify para computador (o en open.spotify.com), ábrelos, selecciónalos todos con Ctrl+A, clic derecho → «Agregar a playlist» → «Nueva playlist», y abre esa lista con Tonada. Si son más de $MAXIMO_DE_SPOTIFY, en varias listas."
