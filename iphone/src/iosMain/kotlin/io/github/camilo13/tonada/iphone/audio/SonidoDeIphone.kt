@@ -83,7 +83,7 @@ class SonidoDeIphone(private val disco: FileSystem, private val carpeta: Carpeta
     get() = va ?: deLaRed?.posicionMs ?: ((suena?.currentTime ?: 0.0) * 1000).toLong()
 
   override val cargando: Boolean
-    get() = oyendo != null && (deLaRed?.como ?: ComoVa.ESPERANDO) == ComoVa.ESPERANDO
+    get() = oyendo != null && (deLaRed?.como ?: ComoVa.ESPERANDO).let { it == ComoVa.ESPERANDO || it == ComoVa.FALLO }
 
   override var volumen = 1f
     set(value) {
@@ -143,16 +143,17 @@ class SonidoDeIphone(private val disco: FileSystem, private val carpeta: Carpeta
   private suspend fun oir(cual: Int, video: String, desdeMs: Long) {
     val falla =
       enLinea.oir(video, desdeMs) { direccion, desde ->
-        // Pudieron adelantarla mientras se buscaba la dirección.
-        val p = DeLaRed(direccion, va ?: desde, quiereSonar)
+        // Pudieron adelantarla mientras se buscaba la dirección, la primera o una nueva.
+        val p = DeLaRed(direccion, va ?: deLaRed?.posicionMs ?: desde, quiereSonar)
         deLaRed = p
         va = null
         p
       }
     if (cual != numero) return
     pedirTiempo()
-    if (falla == null) avisar(Aviso.Termino(cual)) else avisar(Aviso.NoSuena(cual, falla.motivo, falla.texto))
+    // Antes de avisar: desde ahí sigue al darle play.
     va = va ?: deLaRed?.posicionMs
+    if (falla == null) avisar(Aviso.Termino(cual)) else avisar(Aviso.NoSuena(cual, falla.motivo, falla.texto))
     deLaRed?.soltar()
     deLaRed = null
     oyendo = null
@@ -267,6 +268,7 @@ class SonidoDeIphone(private val disco: FileSystem, private val carpeta: Carpeta
     private var listo = false
     private var termino = false
     private var fallo = false
+    private var suelta = false
 
     @Volatile
     override var como = ComoVa.ESPERANDO
@@ -297,6 +299,7 @@ class SonidoDeIphone(private val disco: FileSystem, private val carpeta: Carpeta
     private fun alPasar(que: String?, hacer: () -> Unit) = NSNotificationCenter.defaultCenter.addObserverForName(que, audio, NSOperationQueue.mainQueue) { hacer() }
 
     private fun mirar() {
+      if (suelta) return
       if (!listo && audio.status == AVPlayerItemStatusReadyToPlay) {
         listo = true
         // Antes de estar listo no deja adelantar.
@@ -328,11 +331,11 @@ class SonidoDeIphone(private val disco: FileSystem, private val carpeta: Carpeta
       reproductor.seekToTime(CMTimeMake(ms, 1000), toleranceBefore = margen, toleranceAfter = margen) { llego -> if (llego && hacia == ms) hacia = null }
     }
 
-    fun irA(ms: Long) = if (listo) saltar(ms) else hacia = ms
+    fun irA(ms: Long) = if (listo && !suelta) saltar(ms) else hacia = ms
 
     fun tocar() {
       suena = true
-      if (listo) reproductor.play()
+      if (listo && !suelta) reproductor.play()
       mirar()
     }
 
@@ -347,6 +350,10 @@ class SonidoDeIphone(private val disco: FileSystem, private val carpeta: Carpeta
     }
 
     override fun soltar() {
+      if (suelta) return
+      // Sin el audio, Apple diría que va en cero.
+      hacia = posicionMs
+      suelta = true
       cuida.cancel()
       oyentes.forEach(NSNotificationCenter.defaultCenter::removeObserver)
       reproductor.pause()

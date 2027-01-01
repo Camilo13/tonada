@@ -6,6 +6,7 @@ import io.github.camilo13.tonada.iphone.cuenta.InternetDeIphone
 import io.github.camilo13.tonada.iphone.internet.Lecturas
 import io.github.camilo13.tonada.iphone.internet.OirEnLinea
 import io.github.camilo13.tonada.iphone.internet.YouTube
+import io.github.camilo13.tonada.reglas.TEXTO_SOLO_CON_WIFI
 import io.github.camilo13.tonada.reproductor.Aviso
 import io.github.camilo13.tonada.youtube.Motivo
 import io.github.camilo13.tonada.youtube.Pista
@@ -38,6 +39,7 @@ class EnLineaEnElSimuladorTest {
   private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.Default)
   private val avisos = mutableListOf<Aviso>()
   private val leidos = mutableListOf<String>()
+  private var red = Red.LIBRE
 
   @AfterTest
   fun borrar() {
@@ -53,7 +55,7 @@ class EnLineaEnElSimuladorTest {
         Video(id, "Prueba", null, 1_800_000, Pista(direccion(id), null, opus = false, kbps = 64), emptyList())
       })
     val carpeta = Carpeta(disco, raiz, { Long.MAX_VALUE }, raiz / "ya-leido.json", ::etiquetasDeApple)
-    return SonidoDeIphone(disco, carpeta, PasadasACaf(disco, raiz / "caf"), OirEnLinea(lecturas, { Red.LIBRE }), alcance) { avisos += it }
+    return SonidoDeIphone(disco, carpeta, PasadasACaf(disco, raiz / "caf"), OirEnLinea(lecturas, { red }) { false }, alcance) { avisos += it }
   }
 
   /** La prueba corre en el hilo principal, y es ahí donde trabaja el sonido: hay que dejarlo. */
@@ -115,9 +117,24 @@ class EnLineaEnElSimuladorTest {
   @Test
   fun siNingunaSirveLoDice() {
     sonido { "https://devstreaming-cdn.apple.com/no-existe-para-tonada.m3u8" }.use { s ->
-      val cual = s.abrirDeInternet("aaaaaaaaaaa", 0)
+      val cual = s.abrirDeInternet("aaaaaaaaaaa", 45_000)
       esperar("el aviso", 60) { avisos.isNotEmpty() }
       assertEquals<List<Aviso>>(listOf(Aviso.NoSuena(cual, Motivo.NO_SE_PUEDE)), avisos)
+      assertEquals(45_000, s.posicionMs)
+    }
+  }
+
+  @Test
+  fun alPararseRecuerdaDondeIba() {
+    sonido { DE_APPLE }.use { s ->
+      val cual = s.abrirDeInternet("aaaaaaaaaaa", 600_000)
+      esperar("que suene") { s.posicionMs > 602_000 }
+      // Salió de la casa, y es solo con Wi-Fi.
+      red = Red.COBRA
+      esperar("el aviso") { avisos.isNotEmpty() }
+      assertEquals<List<Aviso>>(listOf(Aviso.NoSuena(cual, Motivo.SIN_INTERNET, TEXTO_SOLO_CON_WIFI)), avisos)
+      assertTrue(s.posicionMs in 602_000..620_000, "Dice que iba en ${s.posicionMs}")
+      assertEquals(false, s.cargando)
     }
   }
 
