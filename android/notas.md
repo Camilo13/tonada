@@ -9,6 +9,8 @@ Al instalar la 3.2, Windows borra tus ♥, tus listas y la entrada a tu cuenta, 
 3. Instala la 3.2 y no la abras todavía.
 4. Copia la carpeta `Tonada` del Escritorio y pégala otra vez en `%LOCALAPPDATA%`. Ahora sí, abre Tonada.
 
+En esa carpeta quedan `Tonada.exe`, `app` y `runtime`, que son del programa viejo: los puedes borrar.
+
 Es solo esta vez: la 3.2 ya quedó arreglada. Si la instalaste sin guardar nada y tenías cuenta, entra otra vez en Ajustes: vuelven los ♥ y las listas de la música que está en tu cuenta.
 
 ### Lo nuevo
