@@ -64,8 +64,8 @@ google.id=…apps.googleusercontent.com
 google.secreto=…
 ```
 
-Para que los instaladores que arma GitHub también tengan cuenta, los mismos dos van como secretos del
-repositorio, `TONADA_GOOGLE_ID` y `TONADA_GOOGLE_SECRETO`:
+Para que lo que arma GitHub en cada versión (Android, Linux, Windows y iPhone) también tenga cuenta, los
+mismos dos van como secretos del repositorio, `TONADA_GOOGLE_ID` y `TONADA_GOOGLE_SECRETO`:
 
 ```bash
 gh secret set TONADA_GOOGLE_ID
@@ -74,9 +74,6 @@ gh secret set TONADA_GOOGLE_ID
 ```bash
 gh secret set TONADA_GOOGLE_SECRETO
 ```
-
-La app de iPhone no los usa mientras esté en prueba: la clave se le pone después, en el computador, con
-`iphone/preparar-ipa.py`.
 
 Sin ellos Tonada se arma igual, y en Ajustes dice que esa versión no puede usar una cuenta.
 
