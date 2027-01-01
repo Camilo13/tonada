@@ -48,7 +48,7 @@ class ActualizadorTest {
         val desde = rango?.removePrefix("bytes=")?.removeSuffix("-")?.toInt() ?: 0
         val van = cortes.removeFirstOrNull()
         x.sendResponseHeaders(if (rango == null) 200 else 206, (datos.size - desde).toLong())
-        runCatching { x.responseBody.write(datos, desde, minOf(van ?: Int.MAX_VALUE, datos.size - desde)) }
+        x.responseBody.write(datos, desde, minOf(van ?: Int.MAX_VALUE, datos.size - desde))
         x.close()
       }
       start()

@@ -31,5 +31,6 @@ class EnWindowsTest {
     esperar("que se instale", 120_000) { ajustes.exists() && "tonada.version=9.9" in runCatching { ajustes.readText() }.getOrDefault("") }
     esperar("que se abra", 60_000) { ProcessHandle.allProcesses().anyMatch { it.info().command().orElse("") == "$programa" } }
     esperar("que se borre lo que se bajó") { !msi.exists() }
+    esperar("que use la carpeta de siempre", 30_000) { Path.of(System.getenv("LOCALAPPDATA"), "Tonada", "tonada.db").exists() }
   }
 }
