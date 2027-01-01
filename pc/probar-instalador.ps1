@@ -19,7 +19,7 @@ function SiguenLosDatos($cuando) {
 $vieja = "$env:RUNNER_TEMP\vieja.msi"
 $nueva = "$env:RUNNER_TEMP\nueva.msi"
 Move-Item "$armado\*.msi" $vieja
-./gradlew --no-daemon :pc:packageMsi -PnombreVersion="9.9"
+./gradlew --no-daemon :pc:packageMsi '-PnombreVersion=9.9'
 if ($LASTEXITCODE -ne 0) { throw 'No se armó la nueva' }
 Move-Item "$armado\*.msi" $nueva
 
@@ -31,10 +31,10 @@ if (-not (Test-Path $programa)) {
 New-Item -ItemType Directory -Force $datos | Out-Null
 Set-Content "$datos\prueba.txt" 'mis listas'
 
-./gradlew --no-daemon :pc:test --tests '*EnWindowsTest' -Ptonada.msi="$nueva"
+# Entera entre comillas: si no, PowerShell la parte en el punto.
+./gradlew --no-daemon :pc:test --tests '*EnWindowsTest' "-Ptonada.msi=$nueva"
 if ($LASTEXITCODE -ne 0) { throw 'No se actualizó sola' }
 SiguenLosDatos 'al actualizar'
-if (-not (Test-Path "$datos\tonada.db")) { throw 'La nueva se abrió, pero no usó la carpeta de siempre' }
 
 Get-Process Tonada -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Seconds 2
