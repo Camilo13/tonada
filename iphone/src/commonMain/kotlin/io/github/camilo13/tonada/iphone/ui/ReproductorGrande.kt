@@ -33,6 +33,7 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
@@ -41,6 +42,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,23 +57,27 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.Vista
 import io.github.camilo13.tonada.reglas.Apagado
 import io.github.camilo13.tonada.reglas.Modo
 import io.github.camilo13.tonada.reglas.ahoraMs
 import io.github.camilo13.tonada.reglas.plural
+import io.github.camilo13.tonada.reproductor.EnLaCola
 import io.github.camilo13.tonada.reproductor.EstadoDelReproductor
+import io.github.camilo13.tonada.ui.ArtistaEnLinea
 import io.github.camilo13.tonada.ui.AvanceDelMini
 import io.github.camilo13.tonada.ui.AvisoFlotante
 import io.github.camilo13.tonada.ui.BarraDeAvance
 import io.github.camilo13.tonada.ui.BotonDelMini
 import io.github.camilo13.tonada.ui.BotonExtra
+import io.github.camilo13.tonada.ui.BotonGuardarLaQueSuena
 import io.github.camilo13.tonada.ui.Controles
 import io.github.camilo13.tonada.ui.EtiquetaDeLaCola
 import io.github.camilo13.tonada.ui.FilaDeLaCola
@@ -79,15 +85,18 @@ import io.github.camilo13.tonada.ui.IconoPlayPausa
 import io.github.camilo13.tonada.ui.Iconos
 import io.github.camilo13.tonada.ui.LocalTemaClaro
 import io.github.camilo13.tonada.ui.OpcionMenu
+import io.github.camilo13.tonada.ui.filasDeInternet
 import io.github.camilo13.tonada.ui.iconoDe
+import io.github.camilo13.tonada.youtube.EnInternet
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 /** Lo de abajo de todas las pantallas: lo que suena y los botones. Tocarlo abre el reproductor grande. */
 @Composable
-fun MiniReproductor(e: EstadoDelReproductor, c: Cancion?) {
+fun MiniReproductor(e: EstadoDelReproductor, c: EnLaCola?, vista: Vista?) {
   val acciones = LocalAcciones.current
   val r = acciones.tonada.reproductor
+  val cargando = cargando(e, c)
   Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
     Column {
       AvanceDelMini(e.cola.idActual, e.sonando, c?.duracionMs ?: 0) { r.posicionMs }
@@ -97,18 +106,23 @@ fun MiniReproductor(e: EstadoDelReproductor, c: Cancion?) {
           verticalAlignment = Alignment.CenterVertically,
         ) {
           if (c != null) {
-            Portada(c, Modifier.size(44.dp))
+            PortadaDe(c, Modifier.size(44.dp))
             Spacer(Modifier.width(10.dp))
           }
           Column(Modifier.weight(1f)) {
             Text(c?.titulo ?: "Toca una canción para empezar", maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-            if (c != null) Text(c.artista, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (c != null) ArtistaDe(c, MaterialTheme.typography.bodySmall)
           }
         }
-        val favorita = c?.favorita == true
-        BotonDelMini(if (favorita) Iconos.corazonLleno else Iconos.corazon, if (favorita) "Quitar de Me gusta" else "Me gusta", activo = favorita, habilitado = c != null) { c?.let(acciones::alternarFavorita) }
+        val deInternet = c?.deInternet
+        if (deInternet != null) {
+          GuardarLaQueSuena(deInternet, vista, 24.dp)
+        } else {
+          val favorita = c?.tuya?.favorita == true
+          BotonDelMini(if (favorita) Iconos.corazonLleno else Iconos.corazon, if (favorita) "Quitar de Me gusta" else "Me gusta", activo = favorita, habilitado = c?.tuya != null) { c?.tuya?.let(acciones::alternarFavorita) }
+        }
         BotonDelMini(Iconos.anterior, "Anterior", habilitado = c != null) { r.anterior() }
-        FilledIconButton(onClick = acciones::playPausa) { IconoPlayPausa(e.sonando, cargando = false, 24.dp, pausa = "Pausa") }
+        FilledIconButton(onClick = acciones::playPausa) { IconoPlayPausa(e.sonando, cargando, 24.dp, pausa = "Pausa") }
         BotonDelMini(Iconos.siguiente, "Siguiente", habilitado = c != null) { r.siguiente() }
         BotonDelMini(iconoDe(e.cola.modo), "Modo: ${e.cola.modo.nombre}", activo = e.cola.modo != Modo.EN_ORDEN) {
           val nuevo = e.cola.modo.siguienteEnBoton()
@@ -120,10 +134,44 @@ fun MiniReproductor(e: EstadoDelReproductor, c: Cancion?) {
   }
 }
 
+/** Está esperando que llegue de internet lo que sigue. Solo se mira si suena una de internet. */
+@Composable
+private fun cargando(e: EstadoDelReproductor, c: EnLaCola?): Boolean {
+  val r = LocalAcciones.current.tonada.reproductor
+  val mirar = e.sonando && c?.deInternet != null
+  return produceState(false, mirar, c?.id) {
+      while (mirar) {
+        value = r.cargando
+        delay(250)
+      }
+      value = false
+    }
+    .value
+}
+
+/** El artista y, si llega de internet, «En línea» delante. */
+@Composable
+private fun ArtistaDe(c: EnLaCola, estilo: TextStyle, modifier: Modifier = Modifier, grande: Boolean = false) {
+  val color = MaterialTheme.colorScheme.onSurfaceVariant
+  if (c.deInternet != null) ArtistaEnLinea(c.artista.ifEmpty { null }, estilo, color, modifier, grande)
+  else Text(c.artista, modifier, maxLines = 1, overflow = TextOverflow.Ellipsis, style = estilo, color = color)
+}
+
+/** El ⬇ de la que suena de internet, donde las tuyas tienen el ♥. */
+@Composable
+private fun GuardarLaQueSuena(e: EnInternet, vista: Vista?, tamano: Dp) {
+  val acciones = LocalAcciones.current
+  val b = acciones.tonada.bajadas
+  val f = filasDeInternet(b, remember(e) { listOf(e) }, vista?.canciones.orEmpty()).single()
+  val ahora by b.ahora.collectAsState()
+  val alTocar = { acciones.alBoton(f) }
+  BotonGuardarLaQueSuena(e.titulo, f.estado, { ahora?.como?.fraccion }, tamano, guardar = alTocar, quitar = alTocar)
+}
+
 /** El reproductor grande, encima de todo: se cierra con la flecha o deslizándolo hacia abajo. El fondo toma el color de la carátula. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun ReproductorGrande(e: EstadoDelReproductor, c: Cancion?, vista: Vista?) {
+fun ReproductorGrande(e: EstadoDelReproductor, c: EnLaCola?, vista: Vista?) {
   val acciones = LocalAcciones.current
   val abierto = acciones.reproductorAbierto && c != null
   // Si ya no suena nada (vaciaron todo, borraron la canción), se cierra solo.
@@ -138,7 +186,7 @@ fun ReproductorGrande(e: EstadoDelReproductor, c: Cancion?, vista: Vista?) {
 }
 
 @Composable
-private fun Contenido(e: EstadoDelReproductor, c: Cancion, vista: Vista?) {
+private fun Contenido(e: EstadoDelReproductor, c: EnLaCola, vista: Vista?) {
   val acciones = LocalAcciones.current
   val r = acciones.tonada.reproductor
   val fondo = MaterialTheme.colorScheme.background
@@ -164,16 +212,16 @@ private fun Contenido(e: EstadoDelReproductor, c: Cancion, vista: Vista?) {
         Encabezado(e.origen, c)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
           val lado = minOf(maxWidth, maxHeight, 440.dp)
-          Portada(c, Modifier.size(lado).shadow(16.dp, RoundedCornerShape(12.dp)), RoundedCornerShape(12.dp), grande = true)
+          PortadaDe(c, Modifier.size(lado).shadow(16.dp, RoundedCornerShape(12.dp)), RoundedCornerShape(12.dp), grande = true)
         }
         Column(Modifier.padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-          NombreYMeGusta(c)
+          NombreYMeGusta(c, vista)
           BarraDeAvance(c.id, e.sonando, c.duracionMs, habilitada = true, { r.posicionMs }) { r.irA(it) }
           Controles(
             e.cola.modo,
             hayCola = e.cola.ids.isNotEmpty(),
             quiereSonar = e.sonando,
-            cargando = false,
+            cargando = cargando(e, c),
             aleatorio = { r.alTocarAleatorio() },
             anterior = { r.anterior() },
             playPausa = acciones::playPausa,
@@ -203,7 +251,7 @@ private fun Contenido(e: EstadoDelReproductor, c: Cancion, vista: Vista?) {
 }
 
 @Composable
-private fun Encabezado(origen: String?, c: Cancion) {
+private fun Encabezado(origen: String?, c: EnLaCola) {
   val acciones = LocalAcciones.current
   Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
     IconButton(onClick = { acciones.reproductorAbierto = false }) { Icon(Iconos.abajo, "Cerrar el reproductor", Modifier.size(28.dp)) }
@@ -211,32 +259,30 @@ private fun Encabezado(origen: String?, c: Cancion) {
       Text("SONANDO DESDE", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
       Text(origen ?: "Tu música", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    IconButton(onClick = { acciones.capa = Capa.Menu(c) }) { Icon(Iconos.mas, "Más opciones") }
+    val tuya = c.tuya
+    // Una de internet no tiene más opciones que guardarla, y eso está abajo.
+    if (tuya != null) IconButton(onClick = { acciones.capa = Capa.Menu(tuya) }) { Icon(Iconos.mas, "Más opciones") } else Spacer(Modifier.size(48.dp))
   }
 }
 
 @Composable
-private fun NombreYMeGusta(c: Cancion) {
+private fun NombreYMeGusta(c: EnLaCola, vista: Vista?) {
   val acciones = LocalAcciones.current
   Row(verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) {
       Text(c.titulo, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 29.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-      Text(
-        c.artista,
-        fontSize = 17.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.clickable { acciones.ir(Ruta.Artista(c.artista.trim())) },
-      )
+      ArtistaDe(c, LocalTextStyle.current.copy(fontSize = 17.sp), if (c.tuya != null) Modifier.clickable { acciones.ir(Ruta.Artista(c.artista.trim())) } else Modifier, grande = true)
     }
-    IconButton(onClick = { acciones.alternarFavorita(c) }) {
-      Icon(
-        if (c.favorita) Iconos.corazonLleno else Iconos.corazon,
-        if (c.favorita) "Quitar de Me gusta" else "Me gusta",
-        Modifier.size(28.dp),
-        tint = if (c.favorita) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-      )
+    c.deInternet?.let { GuardarLaQueSuena(it, vista, 28.dp) }
+    c.tuya?.let { t ->
+      IconButton(onClick = { acciones.alternarFavorita(t) }) {
+        Icon(
+          if (t.favorita) Iconos.corazonLleno else Iconos.corazon,
+          if (t.favorita) "Quitar de Me gusta" else "Me gusta",
+          Modifier.size(28.dp),
+          tint = if (t.favorita) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
     }
   }
 }
@@ -267,13 +313,13 @@ private fun HojaCola(e: EstadoDelReproductor, vista: Vista?, cerrar: () -> Unit)
   val r = LocalAcciones.current.tonada.reproductor
   val cola = e.cola
   // Con miles en la cola, las primeras: nadie baja más allá.
-  val siguen = remember(cola, vista) { cola.faltan.take(200).mapNotNull { i -> vista?.cancion(cola.ids[i])?.let { i to it } } }
+  val siguen = remember(cola, vista, e.enLinea) { cola.faltan.take(200).mapNotNull { i -> e.cual(cola.ids[i], vista)?.let { i to it } } }
   Hoja(cerrar) {
     Text("Cola de reproducción", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
     LazyColumn(Modifier.fillMaxWidth()) {
-      cola.idActual?.let { vista?.cancion(it) }?.let { c ->
+      e.cual(cola.idActual, vista)?.let { c ->
         item { EtiquetaDeLaCola("Sonando ahora") }
-        item { FilaDeLaCola(c.titulo, suena = true, artista = { ArtistaEnLaCola(c) }) { Portada(c, it) } }
+        item { FilaDeLaCola(c.titulo, suena = true, artista = { ArtistaDe(c, MaterialTheme.typography.bodySmall) }) { PortadaDe(c, it) } }
       }
       item {
         Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -282,14 +328,9 @@ private fun HojaCola(e: EstadoDelReproductor, vista: Vista?, cerrar: () -> Unit)
         }
       }
       items(siguen, key = { it.first }) { (i, c) ->
-        FilaDeLaCola(c.titulo, suena = false, alTocar = { r.saltarA(i) }, alQuitar = { r.quitarDeLaCola(i) }, artista = { ArtistaEnLaCola(c) }) { Portada(c, it) }
+        FilaDeLaCola(c.titulo, suena = false, alTocar = { r.saltarA(i) }, alQuitar = { r.quitarDeLaCola(i) }, artista = { ArtistaDe(c, MaterialTheme.typography.bodySmall) }) { PortadaDe(c, it) }
       }
       item { Spacer(Modifier.height(24.dp)) }
     }
   }
-}
-
-@Composable
-private fun ArtistaEnLaCola(c: Cancion) {
-  Text(c.artista, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

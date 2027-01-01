@@ -1,8 +1,8 @@
 package io.github.camilo13.tonada.iphone.sistema
 
-import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.iphone.TonadaIphone
 import io.github.camilo13.tonada.iphone.enNSData
+import io.github.camilo13.tonada.reproductor.EnLaCola
 import kotlin.math.abs
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CoroutineScope
@@ -55,7 +55,7 @@ class ControlesDelSistema(private val tonada: TonadaIphone, private val alcance:
     ordenes()
     avisos()
     alcance.launch(Dispatchers.Main) {
-      combine(r.estado, tonada.biblioteca.vista) { e, v -> e.cola.idActual?.let { v?.cancion(it) } to e.sonando }
+      combine(r.estado, tonada.biblioteca.vista) { e, v -> e.cual(e.cola.idActual, v) to e.sonando }
         .distinctUntilChanged { a, b -> a.second == b.second && a.first?.id == b.first?.id && a.first?.titulo == b.first?.titulo && a.first?.artista == b.first?.artista }
         .collectLatest { (c, sonando) -> mostrar(c, sonando) }
     }
@@ -103,34 +103,37 @@ class ControlesDelSistema(private val tonada: TonadaIphone, private val alcance:
 
   private fun NSNotification.numero(clave: String?): ULong? = (userInfo?.get(clave) as? NSNumber)?.unsignedLongLongValue
 
-  private suspend fun mostrar(c: Cancion?, sonando: Boolean) {
+  private suspend fun mostrar(c: EnLaCola?, sonando: Boolean) {
     if (c == null) {
       pantalla.nowPlayingInfo = null
       return
     }
     var ficha = ficha(c, sonando, null)
     pantalla.nowPlayingInfo = ficha
-    val imagen = withContext(Dispatchers.IO) { tonada.carpeta.etiquetas(tonada.carpeta.rutaDe(c))?.caratula }?.let { UIImage.imageWithData(it.enNSData()) }
+    val imagen = tonada.caratulaDe(c)?.let { UIImage.imageWithData(it.enNSData()) }
     val portada = imagen?.let { i -> MPMediaItemArtwork(boundsSize = i.size) { i } }
     var puesta = r.posicionMs
+    var corria = sonando && !r.cargando
     ficha = ficha(c, sonando, portada)
     pantalla.nowPlayingInfo = ficha
-    // El iPhone cuenta solo desde ahí: se le corrige si la persona adelantó la canción.
+    // El iPhone cuenta solo desde ahí: se le corrige si la persona adelantó la canción, o si se queda esperando internet.
     while (true) {
       delay(CADA_MS)
       val va = r.posicionMs
-      if (abs(va - puesta - (if (sonando) CADA_MS else 0)) > DESFASE_MS) pantalla.nowPlayingInfo = ficha(c, sonando, portada)
+      val corre = sonando && !r.cargando
+      if (corre != corria || abs(va - puesta - (if (corre) CADA_MS else 0)) > DESFASE_MS) pantalla.nowPlayingInfo = ficha(c, sonando, portada)
       puesta = va
+      corria = corre
     }
   }
 
-  private fun ficha(c: Cancion, sonando: Boolean, portada: MPMediaItemArtwork?): Map<Any?, Any?> = buildMap {
+  private fun ficha(c: EnLaCola, sonando: Boolean, portada: MPMediaItemArtwork?): Map<Any?, Any?> = buildMap {
     put(MPMediaItemPropertyTitle, c.titulo)
     put(MPMediaItemPropertyArtist, c.artista)
-    c.album?.let { put(MPMediaItemPropertyAlbumTitle, it) }
+    c.tuya?.album?.let { put(MPMediaItemPropertyAlbumTitle, it) }
     put(MPMediaItemPropertyPlaybackDuration, c.duracionMs / 1000.0)
     put(MPNowPlayingInfoPropertyElapsedPlaybackTime, r.posicionMs / 1000.0)
-    put(MPNowPlayingInfoPropertyPlaybackRate, if (sonando) 1.0 else 0.0)
+    put(MPNowPlayingInfoPropertyPlaybackRate, if (sonando && !r.cargando) 1.0 else 0.0)
     portada?.let { put(MPMediaItemPropertyArtwork, it) }
   }
 

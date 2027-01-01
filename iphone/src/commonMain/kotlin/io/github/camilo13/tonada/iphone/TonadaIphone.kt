@@ -12,19 +12,41 @@ import io.github.camilo13.tonada.cuenta.google.ClaveDeGoogle
 import io.github.camilo13.tonada.datos.BaseTonada
 import io.github.camilo13.tonada.datos.Biblioteca
 import io.github.camilo13.tonada.datos.Preferencias
+import io.github.camilo13.tonada.importar.Bajadas
+import io.github.camilo13.tonada.inicio.IdsEnLaBase
 import io.github.camilo13.tonada.iphone.audio.Etiquetas
+import io.github.camilo13.tonada.iphone.internet.EnEsteIphone
+import io.github.camilo13.tonada.iphone.internet.GuardarEnIphone
+import io.github.camilo13.tonada.iphone.internet.Lecturas
+import io.github.camilo13.tonada.iphone.internet.OirEnLinea
+import io.github.camilo13.tonada.iphone.internet.Spotify
+import io.github.camilo13.tonada.iphone.internet.YouTube
 import io.github.camilo13.tonada.reglas.avisoDeLlegada
+import io.github.camilo13.tonada.reglas.horaDe
+import io.github.camilo13.tonada.reglas.imagenGrande
+import io.github.camilo13.tonada.reglas.textoDePausa
 import io.github.camilo13.tonada.reproductor.Aviso
+import io.github.camilo13.tonada.reproductor.EnLaCola
 import io.github.camilo13.tonada.reproductor.Reproductor
 import io.github.camilo13.tonada.reproductor.Sonido
+import io.github.camilo13.tonada.youtube.EstadoDeGuardia
+import io.github.camilo13.tonada.youtube.SpotifyEnYouTube
+import io.github.camilo13.tonada.youtube.TipoDeBusqueda
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.IOException
 import okio.Path
@@ -52,8 +74,8 @@ class DeApple(
   val red: () -> Red,
   val libre: () -> Long,
   val etiquetas: (Path) -> Etiquetas?,
-  /** El reproductor: [Carpeta] dice dónde está cada canción, y los avisos son para la cola. */
-  val sonido: (Carpeta, (Aviso) -> Unit) -> Sonido,
+  /** El reproductor: [Carpeta] dice dónde está cada canción, [OirEnLinea] lleva las de internet y los avisos son para la cola. */
+  val sonido: (Carpeta, OirEnLinea, (Aviso) -> Unit) -> Sonido,
   /** La versión de la app, para Ajustes. */
   val version: String = "",
   /** Que la persona elija audios en Archivos. */
@@ -81,8 +103,38 @@ class TonadaIphone(val apple: DeApple, private val alcance: CoroutineScope) {
       alcance,
     )
 
-  // Todavía no hay canciones de internet en el iPhone: de esa pausa no hay nada que decir.
-  val reproductor = Reproductor(biblioteca, preferencias, alcance, textoDePausa = { "" }) { avisar -> apple.sonido(carpeta, avisar) }
+  val youtube = YouTube(apple.internet)
+  val spotify = Spotify(apple.internet)
+
+  /** Lo que se lee de YouTube para oír o guardar: una vez por canción, mientras sirve, y sin pedir más seguidas de las que aguanta. */
+  val lecturas = Lecturas(disco, lugares.deRepuesto / "lecturas", alPausar = { e -> alcance.launch { preferencias.guardarGuardia(e.comoTexto()) } }, leer = youtube::video)
+
+  /** Cada canción de Spotify en YouTube Music, buscada una vez y recordada. */
+  val spotifyEnYouTube = SpotifyEnYouTube({ youtube.buscar(it, TipoDeBusqueda.CANCIONES).canciones }, IdsEnLaBase(apple.base.enYouTube()), enPausa = { lecturas.pausaHasta() != null })
+
+  /** null mientras se leen. */
+  val ajustesEnLinea = preferencias.ajustesEnLinea.stateIn(alcance, SharingStarted.Eagerly, null)
+
+  private val enLinea = OirEnLinea(lecturas, apple.red) { ajustesEnLinea.filterNotNull().first().conDatos }
+
+  val reproductor = Reproductor(biblioteca, preferencias, alcance, { textoDePausa(lecturas.pausaHasta()) }) { avisar -> apple.sonido(carpeta, enLinea, avisar) }
+
+  /** La carátula de una de la cola: la que trae el archivo, o la de internet. null si no hay o no llegó. */
+  suspend fun caratulaDe(c: EnLaCola): ByteArray? =
+    withContext(Dispatchers.IO) {
+      c.archivo?.let { return@withContext carpeta.etiquetas(carpeta.rutaDe(it))?.caratula }
+      try {
+        c.deInternet?.imagen?.let { youtube.caratula(imagenGrande(it)) }
+      } catch (_: IOException) {
+        null
+      }
+    }
+
+  /** Lo que se guarda de internet en tu música. */
+  val bajadas =
+    Bajadas(biblioteca, preferencias, EnEsteIphone(carpeta), alcance) { avance ->
+      GuardarEnIphone(disco, carpeta, lugares.deRepuesto / "bajando", apple.internet, apple.red, youtube, lecturas, spotify, spotifyEnYouTube, ::horaDe, avance)
+    }
 
   val papelera = Papelera(disco, lugares.datos / "papelera", carpeta, biblioteca) { reproductor.sacar(it.id).join() }
 
@@ -98,6 +150,12 @@ class TonadaIphone(val apple: DeApple, private val alcance: CoroutineScope) {
   fun empezar() {
     reproductor.recuperar()
     cuenta.empezar()
+    alcance.launch {
+      lecturas.cargar(EstadoDeGuardia.deTexto(preferencias.leerGuardia()))
+      // Lo que quedó a medias si Tonada se cerró: se baja desde el principio.
+      disco.deleteRecursively(lugares.deRepuesto / "bajando")
+      bajadas.empezar()
+    }
     alcance.launch { papelera.purgar() }
     alcance.launch { biblioteca.cambios().debounce(ESPERAR_MS).collect { sincronizar() } }
     alcance.launch { sincronizar() }

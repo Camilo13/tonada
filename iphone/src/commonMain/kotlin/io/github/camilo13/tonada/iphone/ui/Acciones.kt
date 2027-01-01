@@ -7,16 +7,43 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import io.github.camilo13.tonada.cuenta.Red
+import io.github.camilo13.tonada.datos.AjustesEnLinea
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.Lista
+import io.github.camilo13.tonada.datos.Vista
 import io.github.camilo13.tonada.iphone.TonadaIphone
+import io.github.camilo13.tonada.reglas.AlEscuchar
+import io.github.camilo13.tonada.reglas.EnFila
+import io.github.camilo13.tonada.reglas.EstadoEnInternet
 import io.github.camilo13.tonada.reglas.Modo
 import io.github.camilo13.tonada.reglas.NO_SE_PUDO_ELIMINAR
 import io.github.camilo13.tonada.reglas.NO_SE_PUDO_RECUPERAR
+import io.github.camilo13.tonada.reglas.TEXTO_SOLO_CON_WIFI
+import io.github.camilo13.tonada.reglas.VIDEO_QUE_NO_SE_PUEDE
+import io.github.camilo13.tonada.reglas.alEscucharEnLinea
 import io.github.camilo13.tonada.reglas.avisoAgregadas
+import io.github.camilo13.tonada.reglas.laTienes
+import io.github.camilo13.tonada.reglas.nombreDeVideo
+import io.github.camilo13.tonada.reglas.plural
 import io.github.camilo13.tonada.reglas.textoEliminada
+import io.github.camilo13.tonada.reglas.textoNoSeBusco
+import io.github.camilo13.tonada.reproductor.ParaSonar
+import io.github.camilo13.tonada.ui.BusquedaEnLinea
+import io.github.camilo13.tonada.ui.FilaDeInternet
+import io.github.camilo13.tonada.ui.ListaTraida
+import io.github.camilo13.tonada.ui.deSpotify
+import io.github.camilo13.tonada.ui.deYouTube
+import io.github.camilo13.tonada.ui.imagenDeVideo
+import io.github.camilo13.tonada.youtube.CancionDeSpotify
+import io.github.camilo13.tonada.youtube.EnInternet
+import io.github.camilo13.tonada.youtube.Motivo
+import io.github.camilo13.tonada.youtube.NoSePudo
+import io.github.camilo13.tonada.youtube.Prioridad
+import io.github.camilo13.tonada.youtube.TipoDeBusqueda
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -43,6 +70,9 @@ sealed interface Capa {
   data class Eliminar(val cancion: Cancion) : Capa
 
   data object Eliminadas : Capa
+
+  /** La primera vez que se oye algo de internet con datos móviles: cuánto gasta. [que]: lo que espera la respuesta. */
+  class AntesDeOir(val que: () -> Unit) : Capa
 }
 
 /** Lo que se puede hacer desde cualquier pantalla, con sus avisos. Las mismas palabras que en Android. */
@@ -182,6 +212,134 @@ class Acciones(val tonada: TonadaIphone, private val alcance: CoroutineScope) {
       decir(if (titulo != null) "«$titulo» volvió a tu música" else NO_SE_PUDO_RECUPERAR, 5_000)
     }
   }
+
+  // ---------- Lo de internet ----------
+
+  /** La conexión de ahora. */
+  var red by mutableStateOf(tonada.apple.red())
+    private set
+
+  val hayInternet: Boolean
+    get() = red != Red.NINGUNA
+
+  /** Lo escrito en Buscar y lo que se encontró en internet. Viven aquí para que al volver a Buscar sigan ahí. */
+  var busqueda by mutableStateOf("")
+  val enLinea = BusquedaEnLinea(tonada.youtube, alcance) { tonada.apple.red() != Red.NINGUNA }
+  var tipoDeBusqueda by mutableStateOf(TipoDeBusqueda.CANCIONES)
+
+  /** Las listas de internet que ya se trajeron: volver a una no la pide otra vez. */
+  private val traidas = HashMap<Ruta, ListaTraida>()
+
+  /** Se le pregunta al iPhone cada tanto, sin gastar nada. */
+  suspend fun mirarLaRed() {
+    while (true) {
+      red = tonada.apple.red()
+      delay(2_000)
+    }
+  }
+
+  private val ajustes: AjustesEnLinea
+    get() = tonada.ajustesEnLinea.value ?: AjustesEnLinea()
+
+  /** Antes de oír algo de internet: con datos móviles se pregunta la primera vez, o no se puede si es solo para Wi-Fi. */
+  private fun siSePuede(alternativa: (() -> Unit)?, oir: () -> Unit) {
+    when (alEscucharEnLinea(red == Red.COBRA, ajustes.conDatos, ajustes.avisado)) {
+      AlEscuchar.ESCUCHAR -> oir()
+      AlEscuchar.AVISAR_GASTO -> capa = Capa.AntesDeOir(oir)
+      AlEscuchar.SOLO_CON_WIFI -> alternativa?.invoke() ?: decir(TEXTO_SOLO_CON_WIFI, 6_000, "Ajustes") { ir(Ruta.Ajustes) }
+    }
+  }
+
+  /** «Escuchar», en el aviso de cuánto gasta. */
+  fun conDatos(c: Capa.AntesDeOir) {
+    capa = null
+    alcance.launch {
+      tonada.preferencias.marcarAvisoDeDatos()
+      c.que()
+    }
+  }
+
+  fun soloConWifi() {
+    capa = null
+    alcance.launch { tonada.preferencias.ponerEnLineaConDatos(false) }
+    decir("Listo: escuchas en línea solo con Wi-Fi. Lo cambias en Ajustes.")
+  }
+
+  /** Suena la de [i] y siguen las demás. Las que tienes, aunque sea en otra versión, suenan de tu música. */
+  fun oir(filas: List<FilaDeInternet>, i: Int, origen: String, spotify: Map<String, CancionDeSpotify> = emptyMap()) {
+    val f = filas.getOrNull(i) ?: return
+    // Sin gastar datos, suenan las tuyas.
+    val tuyas = filas.filter { it.suya != null }
+    siSePuede(if (f.suya == null) null else ({ yaOir(tuyas, tuyas.indexOf(f), origen, spotify) })) { yaOir(filas, i, origen, spotify) }
+  }
+
+  private fun yaOir(filas: List<FilaDeInternet>, i: Int, origen: String, spotify: Map<String, CancionDeSpotify>) {
+    fun paraSonar(f: FilaDeInternet) = ParaSonar(f.cancion, f.suya)
+    if (spotify.isEmpty()) {
+      reproductor.tocarDeInternet(filas.map(::paraSonar), i, origen)
+      return
+    }
+    // Cada una de Spotify hay que buscarla en YouTube Music: se van buscando mientras suena.
+    val pasos = filas.drop(i).map { f -> suspend { if (f.suya != null) paraSonar(f) else spotify[f.cancion.id]?.let { tonada.spotifyEnYouTube.video(it) }?.let { ParaSonar(it) } } }
+    if (filas[i].suya == null) decir("Buscándola en YouTube Music…")
+    reproductor.tocarBuscando(pasos, origen, { decir("No encontré ninguna de esas canciones en YouTube Music.", 6_000) }) { e -> decir(textoNoSeBusco(e.motivo), 8_000) }
+  }
+
+  /** El video de un enlace pegado que se está leyendo para oírlo. */
+  var preparando by mutableStateOf<String?>(null)
+    private set
+
+  /** Oír el video de un enlace pegado: su nombre se sabe al leerlo, que es lo mismo que hace falta para oírlo. */
+  fun oirVideo(id: String) {
+    siSePuede(null) {
+      preparando = id
+      alcance.launch {
+        try {
+          val v = tonada.lecturas.video(id, Prioridad.ESCUCHAR)
+          val (titulo, artista) = nombreDeVideo(v.titulo, v.canal)
+          val e = EnInternet(id, titulo, artista, v.duracionMs, imagenDeVideo(id))
+          reproductor.tocarDeInternet(listOf(ParaSonar(e, laTienes(biblioteca.vista.value?.canciones.orEmpty(), e))), 0, "Un enlace de YouTube")
+        } catch (e: NoSePudo) {
+          decir(if (e.motivo == Motivo.NO_SE_PUEDE) VIDEO_QUE_NO_SE_PUEDE else textoNoSeBusco(e.motivo), 8_000)
+        } finally {
+          preparando = null
+        }
+      }
+    }
+  }
+
+  /** ⬇: a la fila para guardar; en la fila o bajando, sale de la fila. */
+  fun alBoton(f: FilaDeInternet, spotify: CancionDeSpotify? = null) {
+    when (f.estado) {
+      EstadoEnInternet.PARA_GUARDAR -> tonada.bajadas.guardar(listOf(EnFila(f.cancion.id, f.cancion.titulo, spotify)))
+      EstadoEnInternet.EN_FILA,
+      EstadoEnInternet.BAJANDO -> tonada.bajadas.quitar(f.cancion.id)
+      EstadoEnInternet.GUARDADA,
+      EstadoEnInternet.YA_LA_TIENES -> Unit
+    }
+  }
+
+  /**
+   * «Las que no tengo»: a la fila en su orden, y van quedando en una lista de Tonada con el mismo
+   * nombre. Las que ya tienes también entran, sin bajarlas, cuando les llega el turno.
+   */
+  suspend fun guardarComoLista(l: ListaTraida, filas: List<FilaDeInternet>, faltan: Int, vista: Vista) {
+    val lista = vista.listas.firstOrNull { it.lista.nombre == l.nombre }?.lista ?: biblioteca.crearLista(l.nombre)
+    tonada.bajadas.guardar(filas.map { EnFila(it.cancion.id, it.cancion.titulo, l.deSpotify[it.cancion.id], lista.id, it.suya?.id) })
+    decir("${plural(faltan, "canción", "canciones")} a la fila. Van quedando en la lista «${lista.nombre}».", 8_000, "Ver lista") { ir(Ruta.Lista(lista.id)) }
+  }
+
+  fun yaTraida(r: Ruta): ListaTraida? = traidas[r]
+
+  /** Las canciones de una lista de internet. Lanza NoSePudo. */
+  suspend fun traer(r: Ruta): ListaTraida =
+    traidas[r]
+      ?: when (r) {
+          is Ruta.DeYouTube -> deYouTube(r.lista, tonada.youtube.lista(r.lista))
+          is Ruta.DeSpotify -> deSpotify(tonada.spotify.leer(r.enlace))
+          else -> error("Esa pantalla no es de internet")
+        }
+        .also { traidas[r] = it }
 
   private companion object {
     const val TODA = "Toda tu música"

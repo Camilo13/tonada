@@ -7,6 +7,11 @@ on:
   push:
     branches: [develop]
   workflow_dispatch:
+    inputs:
+      en_vivo:
+        description: Probar también con YouTube de verdad. No falla, lo cuenta en el registro.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -45,6 +50,8 @@ jobs:
           xcrun simctl boot "$id"
           xcrun simctl bootstatus "$id"
       - name: Probar
+        env:
+          TONADA_EN_VIVO: ${{ inputs.en_vivo && '1' || '' }}
         run: ./gradlew --no-daemon :iphone:iosSimulatorArm64Test -Ptonada.iphone="$IPHONE" --info
 
   app:
@@ -94,10 +101,21 @@ jobs:
           cp $tonos/tono.wav "$musica/Cumbias/Aniceto Molina - El campanero.wav"
           cp $tonos/tono.opus "$musica/tono.opus"
       - name: Usarla
-        # Recién prendido, el iPhone sigue ocupado un rato. Y la que falle se repite una vez: a veces el Mac va tan lento que no
-        # alcanza a mirar la pantalla. Las dos veces quedan en el registro.
+        env:
+          TEST_RUNNER_TONADA_EN_VIVO: ${{ inputs.en_vivo && '1' || '' }}
+        # Recién prendido, el iPhone sigue ocupado un rato y a veces no alcanza ni a abrir la app: se abre antes hasta que responda
+        # rápido. Y la que falle se repite una vez, porque el Mac puede ir tan lento que no alcance a mirar la pantalla. Las dos
+        # veces quedan en el registro.
         run: |
-          sleep 40
+          for vez in $(seq 1 12); do
+            sleep 15
+            antes=$SECONDS
+            xcrun simctl launch --terminate-running-process "$IPHONE" io.github.camilo13.tonada || continue
+            echo "Vez $vez: abrió en $((SECONDS - antes)) s"
+            [ "$vez" -ge 3 ] && [ $((SECONDS - antes)) -le 3 ] && break
+          done
+          sleep 10
+          xcrun simctl terminate "$IPHONE" io.github.camilo13.tonada || true
           xcodebuild test-without-building -project iphone/Tonada.xcodeproj -scheme Tonada -destination "id=$IPHONE" -derivedDataPath iphone/build/xcode -resultBundlePath iphone/build/pruebas.xcresult -retry-tests-on-failure -test-iterations 2
       - name: Sacar las fotos
         if: always()

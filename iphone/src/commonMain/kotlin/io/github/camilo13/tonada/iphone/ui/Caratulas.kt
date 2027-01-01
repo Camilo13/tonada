@@ -24,21 +24,28 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.iphone.Carpeta
+import io.github.camilo13.tonada.reglas.cuadroDeCaratula
+import io.github.camilo13.tonada.reglas.imagenGrande
+import io.github.camilo13.tonada.reproductor.EnLaCola
 import io.github.camilo13.tonada.ui.CuadroTonal
 import io.github.camilo13.tonada.ui.Iconos
 import io.github.camilo13.tonada.ui.LocalTemaClaro
+import io.github.camilo13.tonada.ui.MarcoDeInternet
 import io.github.camilo13.tonada.ui.colorDe
 import io.github.camilo13.tonada.ui.colorDeFondo
+import io.github.camilo13.tonada.youtube.EnInternet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
+import okio.IOException
+import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Image as ImagenSkia
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.SamplingMode
 import org.jetbrains.skia.Surface
 
-/** Las carátulas ya leídas, chicas y grandes. Solo se toca desde la pantalla. */
-class Caratulas(private val carpeta: Carpeta) {
+/** Las carátulas ya leídas, chicas y grandes: las de los archivos y las de internet, que llegan con [traer]. Solo se toca desde la pantalla. */
+class Caratulas(private val carpeta: Carpeta, private val traer: suspend (String) -> ByteArray) {
   /** [imagen] es null si ya se sabe que no trae. */
   private class Leida(val imagen: ImageBitmap?)
 
@@ -76,6 +83,23 @@ class Caratulas(private val carpeta: Carpeta) {
     return imagen
   }
 
+  fun yaTraida(url: String, grande: Boolean): ImageBitmap? = donde(grande)[url]?.imagen
+
+  /** La de internet, o null si no llegó: se vuelve a pedir la próxima vez que se vea. */
+  suspend fun traer(url: String, grande: Boolean): ImageBitmap? {
+    yaTraida(url, grande)?.let { return it }
+    val imagen =
+      withContext(LECTORES) {
+        try {
+          traer(if (grande) imagenGrande(url) else url).let { runCatching { cuadrada(it, if (grande) 720 else 160) }.getOrNull() }
+        } catch (_: IOException) {
+          null
+        }
+      }
+    if (imagen != null) donde(grande)[url] = Leida(imagen)
+    return imagen
+  }
+
   private companion object {
     val LECTORES = Dispatchers.IO.limitedParallelism(3)
   }
@@ -83,13 +107,14 @@ class Caratulas(private val carpeta: Carpeta) {
 
 val LocalCaratulas = staticCompositionLocalOf<Caratulas> { error("Sin carátulas") }
 
-/** El cuadro del centro, del tamaño en que se va a ver. */
+/** El cuadro del centro, del tamaño en que se va a ver. A las de los videos se les quitan las franjas negras. */
 private fun cuadrada(bytes: ByteArray, maximo: Int): ImageBitmap {
   val original = ImagenSkia.makeFromEncoded(bytes)
-  val corte = minOf(original.width, original.height).toFloat()
-  val lado = minOf(maximo, corte.toInt())
+  val puntos = Bitmap.makeFromImage(original)
+  val c = cuadroDeCaratula(puntos.width, puntos.height) { x, y -> puntos.getColor(x, y) }
+  val lado = minOf(maximo, c.lado)
   val s = Surface.makeRasterN32Premul(lado, lado)
-  val cuadro = Rect.makeXYWH((original.width - corte) / 2, (original.height - corte) / 2, corte, corte)
+  val cuadro = Rect.makeXYWH(c.x.toFloat(), c.y.toFloat(), c.lado.toFloat(), c.lado.toFloat())
   s.canvas.drawImageRect(original, cuadro, Rect.makeWH(lado.toFloat(), lado.toFloat()), SamplingMode.MITCHELL, null, true)
   return s.makeImageSnapshot().toComposeImageBitmap()
 }
@@ -114,11 +139,31 @@ fun Portada(c: Cancion, modifier: Modifier = Modifier, forma: Shape = RoundedCor
   }
 }
 
+@Composable
+private fun imagenDeInternet(url: String, grande: Boolean): ImageBitmap? {
+  val caratulas = LocalCaratulas.current
+  var imagen by remember(url, grande) { mutableStateOf(caratulas.yaTraida(url, grande)) }
+  LaunchedEffect(url, grande) { if (imagen == null) imagen = caratulas.traer(url, grande) }
+  return imagen
+}
+
+/** La de una canción de internet. */
+@Composable
+fun CaratulaDeInternet(c: EnInternet, modifier: Modifier = Modifier, forma: Shape = RoundedCornerShape(6.dp), grande: Boolean = false) {
+  MarcoDeInternet(c, modifier, forma) { url -> imagenDeInternet(url, grande)?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } }
+}
+
+/** La de una de la cola, venga de donde venga. */
+@Composable
+fun PortadaDe(c: EnLaCola, modifier: Modifier = Modifier, forma: Shape = RoundedCornerShape(6.dp), grande: Boolean = false) {
+  c.archivo?.let { Portada(it, modifier, forma, grande) } ?: c.deInternet?.let { CaratulaDeInternet(it, modifier, forma, grande) }
+}
+
 /** El color de la carátula, para el fondo del reproductor grande. */
 @Composable
-fun colorDeLaPortada(c: Cancion): Color {
-  val imagen = imagenDe(c, grande = false)
-  return remember(imagen, c.id) { colorDeFondo(imagen?.let { i -> IntArray(i.width * i.height).also(i::readPixels) }, c.album ?: c.artista) }
+fun colorDeLaPortada(c: EnLaCola): Color {
+  val imagen = c.archivo?.let { imagenDe(it, grande = false) } ?: c.deInternet?.imagen?.let { imagenDeInternet(it, grande = false) }
+  return remember(imagen, c.id) { colorDeFondo(imagen?.let { i -> IntArray(i.width * i.height).also(i::readPixels) }, c.archivo?.album ?: c.artista) }
 }
 
 /** La de una lista de la persona: la de su primera canción, o el ícono de lista. */

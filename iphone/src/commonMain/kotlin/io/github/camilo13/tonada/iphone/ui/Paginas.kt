@@ -39,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -62,25 +63,33 @@ import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.Vista
 import io.github.camilo13.tonada.datos.buscar
 import io.github.camilo13.tonada.reglas.ahoraMs
+import io.github.camilo13.tonada.reglas.debeBuscarEnInternet
 import io.github.camilo13.tonada.reglas.formatoTamano
+import io.github.camilo13.tonada.reglas.loQueTraeElEnlace
 import io.github.camilo13.tonada.reglas.plural
 import io.github.camilo13.tonada.reglas.saludo
 import io.github.camilo13.tonada.ui.ArteDe
 import io.github.camilo13.tonada.ui.ArteEspecial
 import io.github.camilo13.tonada.ui.BarraTodas
+import io.github.camilo13.tonada.ui.BusquedaEnLinea
 import io.github.camilo13.tonada.ui.CabeceraDePestana
+import io.github.camilo13.tonada.ui.CajaSinInternet
 import io.github.camilo13.tonada.ui.CampoDeBusqueda
 import io.github.camilo13.tonada.ui.Carrusel
 import io.github.camilo13.tonada.ui.ConLetras
 import io.github.camilo13.tonada.ui.CuadroTonal
+import io.github.camilo13.tonada.ui.EnLinea
 import io.github.camilo13.tonada.ui.FilaDeCancion
 import io.github.camilo13.tonada.ui.FilaEnlace
 import io.github.camilo13.tonada.ui.Iconos
+import io.github.camilo13.tonada.ui.Nota
 import io.github.camilo13.tonada.ui.Seccion
 import io.github.camilo13.tonada.ui.Tarjeta
 import io.github.camilo13.tonada.ui.TarjetaRejilla
 import io.github.camilo13.tonada.ui.TituloDeGrupo
 import io.github.camilo13.tonada.ui.Vacio
+import io.github.camilo13.tonada.ui.filasDeInternet
+import io.github.camilo13.tonada.ui.seccionEnInternet
 import kotlinx.coroutines.delay
 
 /** [FilaDeCancion] con lo de esta app. */
@@ -160,7 +169,7 @@ private fun Bienvenida() {
       Vacio(
         Iconos.nota,
         "Tu música, siempre contigo",
-        "Entra con tu cuenta y la música de tus otros aparatos baja sola, para oírla sin internet. También puedes traer audios de la app Archivos, o compartirlos con Tonada desde otra app.",
+        "Búscala en internet y guárdala, o entra con tu cuenta y la de tus otros aparatos baja sola. También puedes traer audios de la app Archivos, o compartirlos con Tonada desde otra app.",
       )
     }
     if (cuenta.fase == Fase.AFUERA) Button(onClick = tonada.cuenta::entrar) { Text("Entrar con Google") }
@@ -211,20 +220,33 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
   val nav = acciones.nav
   // Al tocar una canción para que suene se cierra el teclado: si no, tapa el reproductor.
   val foco = LocalFocusManager.current
-  var texto by rememberSaveable { mutableStateOf("") }
-  // Se busca un instante después de dejar de escribir.
+  val texto = acciones.busqueda
+  // Se busca un instante después de dejar de escribir; en internet, un poco más.
   var consulta by remember { mutableStateOf(texto.trim()) }
   LaunchedEffect(texto) {
-    delay(150)
+    delay(BusquedaEnLinea.ESPERA_LOCAL_MS)
     consulta = texto.trim()
   }
   val r = remember(consulta, vista) { buscar(consulta, vista.canciones, vista.artistas, vista.albumes, vista.listas) }
+  val enlace = remember(consulta) { loQueTraeElEnlace(consulta) }
+  val enLinea = acciones.enLinea
+  val hayInternet = acciones.hayInternet
+  val tipo = acciones.tipoDeBusqueda
+  LaunchedEffect(consulta, hayInternet, enLinea.intento, tipo) { enLinea.buscar(if (enlace == null) consulta else "", hayInternet, tipo) }
+  val conInternet = hayInternet && debeBuscarEnInternet(consulta)
+  val filas = filasDeInternet(acciones.tonada.bajadas, (enLinea.estado as? EnLinea.Listo)?.pagina?.canciones.orEmpty(), vista.canciones)
+  val suena = LocalSuena.current.id
+  val fraccion = fraccionDeBajada()
+  // Con «En internet» abajo, de las tuyas se ven unas pocas primero.
+  var todasLasTuyas by rememberSaveable(consulta) { mutableStateOf(false) }
   LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = margen) {
     item(key = "cabecera") { CabeceraDePestana("Buscar") }
-    item(key = "entrada") { CampoDeBusqueda(texto, { texto = it }, "¿Qué quieres escuchar?", KeyboardActions(onSearch = { foco.clearFocus() })) }
+    item(key = "entrada") { CampoDeBusqueda(texto, { acciones.busqueda = it }, "¿Qué quieres escuchar?", KeyboardActions(onSearch = { foco.clearFocus() })) }
     when {
-      vista.canciones.isEmpty() -> item(key = "vacio") { Vacio(Iconos.buscar, "Todavía no hay canciones", "Cuando tengas música en el iPhone, aquí podrás buscarla por nombre, artista o álbum.") }
-      consulta.isEmpty() ->
+      enlace != null -> item(key = "enlace") { EnlacePegado(enlace, vista) { acciones.busqueda = it } }
+      consulta.isEmpty() && vista.canciones.isEmpty() -> item(key = "vacio") { Vacio(Iconos.buscar, "Busca en internet", "Escribe una canción o un artista para oírlo en línea o guardarlo. $PEGAR_UN_ENLACE") }
+      consulta.isEmpty() -> {
+        item(key = "pegar") { Nota(PEGAR_UN_ENLACE) }
         item(key = "chips") {
           Seccion("Tus artistas") {
             FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -232,6 +254,9 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
             }
           }
         }
+      }
+      r.vacio && conInternet ->
+        item(key = "nada") { Text("No tienes «$consulta» en el iPhone.", Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
       r.vacio -> item(key = "nada") { Vacio(Iconos.buscar, "No tienes «$consulta» en el iPhone", "Busca por el nombre de la canción, el artista o el álbum.") }
       else -> {
         if (r.artistas.isNotEmpty()) {
@@ -242,8 +267,9 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
         }
         if (r.canciones.isNotEmpty()) {
           val canciones = r.canciones.take(100)
-          item(key = "t-canciones") { TituloDeGrupo("Canciones") }
-          itemsIndexed(canciones, key = { _, c -> "c:" + c.id }) { i, c ->
+          val recortar = conInternet && !todasLasTuyas && canciones.size > POCAS_TUYAS
+          item(key = "t-canciones") { TituloDeGrupo(if (conInternet) "En tu iPhone" else "Canciones") }
+          itemsIndexed(if (recortar) canciones.take(POCAS_TUYAS) else canciones, key = { _, c -> "c:" + c.id }) { i, c ->
             FilaCancion(
               c,
               alTocar = {
@@ -252,6 +278,7 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
               },
             )
           }
+          if (recortar) item(key = "c-todas") { TextButton(onClick = { todasLasTuyas = true }, Modifier.padding(start = 4.dp)) { Text("Ver las ${canciones.size}") } }
         }
         if (r.albumes.isNotEmpty()) {
           item(key = "t-albumes") { TituloDeGrupo("Álbumes") }
@@ -265,8 +292,18 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
         }
       }
     }
+    if (enlace == null && conInternet) {
+      seccionEnInternet(enLinea.estado, tipo, { acciones.tipoDeBusqueda = it }, enLinea::reintentar, enLinea::verMas) { filas(filas, suena, fraccion, "En internet: «$consulta»", { foco.clearFocus() }) }
+    } else if (enlace == null && debeBuscarEnInternet(consulta)) {
+      item(key = "sin-internet") { CajaSinInternet() }
+    }
   }
 }
+
+/** Con «En internet» abajo, las de tu iPhone que se ven antes de «Ver las N». */
+private const val POCAS_TUYAS = 6
+
+private const val PEGAR_UN_ENLACE = "También puedes pegar un enlace de YouTube o de Spotify: una canción, un álbum o una lista."
 
 // ---------- Biblioteca ----------
 

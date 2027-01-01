@@ -17,6 +17,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,13 +26,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.camilo13.tonada.datos.AjustesEnLinea
 import io.github.camilo13.tonada.datos.Vista
 import io.github.camilo13.tonada.datos.Apariencia
+import io.github.camilo13.tonada.reglas.GASTO_EN_LINEA
 import io.github.camilo13.tonada.reglas.formatoDuracionLarga
 import io.github.camilo13.tonada.reglas.formatoTamano
 import io.github.camilo13.tonada.reglas.plural
 import io.github.camilo13.tonada.ui.DatoDeAjustes
 import io.github.camilo13.tonada.ui.Iconos
+import io.github.camilo13.tonada.ui.Interruptor
 import io.github.camilo13.tonada.ui.LineaDeLetra
 import io.github.camilo13.tonada.ui.Logo
 import io.github.camilo13.tonada.ui.OpcionesAcento
@@ -57,6 +62,17 @@ fun PantallaAjustes(vista: Vista, apariencia: Apariencia, margen: PaddingValues)
     item(key = "modo") { Seccion("Modo") { OpcionesTema(apariencia.tema) { t -> alcance.launch { preferencias.ponerTema(t) } } } }
     item(key = "color") { Seccion("Color") { OpcionesAcento(apariencia.acento) { a -> alcance.launch { preferencias.ponerAcento(a) } } } }
     item(key = "letra") { Seccion("Tamaño de la letra") { LineaDeLetra(apariencia.letra) { l -> alcance.launch { preferencias.ponerLetra(l) } } } }
+    item(key = "internet") {
+      val enLinea by preferencias.ajustesEnLinea.collectAsState(AjustesEnLinea())
+      Seccion("Internet") {
+        Interruptor(
+          "Escuchar en línea con datos móviles",
+          enLinea.conDatos,
+          if (enLinea.conDatos) GASTO_EN_LINEA else "Apagado: escuchas en línea solo con Wi-Fi. Lo que ya tienes en el iPhone suena siempre.",
+          arriba = 4.dp,
+        ) { si -> alcance.launch { preferencias.ponerEnLineaConDatos(si) } }
+      }
+    }
     item(key = "musica") { Seccion("Tu música") { TuMusica(vista, tonada.apple.elegirAudios) } }
     item(key = "acerca") { Seccion("Acerca de Tonada") { Acerca(tonada.apple.version) } }
   }
@@ -84,7 +100,7 @@ private fun TuMusica(vista: Vista, elegirAudios: () -> Unit) {
 private fun Acerca(version: String) {
   Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Text(
-      "Una tonada es una canción del campo. Esta app es tuya: no tiene publicidad ni rastreo. Las canciones viven en tu iPhone, y solo si entras con tu cuenta se guarda una copia en tu Google Drive, para tus otros aparatos. Buscar y bajar de YouTube todavía es cosa del celular Android y del computador: lo que bajes allá llega aquí con tu cuenta.",
+      "Una tonada es una canción del campo. Esta app es tuya: no tiene publicidad ni rastreo. Las canciones viven en tu iPhone, y solo si entras con tu cuenta se guarda una copia en tu Google Drive, para tus otros aparatos. Lo de internet viene de YouTube, y de Spotify se leen solo los nombres de las canciones.",
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     // El logo, del color que se eligió arriba.

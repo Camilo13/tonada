@@ -1,7 +1,7 @@
 # Tonada para iPhone
 
-La misma música y las mismas pantallas del celular Android, sin internet. Es una app de verdad, no una
-página: la música queda guardada en el iPhone. Necesita iOS 15 o más nuevo (del iPhone 6s en adelante).
+La misma música y las mismas pantallas del celular Android. Es una app de verdad, no una página: la
+música queda guardada en el iPhone y suena sin internet. Necesita iOS 15 o más nuevo (del iPhone 6s en adelante).
 
 ## Qué hace
 
@@ -15,8 +15,14 @@ página: la música queda guardada en el iPhone. Necesita iOS 15 o más nuevo (d
 - Biblioteca, listas, Me gusta, buscar, cola, aleatorio, repetir, temporizador, papelera de 7 días y los
   colores de siempre.
 
-**Buscar y bajar de YouTube y Spotify todavía no está.** La librería que usa Tonada para eso está hecha en
-Java y el iPhone no tiene Java. Lo que se baje en el celular o en el computador llega aquí con la cuenta.
+- **Busca en YouTube**, para oír una canción antes y guardarla con ⬇. También se puede pegar en Buscar un
+  enlace de YouTube o de Spotify: una canción, un álbum o una lista, que suena entera o se guarda como lista.
+  Con datos móviles avisa cuánto gasta, y en Ajustes se puede dejar solo para el Wi-Fi.
+- Lo que se guarda queda en `.m4a`. Si se sale de Tonada mientras baja, el iPhone le da cerca de medio minuto
+  para terminar, o todo el que haga falta si hay música sonando. Lo que falte sigue al volver.
+
+**Todavía no están** las mezclas del Inicio ni Explorar, ni recibir enlaces con «Compartir»: se copian y se
+pegan en Buscar.
 
 ## Instalarla
 
@@ -52,10 +58,11 @@ eso se prueba y se dibuja en cualquier computador, sin un Mac.
 | `…/Carpeta.kt`, `Papelera.kt`, `DeAfuera.kt` | La música en Documentos, lo eliminado y lo que mandan otras apps |
 | `…/audio/OpusEnCaf.kt` | Pasa un `.opus` a CAF, el envase de Apple, sin volver a codificarlo: para los iPhone que no lo abran tal cual |
 | `…/audio/Etiquetas.kt` | El título, el artista y la carátula de un `.opus` |
+| `…/internet/` | YouTube y Spotify sin Java: buscar, leer, oír y guardar |
 | `…/ui/` | Las pantallas. Las piezas son las mismas de Android, en `compartido/…/ui` |
-| `src/iosMain/…/audio/SonidoDeIphone.kt` | El sonido, con `AVAudioPlayer` |
+| `src/iosMain/…/audio/SonidoDeIphone.kt` | El sonido: con `AVAudioPlayer` lo guardado y con `AVPlayer` lo de internet |
 | `…/cuenta/` | Lo que pide la cuenta: la conexión, el llavero, Safari y saber si hay Wi-Fi |
-| `…/sistema/` | La pantalla bloqueada, los audífonos, las llamadas y elegir audios en Archivos |
+| `…/sistema/` | La pantalla bloqueada, los audífonos, las llamadas, elegir audios en Archivos y terminar de guardar al salir |
 | `…/Principal.kt` | Por donde entra la app de Xcode |
 | `Tonada/`, `Tonada.xcodeproj` | La app de Xcode: el ícono, los permisos y abrir la ventana (lo único en Swift) |
 | `TonadaPruebas/` | Usa la app en el simulador y le toma fotos |
@@ -63,6 +70,12 @@ eso se prueba y se dibuja en cualquier computador, sin un Mac.
 **Los lugares.** La música, en Documentos, que es lo que se ve en Archivos. La base, los ajustes y la
 papelera, en Application Support. Los CAF y lo que va bajando, en Caches: el iPhone los puede borrar. Las
 direcciones son siempre relativas, porque el iPhone le cambia la carpeta a la app cada vez que se instala.
+
+**YouTube, sin Java.** La librería que lo lee en Android y en el computador está hecha en Java, así que aquí lo
+hace Tonada (`internet/YouTube.kt`): pregunta como los lentes de Apple y recibe el audio en HLS, pedazos de AAC
+que `AVPlayer` suena tal cual y que `GuardarEnIphone.kt` pone en un `.m4a` sin volver a codificar. Esas
+direcciones sirven unas horas y solo en la red donde se pidieron: al salir del Wi-Fi se pide otra y sigue donde
+iba. Se leen pocas seguidas, igual que en los otros aparatos, para que YouTube no pida comprobar.
 
 **Google abre dentro de Tonada, en Safari.** Así la app sigue despierta para recibir la respuesta en
 `127.0.0.1`: si se abriera aparte, el iPhone la dormiría.
@@ -77,6 +90,11 @@ JAVA_HOME=~/.local/share/jdk/21 ANDROID_HOME=~/Android/Sdk ./gradlew :iphone:jvm
 ```
 
 Lo de Apple lo prueba GitHub en un Mac suyo, con cada cambio (`.github/workflows/iphone.yml`): los sonidos,
-el llavero y la conexión en el simulador, y la app entera, con fotos en `fotos-del-iphone`.
+el llavero y la conexión en el simulador, y la app entera, con fotos en `fotos-del-iphone`. Con YouTube de
+verdad, solo cuando se pide, porque a quien pregunta mucho le pide comprobar que no es un robot:
+
+```bash
+gh workflow run iphone.yml --ref <rama> -f en_vivo=true
+```
 
 Con un Mac: abrir `iphone/Tonada.xcodeproj` y darle a ▶.
