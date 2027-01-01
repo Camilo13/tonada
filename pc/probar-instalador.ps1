@@ -31,8 +31,9 @@ if (-not (Test-Path $programa)) {
 New-Item -ItemType Directory -Force $datos | Out-Null
 Set-Content "$datos\prueba.txt" 'mis listas'
 
-# Entera entre comillas: si no, PowerShell la parte en el punto.
-./gradlew --no-daemon :pc:test --tests '*EnWindowsTest' "-Ptonada.msi=$nueva"
+# Con --rerun: si no, Gradle puede dar por buena la corrida de otro día sin instalar nada.
+# La última, entera entre comillas: si no, PowerShell la parte en el punto.
+./gradlew --no-daemon :pc:test --rerun --tests '*EnWindowsTest' "-Ptonada.msi=$nueva"
 if ($LASTEXITCODE -ne 0) { throw 'No se actualizó sola' }
 SiguenLosDatos 'al actualizar'
 
