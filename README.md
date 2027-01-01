@@ -9,7 +9,7 @@ te ayuda a encontrar y guardar más. Sin cuenta, ninguna canción tuya sale del 
 | **Android** 8 o más nuevo | Lista | [Tonada.apk](https://github.com/Camilo13/tonada/releases/latest/download/Tonada.apk) |
 | **Linux** de 64 bits | Lista | [Tonada-Linux.tar.gz](https://github.com/Camilo13/tonada/releases/latest/download/Tonada-Linux.tar.gz) |
 | **Windows** 10 u 11 | En prueba: pasó las pruebas automáticas, pero nadie la ha usado | [Tonada-Windows.msi](https://github.com/Camilo13/tonada/releases/latest/download/Tonada-Windows.msi) |
-| **iPhone** con iOS 15 o más nuevo | En prueba, sin buscar en internet | [La guía](iphone/LEEME.md#instalarla) |
+| **iPhone** con iOS 15 o más nuevo | En prueba: nadie la ha usado | [La guía](iphone/LEEME.md#instalarla) |
 
 **Página:** https://camilo13.github.io/tonada/ (para descargarla).
 

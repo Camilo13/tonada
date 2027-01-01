@@ -62,6 +62,7 @@ import io.github.camilo13.tonada.reglas.plural
 import io.github.camilo13.tonada.reglas.textoEliminar
 import io.github.camilo13.tonada.reglas.textoEscuchas
 import io.github.camilo13.tonada.reglas.textoQueda
+import io.github.camilo13.tonada.ui.AvisoDeDatos
 import io.github.camilo13.tonada.ui.Campo
 import io.github.camilo13.tonada.ui.CampoDeBusqueda
 import io.github.camilo13.tonada.ui.Confirmar
@@ -115,6 +116,7 @@ fun Capas(vista: Vista) {
       }
     }
     Capa.Eliminadas -> HojaEliminadas(cerrar)
+    is Capa.AntesDeOir -> AvisoDeDatos("en el iPhone", { acciones.conDatos(c) }, acciones::soloConWifi, cerrar)
   }
 }
 

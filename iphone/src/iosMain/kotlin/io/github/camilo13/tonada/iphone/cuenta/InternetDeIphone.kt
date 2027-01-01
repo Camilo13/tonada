@@ -84,7 +84,7 @@ class InternetDeIphone(private val disco: FileSystem, private val dePaso: Path, 
           }
         }
       val tarea = if (cuerpo == null) sesion.dataTaskWithRequest(r) else sesion.uploadTaskWithRequest(r, fromFile = cuerpo.url)
-      val linea = Linea(sigueSiLoMandan = pedido.metodo == "GET", currentCoroutineContext().job)
+      val linea = Linea(sigueSiLoMandan = pedido.seguir, currentCoroutineContext().job)
       oyente.poner(tarea, linea)
       try {
         conLaTarea(tarea) {
@@ -186,7 +186,6 @@ private class Oyente : NSObject(), NSURLSessionDataDelegateProtocol {
     de(task)?.terminar(didCompleteWithError)
   }
 
-  // Al subir, Google contesta 308 para decir «sigue»: no es ir a otra dirección.
   override fun URLSession(session: NSURLSession, task: NSURLSessionTask, willPerformHTTPRedirection: NSHTTPURLResponse, newRequest: NSURLRequest, completionHandler: (NSURLRequest?) -> Unit) {
     completionHandler(newRequest.takeIf { de(task)?.sigueSiLoMandan == true })
   }

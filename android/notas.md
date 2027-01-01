@@ -1,4 +1,4 @@
-**Tonada 3.2: el computador se actualiza con un toque, y el iPhone estrena la cuenta.**
+**Tonada 3.2: el computador se actualiza con un toque, y el iPhone estrena la cuenta, YouTube y Spotify.**
 
 ### ⚠️ Windows: si tienes la 3.0 o la 3.1, lee esto antes de instalar
 
@@ -16,7 +16,8 @@ Es solo esta vez: la 3.2 ya quedó arreglada. Si la instalaste sin guardar nada 
 ### Lo nuevo
 
 - **Linux y Windows:** cuando salga una versión nueva vas a ver un botón, «Actualizar», encima de Ajustes. La baja mientras la música sigue, comprueba que sea la que se publicó, la instala y vuelve a abrir Tonada. La 3.2 todavía hay que instalarla a mano, por última vez.
-- **iPhone:** ya puedes entrar con tu cuenta de Google, en Ajustes, y tener la misma música, los ♥ y las listas de tus otros aparatos.
+- **iPhone, tu cuenta:** ya puedes entrar con Google, en Ajustes, y tener la misma música, los ♥ y las listas de tus otros aparatos.
+- **iPhone, lo de internet:** *Buscar* ya trae canciones y videos de YouTube, para oírlos antes y guardarlos con ⬇. Ahí también puedes pegar un enlace de YouTube o de Spotify: una canción, un álbum o una lista entera. Las mezclas del Inicio y *Explorar* todavía no están en el iPhone.
 - **Android:** no cambia nada frente a la 3.1.
 
 ### Cómo se instala

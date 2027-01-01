@@ -53,9 +53,18 @@ class SonidoDeMentira(private val avisar: (Aviso) -> Unit) : Sonido {
     return ++numero
   }
 
-  override fun abrirDeInternet(video: String, desdeMs: Long) = error("En el iPhone no hay")
+  val preparadas = mutableListOf<String>()
 
-  override fun prepararDeInternet(video: String) = Unit
+  override fun abrirDeInternet(video: String, desdeMs: Long): Int {
+    abiertas += video
+    posicionMs = desdeMs
+    sonando = true
+    return ++numero
+  }
+
+  override fun prepararDeInternet(video: String) {
+    preparadas += video
+  }
 
   override fun seguir() {
     sonando = true
@@ -81,13 +90,14 @@ class SonidoDeMentira(private val avisar: (Aviso) -> Unit) : Sonido {
 }
 
 /** Todo lo de Tonada en el iPhone menos lo que es de Apple, en una carpeta aparte de este computador. */
-class IphoneDeMentira(val raiz: File = createTempDirectory("tonada-iphone").toFile(), clave: ClaveDeGoogle = ClaveDeGoogle("", ""), libre: Long = Long.MAX_VALUE / 2) {
+class IphoneDeMentira(val raiz: File = createTempDirectory("tonada-iphone").toFile(), clave: ClaveDeGoogle = ClaveDeGoogle("", ""), libre: Long = Long.MAX_VALUE / 2, internet: Internet? = null) {
   val musica = raiz.resolve("Documents")
   val datos = raiz.resolve("Datos")
   private val trabajo = SupervisorJob()
   private val alcance = CoroutineScope(trabajo + Dispatchers.Default)
   lateinit var sonido: SonidoDeMentira
   var eligioAudios = 0
+  @Volatile var red = if (internet == null) Red.NINGUNA else Red.LIBRE
 
   private val base =
     Room.databaseBuilder<BaseTonada>(datos.also { it.mkdirs() }.resolve("tonada.db").path).setQueryCoroutineContext(Dispatchers.IO).abrir(BundledSQLiteDriver())
@@ -102,11 +112,11 @@ class IphoneDeMentira(val raiz: File = createTempDirectory("tonada-iphone").toFi
         clave = clave,
         caja = CajaDeMentira(),
         puerta = PuertaCerrada,
-        internet = SinInternet,
-        red = { Red.LIBRE },
+        internet = internet ?: SinInternet,
+        red = { red },
         libre = { libre },
         etiquetas = ::deFfmpeg,
-        sonido = { _, avisar -> SonidoDeMentira(avisar).also { sonido = it } },
+        sonido = { _, _, avisar -> SonidoDeMentira(avisar).also { sonido = it } },
         version = "de prueba",
         elegirAudios = { eligioAudios++ },
       ),

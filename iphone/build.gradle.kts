@@ -54,6 +54,8 @@ tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
   environment("TONADA_SONIDOS", sonidos)
   // Así le llega a lo que corre adentro del simulador.
   environment("SIMCTL_CHILD_TONADA_SONIDOS", sonidos)
+  // TONADA_EN_VIVO=1: además, con YouTube de verdad. Casi nunca: a quien pregunta mucho le pide comprobar.
+  providers.environmentVariable("TONADA_EN_VIVO").orNull?.takeIf { it == "1" }?.let { environment("SIMCTL_CHILD_TONADA_EN_VIVO", it) }
 }
 
 // ./gradlew :iphone:iosSimulatorArm64Test -Ptonada.iphone=<udid>: en ese, que ya está prendido. Kotlin las corre con el iPhone

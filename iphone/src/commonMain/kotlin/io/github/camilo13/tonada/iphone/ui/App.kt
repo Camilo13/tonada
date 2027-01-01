@@ -64,10 +64,10 @@ fun AppDeIphone(tonada: TonadaIphone, conEntrada: Boolean = true, alEmpezar: Acc
 private fun Pantalla(tonada: TonadaIphone, vista: Vista?, apariencia: Apariencia, alEmpezar: Acciones.() -> Unit) {
   val alcance = rememberCoroutineScope()
   val acciones = remember(tonada) { Acciones(tonada, alcance).apply(alEmpezar) }
-  val caratulas = remember(tonada) { Caratulas(tonada.carpeta) }
+  val caratulas = remember(tonada) { Caratulas(tonada.carpeta, tonada.youtube::caratula) }
   val e by tonada.reproductor.estado.collectAsState()
   val suena = remember(e.cola, e.origen) { LoQueSuena(e.cola.idActual, e.origen, e.cola.modo == Modo.ALEATORIO) }
-  val c = suena.id?.let { vista?.cancion(it) }
+  val c = e.cual(suena.id, vista)
   LaunchedEffect(tonada) { tonada.reproductor.mensajes.collect { acciones.decir(it) } }
   LaunchedEffect(tonada) {
     tonada.avisos.collect { a ->
@@ -77,6 +77,19 @@ private fun Pantalla(tonada: TonadaIphone, vista: Vista?, apariencia: Apariencia
       }
     }
   }
+  LaunchedEffect(tonada) {
+    tonada.bajadas.avisos.collect { a ->
+      val cancion = a.cancion
+      val otraVez = a.otraVez
+      when {
+        cancion != null -> acciones.decir(a.texto, 8_000, "Escuchar") { acciones.reproducir(listOf(cancion), 0, "Lo que guardaste") }
+        otraVez != null -> acciones.decir(a.texto, 10_000, "Reintentar") { tonada.bajadas.guardar(listOf(otraVez)) }
+        else -> acciones.decir(a.texto, 6_000)
+      }
+    }
+  }
+  LaunchedEffect(tonada) { acciones.mirarLaRed() }
+  AvisarDatosAlSeguir(acciones, e, c)
   CompositionLocalProvider(LocalAcciones provides acciones, LocalCaratulas provides caratulas, LocalSuena provides suena) {
     Box(Modifier.fillMaxSize()) {
       BackHandler(enabled = acciones.nav.puedeVolver) { acciones.nav.volver() }
@@ -85,7 +98,8 @@ private fun Pantalla(tonada: TonadaIphone, vista: Vista?, apariencia: Apariencia
         snackbarHost = { SnackbarHost(acciones.avisos) },
         bottomBar = {
           Column {
-            MiniReproductor(e, c)
+            LoQueSeGuarda()
+            MiniReproductor(e, c, vista)
             PestanasDeAbajo(acciones.nav)
           }
         },
@@ -147,6 +161,8 @@ private fun Lugares(lugar: Lugar, vista: Vista, apariencia: Apariencia, margen: 
         is Ruta.Album -> PantallaAlbum(vista, r.nombre, margen)
         is Ruta.Carpeta -> PantallaCarpeta(vista, r.ruta, margen)
         is Ruta.Lista -> PantallaLista(vista, r.id, margen)
+        is Ruta.DeYouTube,
+        is Ruta.DeSpotify -> PantallaDeInternet(vista, r, margen)
       }
     }
   }

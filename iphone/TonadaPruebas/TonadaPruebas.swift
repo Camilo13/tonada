@@ -75,6 +75,30 @@ final class TonadaPruebas: XCTestCase {
     foto("9-se-arrepintio")
   }
 
+  /// Con YouTube de verdad, solo si se pide al lanzar el flujo: YouTube no siempre le contesta a un Mac de GitHub.
+  func testBuscarYOirDeInternet() throws {
+    try XCTSkipUnless(ProcessInfo.processInfo.environment["TONADA_EN_VIVO"] == "1")
+    XCTAssert(ver("Buscar").waitForExistence(timeout: 60))
+    ver("Buscar").tap()
+    sleep(2)
+    foto("10-buscar")
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.16)).tap()
+    sleep(2)
+    app.typeText("los kjarkas llorando se fue\n")
+    XCTAssert(ver("Videos y mixes").waitForExistence(timeout: 20), "No buscó")
+    sleep(8)
+    foto("11-en-internet")
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.47)).tap()
+    sleep(15)
+    foto("12-suena-de-internet")
+    // Con la app escondida sigue sonando, y la de al lado también es de internet.
+    XCUIDevice.shared.press(.home)
+    sleep(10)
+    app.activate()
+    sleep(2)
+    foto("13-al-volver")
+  }
+
   private func ver(_ texto: String) -> XCUIElement {
     app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", texto)).firstMatch
   }

@@ -1,0 +1,149 @@
+package io.github.camilo13.tonada.iphone.audio
+
+import io.github.camilo13.tonada.cuenta.Red
+import io.github.camilo13.tonada.iphone.Carpeta
+import io.github.camilo13.tonada.iphone.cuenta.InternetDeIphone
+import io.github.camilo13.tonada.iphone.internet.Lecturas
+import io.github.camilo13.tonada.iphone.internet.OirEnLinea
+import io.github.camilo13.tonada.iphone.internet.YouTube
+import io.github.camilo13.tonada.reproductor.Aviso
+import io.github.camilo13.tonada.youtube.Motivo
+import io.github.camilo13.tonada.youtube.Pista
+import io.github.camilo13.tonada.youtube.TipoDeBusqueda
+import io.github.camilo13.tonada.youtube.Video
+import kotlin.random.Random
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.TimeSource
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import okio.FileSystem
+import platform.Foundation.NSDate
+import platform.Foundation.NSProcessInfo
+import platform.Foundation.NSRunLoop
+import platform.Foundation.dateWithTimeIntervalSinceNow
+import platform.Foundation.runUntilDate
+
+/** Lo de internet con el AVPlayer del iPhone y una lista HLS de ejemplo de Apple, que es de solo audio como las de YouTube. */
+@OptIn(ExperimentalForeignApi::class)
+class EnLineaEnElSimuladorTest {
+  private val disco = FileSystem.SYSTEM
+  private val raiz = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tonada-en-linea-${Random.nextLong()}"
+  private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+  private val avisos = mutableListOf<Aviso>()
+  private val leidos = mutableListOf<String>()
+
+  @AfterTest
+  fun borrar() {
+    alcance.cancel()
+    disco.deleteRecursively(raiz)
+  }
+
+  private fun sonido(direccion: (video: String) -> String): SonidoDeIphone {
+    disco.createDirectories(raiz)
+    val lecturas =
+      Lecturas(disco, raiz / "lecturas", alPausar = {}, leer = { id ->
+        leidos += id
+        Video(id, "Prueba", null, 1_800_000, Pista(direccion(id), null, opus = false, kbps = 64), emptyList())
+      })
+    val carpeta = Carpeta(disco, raiz, { Long.MAX_VALUE }, raiz / "ya-leido.json", ::etiquetasDeApple)
+    return SonidoDeIphone(disco, carpeta, PasadasACaf(disco, raiz / "caf"), OirEnLinea(lecturas, { Red.LIBRE }), alcance) { avisos += it }
+  }
+
+  /** La prueba corre en el hilo principal, y es ahí donde trabaja el sonido: hay que dejarlo. */
+  private fun esperar(que: String, segundos: Int = 30, condicion: () -> Boolean) {
+    val inicio = TimeSource.Monotonic.markNow()
+    while (!condicion()) {
+      if (inicio.elapsedNow().inWholeSeconds > segundos) throw AssertionError("No pasó: $que. Avisos: $avisos")
+      dejarCorrer(0.05)
+    }
+  }
+
+  private fun dejarCorrer(segundos: Double) = NSRunLoop.mainRunLoop.runUntilDate(NSDate.dateWithTimeIntervalSinceNow(segundos))
+
+  @Test
+  fun suenaAdelantaYPausa() {
+    sonido { DE_APPLE }.use { s ->
+      s.abrirDeInternet("aaaaaaaaaaa", 0)
+      assertTrue(s.cargando, "No dice que espera")
+      esperar("que suene") { s.posicionMs > 1_000 }
+      assertEquals(false, s.cargando)
+      s.irA(600_000)
+      assertEquals(600_000, s.posicionMs)
+      esperar("que suene desde ahí") { s.posicionMs in 601_000..620_000 }
+      s.pausar()
+      dejarCorrer(0.7)
+      val quieta = s.posicionMs
+      dejarCorrer(1.0)
+      assertEquals(quieta, s.posicionMs)
+      assertEquals(false, s.cargando)
+      s.seguir()
+      esperar("que siga") { s.posicionMs > quieta + 1_000 }
+      // Empezar a la mitad, y adelantarla antes de saber de dónde traerla.
+      s.abrirDeInternet("bbbbbbbbbbb", 300_000)
+      s.irA(900_000)
+      esperar("que empiece ahí") { s.posicionMs in 901_000..920_000 }
+      assertEquals(emptyList(), avisos)
+    }
+  }
+
+  @Test
+  fun avisaCuandoTermina() {
+    sonido { DE_APPLE }.use { s ->
+      val cual = s.abrirDeInternet("aaaaaaaaaaa", 1_790_000)
+      esperar("que termine", 60) { avisos.isNotEmpty() }
+      assertEquals<List<Aviso>>(listOf(Aviso.Termino(cual)), avisos)
+    }
+  }
+
+  @Test
+  fun siLaDireccionNoSirvePideOtra() {
+    // La primera no está, como cuando vence; la segunda sí.
+    sonido { if (leidos.size == 1) "https://devstreaming-cdn.apple.com/no-existe-para-tonada.m3u8" else DE_APPLE }.use { s ->
+      s.abrirDeInternet("aaaaaaaaaaa", 0)
+      esperar("que suene", 60) { s.posicionMs > 1_000 }
+      assertEquals(2, leidos.size)
+    }
+  }
+
+  @Test
+  fun siNingunaSirveLoDice() {
+    sonido { "https://devstreaming-cdn.apple.com/no-existe-para-tonada.m3u8" }.use { s ->
+      val cual = s.abrirDeInternet("aaaaaaaaaaa", 0)
+      esperar("el aviso", 60) { avisos.isNotEmpty() }
+      assertEquals<List<Aviso>>(listOf(Aviso.NoSuena(cual, Motivo.NO_SE_PUEDE)), avisos)
+    }
+  }
+
+  /** Con YouTube de verdad, solo si se pide: a los Mac de GitHub YouTube les puede pedir comprobar. No falla: lo cuenta. */
+  @Test
+  fun youTubeDeVerdad() {
+    if (NSProcessInfo.processInfo.environment["TONADA_EN_VIVO"] != "1") return
+    val youtube = YouTube(InternetDeIphone(disco, raiz / "subiendo"))
+    disco.createDirectories(raiz)
+    val lecturas = Lecturas(disco, raiz / "lecturas", alPausar = { println("En vivo: pausa $it") }, leer = youtube::video)
+    val carpeta = Carpeta(disco, raiz, { Long.MAX_VALUE }, raiz / "ya-leido.json", ::etiquetasDeApple)
+    SonidoDeIphone(disco, carpeta, PasadasACaf(disco, raiz / "caf"), OirEnLinea(lecturas, { Red.LIBRE }), alcance) { avisos += it }.use { s ->
+      try {
+        val p = runBlocking(Dispatchers.Default) { youtube.buscar("los kjarkas", TipoDeBusqueda.CANCIONES) }
+        println("En vivo: ${p.canciones.size} canciones, la primera «${p.canciones.first().titulo}»")
+        s.abrirDeInternet(p.canciones.first().id, 30_000)
+        esperar("que suene o lo diga", 60) { s.posicionMs > 33_000 || avisos.isNotEmpty() }
+        println("En vivo: va en ${s.posicionMs} ms, avisos: $avisos")
+      } catch (e: Throwable) {
+        println("En vivo: $e")
+      }
+    }
+  }
+
+  private companion object {
+    /** Media hora, solo audio, en pedazos de 10 segundos. */
+    const val DE_APPLE = "https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/gear0/prog_index.m3u8"
+  }
+}

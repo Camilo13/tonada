@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
+import io.github.camilo13.tonada.reglas.EnlaceDeSpotify
 import io.github.camilo13.tonada.ui.Iconos
 
 /** Las pantallas de Tonada en el iPhone. */
@@ -25,6 +26,11 @@ sealed interface Ruta {
 
   /** Una lista: las de la persona por su id, y las tres que arma Tonada sola. */
   data class Lista(val id: String) : Ruta
+
+  /** Una lista o un álbum de YouTube, por su id. */
+  data class DeYouTube(val lista: String) : Ruta
+
+  data class DeSpotify(val enlace: EnlaceDeSpotify) : Ruta
 
   companion object {
     const val FAVORITAS = "favoritas"

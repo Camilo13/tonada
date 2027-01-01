@@ -12,12 +12,16 @@ import io.github.camilo13.tonada.datos.BaseTonada
 import io.github.camilo13.tonada.datos.Biblioteca
 import io.github.camilo13.tonada.datos.Preferencias
 import io.github.camilo13.tonada.datos.abrir
+import io.github.camilo13.tonada.importar.EscritorM4a
+import io.github.camilo13.tonada.importar.ImagenDeCaratula
 import io.github.camilo13.tonada.iphone.audio.etiquetasDeApple
 import io.github.camilo13.tonada.iphone.audio.sonidos
 import io.github.camilo13.tonada.iphone.cuenta.InternetDeIphone
 import io.github.camilo13.tonada.iphone.cuenta.Llavero
 import io.github.camilo13.tonada.iphone.cuenta.RedDeIphone
 import io.github.camilo13.tonada.iphone.cuenta.VentanillaDeIphone
+import io.github.camilo13.tonada.iphone.internet.MUESTRAS_POR_TRAMA
+import io.github.camilo13.tonada.iphone.internet.trama
 import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -48,8 +52,10 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import okio.Buffer
 import okio.FileSystem
 import okio.IOException
+import okio.buffer
 import okio.use
 import platform.posix.AF_INET
 import platform.posix.SOCK_STREAM
@@ -80,6 +86,28 @@ class LoDeAppleTest {
       assertEquals("Canción" to "Ñandú", e.titulo to e.artista, f)
     }
     assertNull(etiquetasDeApple(sonidos() / "no-esta.mp3"))
+  }
+
+  /** Lo que se guarda de YouTube: pedazos de AAC puestos en un .m4a por Tonada. */
+  @Test
+  fun leeLoQueTonadaArma() {
+    disco.createDirectories(raiz)
+    val salida = raiz / "armada.m4a"
+    val foto = disco.read(sonidos() / "tono.aac") { readByteArray() }
+    val tramas = Buffer().write(foto).let { b -> buildList { while (true) add(b.trama() ?: break) } }
+    disco.sink(salida).buffer().use { s ->
+      val como = tramas.first()
+      // No hace falta que la foto se vea: que Apple la devuelva igual.
+      val caratula = ImagenDeCaratula(byteArrayOf(-1, -40, -1, -32) + ByteArray(2_000) { it.toByte() }, 300, 300)
+      EscritorM4a(s, como.configuracion, como.frecuencia, como.canales, IntArray(tramas.size) { tramas[it].datos.size }, IntArray(tramas.size) { MUESTRAS_POR_TRAMA }, listOf("TITLE" to "Señorita", "ARTIST" to "Ñandú"), caratula, 128).use { m ->
+        tramas.forEach { m.escribir(it.datos) }
+      }
+    }
+    val e = assertNotNull(etiquetasDeApple(salida))
+    println("Armada por Tonada: ${e.titulo} · ${e.artista} · ${e.duracionMs} ms · carátula ${e.caratula?.size}")
+    assertEquals("Señorita" to "Ñandú", e.titulo to e.artista)
+    assertEquals(2.0, e.duracionMs / 1000.0, 0.1)
+    assertEquals(2_004, e.caratula?.size)
   }
 
   @Test

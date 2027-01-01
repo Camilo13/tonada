@@ -13,7 +13,7 @@ Tonada se escribe una sola vez, y cada aparato le pone solo lo que es distinto e
 | `compartido/` | Lo que es igual en todos: reglas, biblioteca, cuenta, sincronización y pantallas | Las reglas, la biblioteca, la cuenta, lo de internet, la cola, el reproductor del PC y del iPhone, y las piezas de las pantallas |
 | `android/` | Lo propio de Android: Media3, MediaStore, permisos, avisos | La app de hoy |
 | `pc/` | Lo propio de Linux y Windows: la ventana, el sonido y leer una carpeta | Suena sin internet, y busca, oye y guarda de YouTube y Spotify; se explica en [pc/LEEME.md](pc/LEEME.md) |
-| `iphone/` | Lo propio del iPhone: su sonido, sus archivos, la pantalla bloqueada y la app de Xcode | Suena sin internet y tiene cuenta; YouTube y Spotify todavía no. Se explica en [iphone/LEEME.md](iphone/LEEME.md) |
+| `iphone/` | Lo propio del iPhone: su sonido, sus archivos, la pantalla bloqueada y la app de Xcode | Suena sin internet, tiene cuenta, y busca, oye y guarda de YouTube y Spotify; faltan las mezclas y Explorar. Se explica en [iphone/LEEME.md](iphone/LEEME.md) |
 
 `compartido/` no conoce a las demás. Cuando necesita algo que cada aparato hace a su manera, define un
 contrato (una `interface`) y el aparato lo cumple. Los que se ven venir:
@@ -22,9 +22,9 @@ contrato (una `interface`) y el aparato lo cumple. Los que se ven venir:
 | --- | --- | --- |
 | Almacén (`Almacen`) | Subir, bajar y quitar canciones de la cuenta | Google Drive (`GoogleDrive`); un servidor propio después |
 | Lo del aparato para la cuenta (`ArchivosDelAparato`, `Caja`, `Puerta`) | Dónde quedan los archivos, dónde se guarda la llave y cómo se abre el navegador | `CuentaEnAndroid.kt`, `CuentaEnPc.kt` y, en el iPhone, `Carpeta`, `Llavero` y `PuertaDeIphone` |
-| Hacer sonar (`Sonido`) | Abrir, pausar, adelantar. La cola y lo demás están en `Reproductor`, compartido | FFmpeg en PC (`SonidoDePc`) y AVAudioPlayer en iPhone (`SonidoDeIphone`). Android usa Media3, que ya trae su cola |
+| Hacer sonar (`Sonido`) | Abrir, pausar, adelantar. La cola y lo demás están en `Reproductor`, compartido | FFmpeg en PC (`SonidoDePc`), y AVAudioPlayer y AVPlayer en iPhone (`SonidoDeIphone`). Android usa Media3, que ya trae su cola |
 | Música del aparato (`MusicaDelAparato`) | Encontrar los audios que hay | MediaStore en Android; una carpeta en PC y en iPhone |
-| Dónde guardar lo de internet (`DondeGuardar`) | Sacar el audio del video, armar la carátula y dejar el archivo en la música | `GuardarEnAndroid` (lo de Android) y `GuardarEnPc` (FFmpeg) |
+| Guardar lo de internet (`GuardarDeInternet`) | Sacar el audio del video, armar la carátula y dejar el archivo en la música | `DesdeYouTube` con `GuardarEnAndroid` o `GuardarEnPc` (FFmpeg), y `GuardarEnIphone` |
 
 Se escriben cuando haga falta el primero, no antes.
 
@@ -54,13 +54,14 @@ paquete, y la app la sigue usando igual. Cada tanda es una rama hacia `develop`.
 2. **La biblioteca** y su base de datos, con la canción separada de su archivo. Hecho.
 3. **Lo de internet** (YouTube y Spotify), en `jvmComunMain`: usa Java, así que sirve igual en
    Android y en PC. Hecho: buscar, leer los enlaces, cuidarse de la comprobación de robot de YouTube
-   (`Guardia`), guardar (`DesdeYouTube`), y el Inicio con mezclas y Explorar.
+   (`Guardia`), guardar (`DesdeYouTube`), y el Inicio con mezclas y Explorar. En el iPhone, que no tiene
+   Java, leer YouTube es aparte (`iphone/…/internet`); lo que no dependía de Java pasó a `commonMain`.
 4. **Las pantallas**. Los colores, los íconos, el logo y las piezas (filas, tarjetas, botones, hojas) son
    compartidos. Con ellos el celular y el computador arman cada uno las suyas, porque se usan distinto;
    las del iPhone siguen a las de Android.
 
 La app de PC ya hace lo mismo que la de Android, y la cuenta con Google Drive está en los tres. Siguen
-YouTube y Spotify en el iPhone, y el servidor propio.
+las mezclas y Explorar en el iPhone, y el servidor propio.
 
 ## Pruebas
 

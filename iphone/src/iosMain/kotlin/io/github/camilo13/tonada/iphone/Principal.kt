@@ -15,6 +15,7 @@ import io.github.camilo13.tonada.iphone.cuenta.Llavero
 import io.github.camilo13.tonada.iphone.cuenta.PuertaDeIphone
 import io.github.camilo13.tonada.iphone.cuenta.RedDeIphone
 import io.github.camilo13.tonada.iphone.sistema.ControlesDelSistema
+import io.github.camilo13.tonada.iphone.sistema.GuardarAlSalir
 import io.github.camilo13.tonada.iphone.sistema.ElegirAudios
 import io.github.camilo13.tonada.iphone.ui.AppDeIphone
 import io.github.camilo13.tonada.reglas.Tema
@@ -69,7 +70,7 @@ object Principal {
         red = red::mirar,
         libre = ::libre,
         etiquetas = ::etiquetasDeApple,
-        sonido = { carpeta, avisar -> SonidoDeIphone(disco, carpeta, PasadasACaf(disco, lugares.deRepuesto / "caf"), alcance, avisar) },
+        sonido = { carpeta, enLinea, avisar -> SonidoDeIphone(disco, carpeta, PasadasACaf(disco, lugares.deRepuesto / "caf"), enLinea, alcance, avisar) },
         version = deLaApp("CFBundleShortVersionString"),
         elegirAudios = { laDeEncima()?.let(elegir::abrir) },
       ),
@@ -81,6 +82,7 @@ object Principal {
     disco.createDirectories(lugares.deRepuesto)
     tonada.empezar()
     ControlesDelSistema(tonada, alcance).empezar()
+    GuardarAlSalir(tonada.bajadas, alcance).empezar()
     NSNotificationCenter.defaultCenter.addObserverForName(UIApplicationDidBecomeActiveNotification, null, NSOperationQueue.mainQueue) { tonada.volvio() }
     tonada
   }
