@@ -6,7 +6,8 @@ import okio.BufferedSource
 /** Lo que manda un [Pedido]. [escribir] se puede llamar otra vez si hay que repetirlo. */
 class Cuerpo(val tipo: String, val tamano: Long, val escribir: (BufferedSink) -> Unit)
 
-class Pedido(val metodo: String, val url: String, val cabeceras: Map<String, String> = emptyMap(), val cuerpo: Cuerpo? = null)
+/** [seguir]: si el servidor manda a otra dirección, ir a ella. Solo con GET: al subir, el 308 de Google quiere decir «sigue». */
+class Pedido(val metodo: String, val url: String, val cabeceras: Map<String, String> = emptyMap(), val cuerpo: Cuerpo? = null, val seguir: Boolean = metodo == "GET")
 
 /** [cabeceras] van con el nombre en minúsculas. */
 class Respuesta(val codigo: Int, val cabeceras: Map<String, String>, val cuerpo: BufferedSource) {

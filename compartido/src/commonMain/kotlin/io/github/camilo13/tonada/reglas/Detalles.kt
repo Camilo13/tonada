@@ -22,6 +22,12 @@ private fun diaYMes(t: LocalDateTime) = "${t.day} de ${MESES[t.month.ordinal]}"
 
 private fun diaMesYAno(t: LocalDateTime) = "${diaYMes(t)} de ${t.year}"
 
+/** «5:32 p. m.». A mano: no todos los aparatos traen cómo se dice la hora en español. */
+fun horaDe(ms: Long, zona: TimeZone = zonaDeAqui()): String {
+  val t = enElCalendario(ms, zona)
+  return "${(t.hour + 11) % 12 + 1}:${t.minute.toString().padStart(2, '0')} ${if (t.hour < 12) "a. m." else "p. m."}"
+}
+
 /**
  * De qué app o carpeta viene, como lo diría una persona: «en Snaptube», «en WhatsApp»,
  * «en Tonada» (lo que se guardó aquí). Si no es una conocida, el nombre de la carpeta.

@@ -8,6 +8,7 @@ import io.github.camilo13.tonada.pc.audio.leerEtiquetas
 import io.github.camilo13.tonada.pc.esperar
 import io.github.camilo13.tonada.pc.poner
 import io.github.camilo13.tonada.reglas.EnFila
+import io.github.camilo13.tonada.reglas.horaDe
 import io.github.camilo13.tonada.reglas.idDeSpotify
 import io.github.camilo13.tonada.reproductor.ParaSonar
 import io.github.camilo13.tonada.youtube.CancionDeSpotify
@@ -15,7 +16,6 @@ import io.github.camilo13.tonada.youtube.EnInternet
 import io.github.camilo13.tonada.youtube.Motivo
 import java.nio.file.Files
 import java.nio.file.Path
-import java.time.ZoneOffset
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.createDirectories
@@ -35,6 +35,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.TimeZone
 import org.jetbrains.skia.Color
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Surface
@@ -204,7 +205,7 @@ class BajadasTest {
 
   @Test
   fun `la hora se dice como aca`() {
-    fun a(h: Int, m: Int) = horaDe((h * 60L + m) * 60_000, ZoneOffset.UTC)
+    fun a(h: Int, m: Int) = horaDe((h * 60L + m) * 60_000, TimeZone.UTC)
     assertEquals(listOf("12:05 a. m.", "9:30 a. m.", "12:00 p. m.", "5:32 p. m."), listOf(a(0, 5), a(9, 30), a(12, 0), a(17, 32)))
   }
 }

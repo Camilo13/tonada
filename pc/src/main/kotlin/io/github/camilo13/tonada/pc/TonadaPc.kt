@@ -30,8 +30,7 @@ import io.github.camilo13.tonada.pc.internet.EnEstePc
 import io.github.camilo13.tonada.pc.internet.GuardarEnPc
 import io.github.camilo13.tonada.pc.internet.InternetDeVerdad
 import io.github.camilo13.tonada.pc.internet.MusicaDeInternet
-import io.github.camilo13.tonada.pc.internet.horaDe
-import io.github.camilo13.tonada.reglas.YOUTUBE_PIDE_COMPROBAR
+import io.github.camilo13.tonada.reglas.textoDePausa
 import io.github.camilo13.tonada.reproductor.Reproductor
 import io.github.camilo13.tonada.reproductor.esSuelta
 import io.github.camilo13.tonada.youtube.DireccionesDeAudio
@@ -222,7 +221,3 @@ class TonadaPc(
 
 /** [porGuardar]: con un botón para guardarlas en tu música. */
 class AvisoDeAfuera(val texto: String, val porGuardar: List<Path> = emptyList())
-
-/** Las palabras del aviso del celular, sin nombrar el celular. */
-private fun textoDePausa(hasta: Long?): String =
-  if (hasta == null) YOUTUBE_PIDE_COMPROBAR else "YouTube pidió una pausa por muchas canciones seguidas. Prueba otra vez a las ${horaDe(hasta)} Tu música suena normal."

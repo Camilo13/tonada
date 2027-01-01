@@ -19,12 +19,6 @@ data class ArtistaEnInternet(val nombre: String, val url: String, val imagen: St
 /** Un álbum o una lista de YouTube Music. [de] es el artista o quien la armó. */
 data class ListaEnInternet(val nombre: String, val url: String, val de: String?, val imagen: String?, val canciones: Int?)
 
-/** Una lista o un álbum que compartieron desde YouTube: su nombre, quién la armó y sus canciones. */
-data class ListaCompartida(val nombre: String, val de: String?, val canciones: List<EnInternet>)
-
-/** De una lista compartida se traen hasta tantas canciones (YouTube las da de a 100). */
-const val MAXIMO_DE_LISTA = 300
-
 /** Lo que hay en YouTube Music para descubrir: el de verdad es [Descubrir]; en las pruebas hay uno de mentiras. */
 interface Descubridor {
   /** La mezcla de YouTube Music de una canción (la «radio»): la canción y unas 25 parecidas, de muchos artistas. */

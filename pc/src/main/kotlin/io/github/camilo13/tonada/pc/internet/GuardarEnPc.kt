@@ -12,11 +12,10 @@ import io.github.camilo13.tonada.pc.audio.NoEsAudio
 import io.github.camilo13.tonada.reglas.Formato
 import io.github.camilo13.tonada.reglas.LADO_DE_CARATULA
 import io.github.camilo13.tonada.reglas.cuadroDeCaratula
+import io.github.camilo13.tonada.reglas.horaDe
 import java.io.File
 import java.io.OutputStream
 import java.nio.file.Path
-import java.time.Instant
-import java.time.ZoneId
 import kotlin.io.path.createDirectories
 import kotlin.io.path.outputStream
 import kotlinx.coroutines.runBlocking
@@ -130,10 +129,4 @@ class GuardarEnPc(
         }
       }
       .getOrNull()
-}
-
-/** «5:32 p. m.». A mano: el Java que va con la app no trae cómo se dice la hora en español. */
-fun horaDe(ms: Long, donde: ZoneId = ZoneId.systemDefault()): String {
-  val t = Instant.ofEpochMilli(ms).atZone(donde)
-  return "${(t.hour + 11) % 12 + 1}:${t.minute.toString().padStart(2, '0')} ${if (t.hour < 12) "a. m." else "p. m."}"
 }

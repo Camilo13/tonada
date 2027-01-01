@@ -15,7 +15,7 @@ import okio.ByteString.Companion.decodeBase64
  */
 
 /** Una de las pistas de audio que trae la respuesta. */
-data class FormatoDeAudio(
+internal data class FormatoDeAudio(
   val url: String,
   val mime: String,
   val kbps: Int,
@@ -25,11 +25,20 @@ data class FormatoDeAudio(
   val drc: Boolean,
 )
 
+/** El video de la respuesta del reproductor de visionOS. [cpn] va en la dirección, como hace NewPipe. */
+fun videoDeVisionOs(id: String, respuesta: JsonElement, cpn: String): Video = leerRespuesta(id, respuesta) { mejorPista(respuesta, cpn) }
+
 /**
- * El video de la respuesta del reproductor de visionOS. [cpn] va en la dirección, como hace NewPipe.
- * [conAac]: el audio en AAC, que es lo que el iPhone sabe abrir mientras llega.
+ * Lo mismo para el iPhone. En vez del audio, [Video.audio] lleva la dirección de su lista en HLS, el
+ * formato de Apple: el iPhone lo oye sin ayuda, y YouTube lo entrega entero aunque la lectura sea de hace rato.
  */
-fun videoDeVisionOs(id: String, respuesta: JsonElement, cpn: String, conAac: Boolean = false): Video {
+fun videoEnHls(id: String, respuesta: JsonElement): Video =
+  leerRespuesta(id, respuesta) {
+    val lista = respuesta.en("streamingData", "hlsManifestUrl").texto?.takeIf { it.startsWith("https://") } ?: throw NoSePudo(Motivo.CAMBIO)
+    Pista(lista, null, opus = false, kbps = 0)
+  }
+
+private fun leerRespuesta(id: String, respuesta: JsonElement, audio: () -> Pista): Video {
   val estado = respuesta.en("playabilityStatus")
   revisarEstado(estado.en("status").texto, estado.en("reason").texto)
   val detalles = respuesta.en("videoDetails")
@@ -40,6 +49,14 @@ fun videoDeVisionOs(id: String, respuesta: JsonElement, cpn: String, conAac: Boo
   }
   val titulo = detalles.en("title").texto?.takeIf { it.isNotBlank() } ?: throw NoSePudo(Motivo.CAMBIO)
   val segundos = detalles.en("lengthSeconds").numero ?: throw NoSePudo(Motivo.CAMBIO)
+  val imagenes =
+    detalles.en("thumbnail", "thumbnails").lista
+      .sortedByDescending { (it.en("width").numero ?: 0) * (it.en("height").numero ?: 0) }
+      .mapNotNull { it.en("url").texto?.takeIf { u -> u.startsWith("https://") } }
+  return Video(id, titulo, detalles.en("author").texto?.takeIf { it.isNotBlank() }, segundos * 1000, audio(), imagenes)
+}
+
+private fun mejorPista(respuesta: JsonElement, cpn: String): Pista {
   val formatos =
     respuesta.en("streamingData", "adaptiveFormats").lista.mapNotNull { f ->
       val mime = f.en("mimeType").texto.orEmpty()
@@ -51,25 +68,14 @@ fun videoDeVisionOs(id: String, respuesta: JsonElement, cpn: String, conAac: Boo
         mime = mime,
         kbps = ((f.en("averageBitrate").numero?.takeIf { it > 0 } ?: f.en("bitrate").numero ?: 0) / 1000).toInt(),
         bytes = f.en("contentLength").numero?.takeIf { it > 0 },
-        original = f.en("audioTrack", "id").texto.isNullOrEmpty() || esOriginal(f.en("xtags").texto),
+        original = f.en("audioTrack", "id").texto.isNullOrEmpty() || esElOriginal(f.en("xtags").texto),
         drc = f.en("isDrc").esVerdad,
       )
     }
-  val audio = elegirFormato(formatos, conAac) ?: throw NoSePudo(Motivo.CAMBIO)
+  val audio = elegirFormato(formatos) ?: throw NoSePudo(Motivo.CAMBIO)
   // Con «n» la dirección hay que descifrarla con el reproductor web: eso lo hace la completa.
   if (CON_N.containsMatchIn(audio.url)) throw NoSePudo(Motivo.CAMBIO)
-  val imagenes =
-    detalles.en("thumbnail", "thumbnails").lista
-      .sortedByDescending { (it.en("width").numero ?: 0) * (it.en("height").numero ?: 0) }
-      .mapNotNull { it.en("url").texto?.takeIf { u -> u.startsWith("https://") } }
-  return Video(
-    id = id,
-    titulo = titulo,
-    canal = detalles.en("author").texto?.takeIf { it.isNotBlank() },
-    duracionMs = segundos * 1000,
-    audio = Pista("${audio.url}&cpn=$cpn", audio.bytes, opus = esOpus(audio.mime), kbps = audio.kbps),
-    imagenes = imagenes,
-  )
+  return Pista("${audio.url}&cpn=$cpn", audio.bytes, opus = esOpus(audio.mime), kbps = audio.kbps)
 }
 
 /**
@@ -87,7 +93,7 @@ private fun esOpus(mime: String) = mime.startsWith("audio/webm") && mime.contain
 private fun esAac(mime: String) = mime.startsWith("audio/mp4")
 
 /** Las «xtags» dicen qué audio es: una lista de nombres y valores, en base64. Lo que no diga «acont» es el original. */
-private fun esOriginal(xtags: String?): Boolean {
+fun esElOriginal(xtags: String?): Boolean {
   val datos = xtags?.decodeBase64() ?: return true
   val nombre = datos.indexOf("acont".encodeToByteArray())
   // Después del nombre van la marca del valor y cuánto mide.
@@ -101,14 +107,12 @@ private val OTROS_AUDIOS = setOf("dubbed", "dubbed-auto", "descriptive", "second
 
 /**
  * El audio original (no un doblaje), sin el de volumen comprimido (DRC) si hay del otro. Opus
- * primero, con el mayor bitrate; si no hay, AAC. Igual que el lector de Android y del computador.
- * [conAac]: solo AAC.
+ * primero, con el mayor bitrate; si no hay, AAC. Igual que la lectura completa.
  */
-fun elegirFormato(formatos: List<FormatoDeAudio>, conAac: Boolean = false): FormatoDeAudio? {
+internal fun elegirFormato(formatos: List<FormatoDeAudio>): FormatoDeAudio? {
   val originales = formatos.filter { it.original }.ifEmpty { formatos }
   val sinDrc = originales.filter { !it.drc }.ifEmpty { originales }
-  val opus = if (conAac) null else sinDrc.filter { esOpus(it.mime) }.maxByOrNull { it.kbps }
-  return opus ?: sinDrc.filter { esAac(it.mime) }.maxByOrNull { it.kbps }
+  return sinDrc.filter { esOpus(it.mime) }.maxByOrNull { it.kbps } ?: sinDrc.filter { esAac(it.mime) }.maxByOrNull { it.kbps }
 }
 
 private val CON_N = Regex("[?&]n=")

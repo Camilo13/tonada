@@ -38,6 +38,8 @@ class EnLineaTest {
     val vence = ahora / 1000 + 6 * 3600
     assertEquals(vence * 1000 - 10 * 60 * 1000, venceDireccion("https://x.googlevideo.com/videoplayback?expire=$vence&ei=abc", ahora))
     assertEquals(vence * 1000 - 10 * 60 * 1000, venceDireccion("https://x.googlevideo.com/videoplayback?ei=abc&expire=$vence", ahora))
+    // En las del iPhone va entre barras.
+    assertEquals(vence * 1000 - 10 * 60 * 1000, venceDireccion("https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/$vence/ei/abc", ahora))
     // Sin fecha: 4 horas.
     assertEquals(ahora + 4 * 3600 * 1000, venceDireccion("https://x.googlevideo.com/videoplayback?ei=abc", ahora))
     // Una fecha que ya pasó: ya no sirve.

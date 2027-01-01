@@ -59,6 +59,16 @@ class LecturaLivianaTest {
   }
 
   @Test
+  fun `para el iPhone va la lista en HLS`() {
+    fun conLista(url: String) = Json.parseToJsonElement(respuesta().toString().replace("\"streamingData\":{", "\"streamingData\":{\"hlsManifestUrl\":\"$url\","))
+    val v = videoEnHls(id, conLista("https://manifest.googlevideo.com/api/manifest/hls_variant/x"))
+    assertEquals("Celos" to 245_000L, v.titulo to v.duracionMs)
+    assertEquals(Pista("https://manifest.googlevideo.com/api/manifest/hls_variant/x", null, opus = false, kbps = 0), v.audio)
+    // Sin ella, o sin https, no hay qué oír.
+    for (r in listOf(respuesta(), conLista("http://manifest.googlevideo.com/x"))) assertEquals(Motivo.CAMBIO, assertThrows(NoSePudo::class.java) { videoEnHls(id, r) }.motivo)
+  }
+
+  @Test
   fun `el robot es el robot`() {
     val e =
       assertThrows(NoSePudo::class.java) {

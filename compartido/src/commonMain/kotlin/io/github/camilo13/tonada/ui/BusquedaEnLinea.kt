@@ -113,4 +113,8 @@ class BusquedaEnLinea(
  * (la del video, por ejemplo), si no tienes la misma; suena esa y el ⬇ sigue para la de álbum.
  */
 @Immutable
-data class FilaDeInternet(val cancion: EnInternet, val estado: EstadoEnInternet, val tuya: Cancion?, val otra: Cancion? = null)
+data class FilaDeInternet(val cancion: EnInternet, val estado: EstadoEnInternet, val tuya: Cancion?, val otra: Cancion? = null) {
+  /** La que suena de tu música en vez de esta, si hay. */
+  val suya: Cancion?
+    get() = tuya ?: otra
+}

@@ -63,7 +63,6 @@ import io.github.camilo13.tonada.reglas.NO_ES_UN_ENLACE
 import io.github.camilo13.tonada.reglas.SIN_INTERNET_TEXTO
 import io.github.camilo13.tonada.reglas.TipoDeSpotify
 import io.github.camilo13.tonada.reglas.debeBuscarEnInternet
-import io.github.camilo13.tonada.reglas.estadoEnInternet
 import io.github.camilo13.tonada.reglas.formatoTiempo
 import io.github.camilo13.tonada.reglas.idDeSpotify
 import io.github.camilo13.tonada.reglas.idEnLinea
@@ -80,6 +79,8 @@ import io.github.camilo13.tonada.ui.EnLinea
 import io.github.camilo13.tonada.ui.FilaDeInternet
 import io.github.camilo13.tonada.ui.Iconos
 import io.github.camilo13.tonada.ui.colorAcentoTexto
+import io.github.camilo13.tonada.ui.filasDeInternet
+import io.github.camilo13.tonada.ui.imagenDeVideo
 import io.github.camilo13.tonada.youtube.CancionDeSpotify
 import io.github.camilo13.tonada.youtube.EnInternet
 import io.github.camilo13.tonada.youtube.NoSePudo
@@ -89,34 +90,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 
-/** La imagen que YouTube tiene de cualquier video. */
-fun imagenDeVideo(id: String) = "https://i.ytimg.com/vi/$id/hqdefault.jpg"
-
-/**
- * Lo que se ve de cada una: si la tienes, si está en la fila, si baja… [tuyaDe] dice cuál de las
- * tuyas es cada una (las de Spotify se comparan distinto) y [otraDe], tu otra versión.
- */
+/** [filasDeInternet] con lo que se está guardando en esta ventana. */
 @Composable
 fun filasDeInternet(
   canciones: List<EnInternet>,
   tuyas: List<Cancion>,
   tuyaDe: (List<Cancion>, EnInternet) -> Cancion? = ::laTienes,
   otraDe: (List<Cancion>, EnInternet) -> Cancion? = { _, _ -> null },
-): List<FilaDeInternet> {
-  val b = LocalVentana.current.tonada.bajadas
-  val guardadas by b.guardadas.collectAsState()
-  val ahora by b.ahora.collectAsState()
-  val fila by b.fila.collectAsState()
-  val bajando = ahora?.id
-  val copias = remember(canciones, tuyas) { canciones.map { e -> tuyaDe(tuyas, e).let { it to if (it == null) otraDe(tuyas, e) else null } } }
-  return remember(copias, guardadas, bajando, fila) {
-    val enFila = fila.map { it.id }.toSet()
-    canciones.mapIndexed { i, e ->
-      val (tuya, otra) = copias[i]
-      FilaDeInternet(e, estadoEnInternet(e.id, tuya != null, guardadas, bajando, enFila), tuya, otra)
-    }
-  }
-}
+): List<FilaDeInternet> = filasDeInternet(LocalVentana.current.tonada.bajadas, canciones, tuyas, tuyaDe, otraDe)
 
 /** Una canción de internet: un clic la pone a sonar y ⬇ la guarda en tu música. */
 @Composable

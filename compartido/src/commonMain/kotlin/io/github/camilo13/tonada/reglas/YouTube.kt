@@ -201,6 +201,10 @@ fun avisoDePausa(hora: String?): String =
   if (hora == null) YOUTUBE_PIDE_COMPROBAR
   else "YouTube pidió una pausa por muchas canciones seguidas. Tonada vuelve a probar sola a las $hora. Lo de tu celular suena normal."
 
+/** Lo mismo en el computador y en el iPhone, donde se vuelve a probar a mano. [hasta]: cuándo termina, si se sabe. */
+fun textoDePausa(hasta: Long?): String =
+  if (hasta == null) YOUTUBE_PIDE_COMPROBAR else "YouTube pidió una pausa por muchas canciones seguidas. Prueba otra vez a las ${horaDe(hasta)} Tu música suena normal."
+
 /** En la tarjeta de bajada, mientras espera la pausa. */
 fun textoEnPausa(titulo: String?, hora: String): String =
   if (titulo == null) "YouTube pidió una pausa. Tonada sigue sola a las $hora." else "YouTube pidió una pausa. «$titulo» sigue sola a las $hora."
