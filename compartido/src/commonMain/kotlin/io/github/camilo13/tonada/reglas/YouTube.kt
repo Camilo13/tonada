@@ -76,7 +76,7 @@ fun esAlbumDeYouTube(lista: String): Boolean = lista.startsWith("OLAK5uy_")
 fun enlaceDeLista(lista: String): String = "https://www.youtube.com/playlist?list=$lista"
 
 /** Una lista compartida que YouTube no deja ver sin la cuenta de su dueño. */
-const val LISTA_QUE_NO_SE_VE = "YouTube no deja ver esa lista: es privada o ya no está. Si es tuya, ponla «No listada» o «Pública» en YouTube y compártela otra vez."
+const val LISTA_QUE_NO_SE_VE = "YouTube no deja ver esa lista: es privada o ya no está. Si es tuya, ponla «No listada» o «Pública» en YouTube y vuelve a intentar."
 
 /** Debajo de una lista compartida que tiene más de las que se traen. */
 fun soloLasPrimerasDeYouTube(n: Int): String = "La lista tiene más canciones: aquí están las primeras $n."
