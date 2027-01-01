@@ -28,23 +28,15 @@ pierde). El Apple ID gratis también tiene un tope de tres apps así, contando a
 Se hace una vez, con el iPhone conectado al computador por el cable:
 
 1. **Bajar la app** de la [última versión](https://github.com/Camilo13/tonada/releases/latest): es
-   `Tonada-iPhone.ipa`.
-2. **Ponerle la clave de la cuenta**, si se tiene. Mientras esta versión esté en prueba, GitHub la arma sin
-   ella. Con `local.properties` como lo explica [CUENTA.md](../CUENTA.md):
-
-   ```bash
-   python3 iphone/preparar-ipa.py ~/Descargas/Tonada-iPhone.ipa ~/Descargas/Tonada-lista.ipa
-   ```
-
-   Sin este paso Tonada funciona igual, pero no deja entrar con una cuenta. La que sale no se publica.
-3. **Instalar SideStore** con [iloader](https://github.com/nab138/iloader), que tiene versión para Linux y para
+   `Tonada-iPhone.ipa`. Desde la 3.2 trae la cuenta de Google.
+2. **Instalar SideStore** con [iloader](https://github.com/nab138/iloader), que tiene versión para Linux y para
    Windows. En Linux necesita `usbmuxd`; en Windows, iTunes. Pide el Apple ID: conviene usar uno
    aparte y no el de siempre.
-4. En el iPhone: Ajustes → General → **VPN y gestión de dispositivos** → confiar en el Apple ID, y Ajustes →
+3. En el iPhone: Ajustes → General → **VPN y gestión de dispositivos** → confiar en el Apple ID, y Ajustes →
    Privacidad y seguridad → **Modo de desarrollador**, que lo reinicia.
-5. Instalar **LocalDevVPN** de la App Store y prenderla: SideStore la necesita para instalar y renovar.
-6. Pasar `Tonada-lista.ipa` (o la que se bajó, si no lleva cuenta) al iPhone, por cable, Drive o correo, y
-   abrirla con SideStore.
+4. Instalar **LocalDevVPN** de la App Store y prenderla: SideStore la necesita para instalar y renovar.
+5. Pasar `Tonada-iPhone.ipa` al iPhone, por cable, Drive o correo, y abrirla con SideStore.
+6. En Tonada, **Ajustes → Entrar con Google**, para traer la música de los otros aparatos. Es opcional.
 
 **Cada semana:** abrir SideStore con LocalDevVPN prendida y tocar los días que le quedan a Tonada. Si se
 deja prendida, también lo intenta sola con Wi-Fi.

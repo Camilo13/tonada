@@ -163,12 +163,12 @@ jobs:
           fi
 
   # Va de última y aparte: a veces GitHub no tiene un Mac libre en horas, y las demás no esperan. Si
-  # falla, se repite solo esto. Sale sin firmar y sin la clave de Google: este archivo lo baja
-  # cualquiera, y la clave se le pone después (iphone/LEEME.md).
+  # falla, se repite solo esto. Sale sin firmar: la firma se la pone cada uno (iphone/LEEME.md).
   iphone:
     name: iPhone
     needs: [apk, publicar]
-    if: github.ref_type == 'tag' && !cancelled() && needs.publicar.result == 'success'
+    # A mano también se arma, para ensayar, pero no se publica.
+    if: ${{ !cancelled() && needs.apk.result == 'success' && (github.ref_type != 'tag' || needs.publicar.result == 'success') }}
     runs-on: macos-latest
     timeout-minutes: 60
     permissions:
@@ -180,9 +180,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      # El iPhone solo acepta números y puntos en la versión: un ensayo va como 0.0.
       - name: Armar
-        run: iphone/armar-ipa.sh "${{ needs.apk.outputs.version }}" "${{ needs.apk.outputs.codigo }}"
+        env:
+          VERSION: ${{ needs.apk.outputs.version }}
+          TONADA_GOOGLE_ID: ${{ secrets.TONADA_GOOGLE_ID }}
+          TONADA_GOOGLE_SECRETO: ${{ secrets.TONADA_GOOGLE_SECRETO }}
+        run: iphone/armar-ipa.sh "${VERSION%%-*}" "${{ needs.apk.outputs.codigo }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Tonada-iPhone
+          path: iphone/build/Tonada-iPhone.ipa
       - name: Publicar en Releases
+        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$GITHUB_REF_NAME" iphone/build/Tonada-iPhone.ipa --clobber
