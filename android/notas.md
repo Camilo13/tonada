@@ -1,16 +1,27 @@
-**Tonada 3.1: la cuenta, para todos.**
+**Tonada 3.2: el computador se actualiza con un toque, y el iPhone estrena la cuenta.**
 
-**Instalar en Android:** descarga `Tonada.apk` aquí abajo, ábrela y toca «Instalar». Si el celular pregunta, permite instalar apps desde Chrome o desde Archivos. Si ya tenías Tonada, se instala encima como una actualización: el mismo ícono, tus canciones, listas y ♥ se quedan. Necesita Android 8 o más nuevo.
+### ⚠️ Windows: si tienes la 3.0 o la 3.1, lee esto antes de instalar
 
-**La misma música en todos tus aparatos**
+Al instalar la 3.2, Windows borra tus ♥, tus listas y la entrada a tu cuenta, por un error de esas dos versiones. Tus canciones no se tocan. Para no perder nada:
 
-- Ahora cualquiera puede entrar con su cuenta de Google, en Ajustes. Lo que guardas en un aparato aparece en los demás, con tus ♥ y tus listas.
-- Todo queda en tu propio Google Drive. Tonada solo puede ver lo que ella misma guardó ahí, y nadie más ve tu música: [qué hace Tonada con tus datos](https://camilo13.github.io/tonada/privacidad.html).
-- Es opcional. Sin cuenta, Tonada funciona igual que siempre.
-- Si ya habías entrado, toca «Entrar otra vez»: tu música vuelve a subir una sola vez y no se pierde nada.
+1. Cierra Tonada.
+2. Oprime las teclas **Windows + R**, escribe `%LOCALAPPDATA%` y dale Aceptar. **Copia** la carpeta `Tonada` y pégala en el Escritorio.
+3. Instala la 3.2 y no la abras todavía.
+4. Copia la carpeta `Tonada` del Escritorio y pégala otra vez en `%LOCALAPPDATA%`. Ahora sí, abre Tonada.
 
-**Computador y iPhone**
+Es solo esta vez: la 3.2 ya quedó arreglada. Si la instalaste sin guardar nada y tenías cuenta, entra otra vez en Ajustes: vuelven los ♥ y las listas de la música que está en tu cuenta.
 
-- **Linux** (`Tonada-Linux.tar.gz`, de 64 bits): descomprímela, abre la carpeta en la terminal y escribe `./instalar.sh`.
+### Lo nuevo
+
+- **Linux y Windows:** cuando salga una versión nueva vas a ver un botón, «Actualizar», encima de Ajustes. La baja mientras la música sigue, comprueba que sea la que se publicó, la instala y vuelve a abrir Tonada. La 3.2 todavía hay que instalarla a mano, por última vez.
+- **iPhone:** ya puedes entrar con tu cuenta de Google, en Ajustes, y tener la misma música, los ♥ y las listas de tus otros aparatos.
+- **Android:** no cambia nada frente a la 3.1.
+
+### Cómo se instala
+
+- **Android** (`Tonada.apk`): descárgala aquí abajo, ábrela y toca «Instalar». Si el celular pregunta, permite instalar apps desde Chrome o desde Archivos. Si ya tenías Tonada, se instala encima: tus canciones, listas y ♥ se quedan. Necesita Android 8 o más nuevo.
+- **Linux** (`Tonada-Linux.tar.gz`, de 64 bits): descomprímela, abre la carpeta en la terminal y escribe `./instalar.sh`. Tus ♥ y tus listas se quedan.
 - **Windows** (`Tonada-Windows.msi`, **en prueba**): todavía nadie la ha usado. Windows avisa que no la conoce: toca «Más información» y «Ejecutar de todas formas».
-- **iPhone** (`Tonada-iPhone.ipa`, **en prueba**): se instala con un computador, siguiendo la [guía](https://github.com/Camilo13/tonada/blob/main/iphone/LEEME.md#instalarla). La cuenta todavía no viene puesta. Puede tardar más que las otras en aparecer aquí abajo.
+- **iPhone** (`Tonada-iPhone.ipa`, **en prueba**): todavía nadie la ha usado. Se instala con un computador, siguiendo la [guía](https://github.com/Camilo13/tonada/blob/main/iphone/LEEME.md#instalarla). Puede tardar más que las otras en aparecer aquí abajo.
+
+La cuenta es opcional y todo queda en tu propio Google Drive: [qué hace Tonada con tus datos](https://camilo13.github.io/tonada/privacidad.html).

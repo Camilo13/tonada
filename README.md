@@ -67,7 +67,9 @@ que sea la que se publicó y, al cerrarse Tonada, la instala y la abre otra vez.
   `./instalar.sh`. Queda en el menú, sin contraseña. Para quitarla, `./instalar.sh quitar`: la música no
   se borra.
 - **Windows:** abre `Tonada-Windows.msi`. Como no está firmada (el certificado se paga), Windows
-  avisa que no la conoce: *Más información → Ejecutar de todas formas*.
+  avisa que no la conoce: *Más información → Ejecutar de todas formas*. Si ya tienes la 3.0 o la 3.1,
+  antes [guarda tus ♥ y tus listas](https://github.com/Camilo13/tonada/releases/tag/v3.2): esas dos
+  versiones los borran al cambiarlas.
 
 ## Cuidado
 
