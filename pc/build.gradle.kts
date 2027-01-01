@@ -56,10 +56,10 @@ compose.desktop {
         menu = true
         shortcut = true
         perUserInstall = true
-        // Queda en AppData/Local/Programs/Tonada. Sin esto quedaría en AppData/Local/Tonada, donde están los ♥ y
-        // las listas, y el instalador borra esa carpeta entera al actualizar o desinstalar.
-        // Con /: la otra barra se pierde en el camino y quedaría en «ProgramsTonada».
-        installationPath = "Programs/Tonada"
+        // Queda en AppData/Local/Tonada-app. Sin esto quedaría en AppData/Local/Tonada, donde están los ♥ y las
+        // listas, y el instalador borra esa carpeta entera al actualizar o desinstalar. No puede ir dentro de
+        // otra (Programs/Tonada): jpackage no anota que la de afuera también se quita, y no arma el instalador.
+        installationPath = "Tonada-app"
         // Siempre el mismo: así una versión nueva reemplaza la instalada.
         upgradeUuid = "8d2f6f0e-6a0b-4b3c-9d0e-5f1c7b1a9e42"
         iconFile.set(project.file("iconos/tonada.ico"))

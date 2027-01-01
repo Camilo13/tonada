@@ -54,7 +54,11 @@ jobs:
 
       - name: Probar
         shell: bash
-        run: ./gradlew --no-daemon ${{ matrix.tareas }}
+        run: |
+          ./gradlew --no-daemon ${{ matrix.tareas }} || {
+            tail -n 30 pc/build/compose/logs/*/*-err.txt pc/build/compose/logs/*/*-out.txt 2>/dev/null || true
+            exit 1
+          }
 
       # Las pruebas corren con el Java de aquí; esto arranca la app con el que lleva adentro.
       - name: Arrancar la app de PC ya armada
