@@ -84,10 +84,10 @@ class DireccionesDeAudioTest {
 
   @Test
   fun `lo guardado que no tiene la forma de siempre no se usa`() {
-    assertEquals(null, DireccionesDeAudio.deTexto("aaaaaaaaaaa", "hola"))
+    assertEquals(null, lecturaDeTexto("aaaaaaaaaaa", "hola"))
     val v = leer("aaaaaaaaaaa")
-    val texto = DireccionesDeAudio.comoTexto(v, 5)
-    assertEquals(v.copy(titulo = "Título con tab") to 5L, DireccionesDeAudio.deTexto("aaaaaaaaaaa", texto))
-    assertEquals(null, DireccionesDeAudio.deTexto("aaaaaaaaaaa", texto.replace("https://rr1", "http://rr1")))
+    val texto = lecturaComoTexto(v, 5)
+    assertEquals(v.copy(titulo = "Título con tab") to 5L, lecturaDeTexto("aaaaaaaaaaa", texto))
+    assertEquals(null, lecturaDeTexto("aaaaaaaaaaa", texto.replace("https://rr1", "http://rr1")))
   }
 }

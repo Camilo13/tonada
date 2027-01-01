@@ -10,17 +10,15 @@ import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.reglas.ESPERA_PARA_BUSCAR_MS
 import io.github.camilo13.tonada.reglas.EstadoEnInternet
 import io.github.camilo13.tonada.reglas.debeBuscarEnInternet
-import io.github.camilo13.tonada.youtube.Buscador
+import io.github.camilo13.tonada.youtube.Busquedas
 import io.github.camilo13.tonada.youtube.EnInternet
 import io.github.camilo13.tonada.youtube.Motivo
 import io.github.camilo13.tonada.youtube.NoSePudo
 import io.github.camilo13.tonada.youtube.PaginaEnInternet
 import io.github.camilo13.tonada.youtube.TipoDeBusqueda
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runInterruptible
 
 /** Cómo va «En internet» para lo que se escribió. */
 sealed interface EnLinea {
@@ -42,7 +40,7 @@ sealed interface EnLinea {
 /** Lo que pasa en «En internet»: buscar cuando dejan de escribir, «Reintentar» y «Ver más». */
 @Stable
 class BusquedaEnLinea(
-  private val buscador: Buscador,
+  private val buscador: Busquedas,
   private val alcance: CoroutineScope,
   /** Lo que dice el aparato justo antes de cada pedido: sin red no se le pregunta nada a YouTube. */
   private val hayRed: () -> Boolean = { true },
@@ -78,7 +76,7 @@ class BusquedaEnLinea(
     }
     estado =
       try {
-        EnLinea.Listo(consulta, runInterruptible(Dispatchers.IO) { buscador.buscar(consulta, t) }, tipo = t)
+        EnLinea.Listo(consulta, buscador.buscar(consulta, t), tipo = t)
       } catch (e: NoSePudo) {
         EnLinea.Fallo(e.motivo)
       }
@@ -95,7 +93,7 @@ class BusquedaEnLinea(
     alcance.launch {
       val despues =
         try {
-          e.copy(pagina = runInterruptible(Dispatchers.IO) { buscador.masDe(e.consulta, e.pagina, e.tipo) }, trayendoMas = false)
+          e.copy(pagina = buscador.masDe(e.consulta, e.pagina, e.tipo), trayendoMas = false)
         } catch (x: NoSePudo) {
           e.copy(trayendoMas = false, falloMas = true)
         }

@@ -9,6 +9,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import okio.Buffer
+import okio.buffer
+import okio.sink
 
 class EscritorM4aTest {
   /** Una caja de MP4 leída de vuelta: dónde empieza su contenido y cuánto mide. */
@@ -47,7 +50,7 @@ class EscritorM4aTest {
 
   private fun escribir(tramas: List<ByteArray>, duraciones: IntArray, etiquetas: List<Pair<String, String>>, caratula: ImagenDeCaratula?): ByteArray {
     val salida = ByteArrayOutputStream()
-    EscritorM4a(salida, byteArrayOf(0x12, 0x10), 44_100, 2, tramas.map { it.size }.toIntArray(), duraciones, etiquetas, caratula, 128).use { e -> tramas.forEach(e::escribir) }
+    EscritorM4a(salida.sink().buffer(), byteArrayOf(0x12, 0x10), 44_100, 2, tramas.map { it.size }.toIntArray(), duraciones, etiquetas, caratula, 128).use { e -> tramas.forEach(e::escribir) }
     return salida.toByteArray()
   }
 
@@ -103,12 +106,12 @@ class EscritorM4aTest {
 
   @Test(expected = IllegalStateException::class)
   fun `si falta una trama no se da por terminado`() {
-    EscritorM4a(ByteArrayOutputStream(), byteArrayOf(0x12, 0x10), 44_100, 2, intArrayOf(5, 5), intArrayOf(1024, 1024), emptyList(), null, 128).use { it.escribir(ByteArray(5)) }
+    EscritorM4a(Buffer(), byteArrayOf(0x12, 0x10), 44_100, 2, intArrayOf(5, 5), intArrayOf(1024, 1024), emptyList(), null, 128).use { it.escribir(ByteArray(5)) }
   }
 
   @Test(expected = IllegalStateException::class)
   fun `una trama de otro tamano no entra`() {
-    EscritorM4a(ByteArrayOutputStream(), byteArrayOf(0x12, 0x10), 44_100, 2, intArrayOf(5), intArrayOf(1024), emptyList(), null, 128).escribir(ByteArray(6))
+    EscritorM4a(Buffer(), byteArrayOf(0x12, 0x10), 44_100, 2, intArrayOf(5), intArrayOf(1024), emptyList(), null, 128).escribir(ByteArray(6))
   }
 
   /**
@@ -125,7 +128,7 @@ class EscritorM4aTest {
       val (configuracion, tramas) = deAdts(adts.readBytes())
       val m4a = File(carpeta, "tono.m4a")
       m4a.outputStream().use { salida ->
-        EscritorM4a(salida, configuracion, 44_100, 2, tramas.map { it.size }.toIntArray(), IntArray(tramas.size) { 1024 }, listOf("TITLE" to "Tono", "ARTIST" to "Tonada"), null, 128).use { e -> tramas.forEach(e::escribir) }
+        EscritorM4a(salida.sink().buffer(), configuracion, 44_100, 2, tramas.map { it.size }.toIntArray(), IntArray(tramas.size) { 1024 }, listOf("TITLE" to "Tono", "ARTIST" to "Tonada"), null, 128).use { e -> tramas.forEach(e::escribir) }
       }
       val dice = correr("ffprobe", "-v", "error", "-show_entries", "format=duration:format_tags=title,artist:stream=codec_name,sample_rate,channels", "-of", "default=noprint_wrappers=1", m4a.path)
       assertTrue(dice, "codec_name=aac" in dice && "sample_rate=44100" in dice && "channels=2" in dice)

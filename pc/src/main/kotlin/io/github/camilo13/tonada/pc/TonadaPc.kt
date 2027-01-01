@@ -13,6 +13,7 @@ import io.github.camilo13.tonada.datos.BaseTonada
 import io.github.camilo13.tonada.datos.Biblioteca
 import io.github.camilo13.tonada.datos.Preferencias
 import io.github.camilo13.tonada.datos.abrir
+import io.github.camilo13.tonada.importar.Bajadas
 import io.github.camilo13.tonada.importar.DesdeYouTube
 import io.github.camilo13.tonada.inicio.Explorar
 import io.github.camilo13.tonada.inicio.FuentesDeYouTube
@@ -25,7 +26,7 @@ import io.github.camilo13.tonada.pc.audio.Parlantes
 import io.github.camilo13.tonada.pc.audio.Salida
 import io.github.camilo13.tonada.pc.audio.SonidoDePc
 import io.github.camilo13.tonada.pc.internet.AudiosEnLinea
-import io.github.camilo13.tonada.pc.internet.Bajadas
+import io.github.camilo13.tonada.pc.internet.EnEstePc
 import io.github.camilo13.tonada.pc.internet.GuardarEnPc
 import io.github.camilo13.tonada.pc.internet.InternetDeVerdad
 import io.github.camilo13.tonada.pc.internet.MusicaDeInternet
@@ -34,6 +35,7 @@ import io.github.camilo13.tonada.reglas.YOUTUBE_PIDE_COMPROBAR
 import io.github.camilo13.tonada.reproductor.Reproductor
 import io.github.camilo13.tonada.reproductor.esSuelta
 import io.github.camilo13.tonada.youtube.DireccionesDeAudio
+import io.github.camilo13.tonada.youtube.EstadoDeGuardia
 import io.github.camilo13.tonada.youtube.Guardia
 import io.github.camilo13.tonada.youtube.SpotifyEnYouTube
 import java.nio.file.Path
@@ -49,6 +51,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.FileSystem
 import okio.Path.Companion.toOkioPath
@@ -102,8 +105,8 @@ class TonadaPc(
   /** Cuida que no se le pidan a YouTube más canciones seguidas de las que aguanta. La pausa sigue aunque se cierre Tonada. */
   private val guardia =
     Guardia().also { g ->
-      g.alCambiar = { e -> alcance.launch { preferencias.guardarGuardia(Guardia.comoTexto(e)) } }
-      alcance.launch { g.cargar(Guardia.deTexto(preferencias.leerGuardia())) }
+      g.alCambiar = { e -> alcance.launch { preferencias.guardarGuardia(e.comoTexto()) } }
+      alcance.launch { g.cargar(EstadoDeGuardia.deTexto(preferencias.leerGuardia())) }
     }
 
   /** Lo que se lee de YouTube para escuchar o bajar: una sola vez por canción, mientras sirve. */
@@ -118,7 +121,7 @@ class TonadaPc(
   private fun enPausa() = guardia.pausaHasta() != null
 
   /** Cada canción de Spotify en YouTube Music, buscada una vez y recordada. */
-  val spotifyEnYouTube = SpotifyEnYouTube({ internet.buscador.buscar(it).canciones }, idsDeYouTube, enPausa = ::enPausa)
+  val spotifyEnYouTube = SpotifyEnYouTube({ runInterruptible(Dispatchers.IO) { internet.buscador.buscar(it).canciones } }, idsDeYouTube, enPausa = ::enPausa)
 
   /** Las páginas de Explorar, guardadas un día en la memoria. */
   val explorar by lazy { Explorar(internet.buscador, internet.descubrir, enPausa = ::enPausa) }
@@ -133,7 +136,7 @@ class TonadaPc(
 
   /** Lo que se guarda de internet en tu música. */
   val bajadas =
-    Bajadas(biblioteca, preferencias, nuestra, alcance) { avance ->
+    Bajadas(biblioteca, preferencias, EnEstePc(nuestra), alcance) { avance ->
       val aqui = GuardarEnPc(nuestra, audios, internet::hayRed, datos.resolve("de-paso"))
       DesdeYouTube(aqui, direcciones, internet::deSpotify, spotifyEnYouTube, internet::trozo, internet::imagen, avance)
     }

@@ -84,7 +84,7 @@ class DireccionesDeAudio(
     try {
       carpeta?.mkdirs()
       val temporal = File(archivo.path + ".tmp")
-      temporal.writeText(comoTexto(g.video, g.vence))
+      temporal.writeText(lecturaComoTexto(g.video, g.vence))
       if (!temporal.renameTo(archivo)) temporal.delete()
       podar()
     } catch (_: IOException) {
@@ -95,7 +95,7 @@ class DireccionesDeAudio(
   private fun leerArchivo(id: String): Guardada? {
     val archivo = archivoDe(id)?.takeIf { it.isFile } ?: return null
     return try {
-      deTexto(id, archivo.readText())?.let { (v, vence) -> Guardada(v, vence) }
+      lecturaDeTexto(id, archivo.readText())?.let { (v, vence) -> Guardada(v, vence) }
     } catch (_: IOException) {
       null
     }
@@ -116,46 +116,5 @@ class DireccionesDeAudio(
     private const val GUARDADAS = 100
     private const val EN_EL_CELULAR = 200
     private const val COMO_MUCHO_MS = 7 * 60 * 60 * 1000L
-    private const val VERSION = "1"
-
-    private val SEPARADORES = Regex("[\\t\\r\\n]+")
-
-    private fun limpio(t: String) = SEPARADORES.replace(t, " ")
-
-    /** Una línea por dato; las imágenes, separadas con tabs. */
-    internal fun comoTexto(v: Video, vence: Long): String =
-      listOf(
-          VERSION,
-          vence.toString(),
-          limpio(v.audio.url),
-          v.audio.bytes?.toString().orEmpty(),
-          if (v.audio.opus) "1" else "0",
-          v.audio.kbps.toString(),
-          limpio(v.titulo),
-          v.canal?.let(::limpio).orEmpty(),
-          v.duracionMs.toString(),
-          v.imagenes.joinToString("\t") { limpio(it) },
-        )
-        .joinToString("\n")
-
-    /** Lo que [comoTexto] guardó, o null si no tiene la forma de siempre. */
-    internal fun deTexto(id: String, texto: String): Pair<Video, Long>? {
-      val l = texto.split('\n')
-      if (l.size != 10 || l[0] != VERSION) return null
-      val vence = l[1].toLongOrNull() ?: return null
-      val url = l[2].takeIf { it.startsWith("https://") } ?: return null
-      val pista = Pista(url, l[3].toLongOrNull(), opus = l[4] == "1", kbps = l[5].toIntOrNull() ?: 0)
-      val titulo = l[6].takeIf { it.isNotBlank() } ?: return null
-      val video =
-        Video(
-          id = id,
-          titulo = titulo,
-          canal = l[7].ifEmpty { null },
-          duracionMs = l[8].toLongOrNull() ?: return null,
-          audio = pista,
-          imagenes = l[9].split('\t').filter { it.startsWith("https://") },
-        )
-      return video to vence
-    }
   }
 }

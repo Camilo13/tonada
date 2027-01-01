@@ -3,6 +3,8 @@ package io.github.camilo13.tonada.youtube
 import io.github.camilo13.tonada.reglas.artistaDeCanal
 import io.github.camilo13.tonada.reglas.idDeVideo
 import io.github.camilo13.tonada.reglas.imagenMediana
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.ListExtractor
 import org.schabi.newpipe.extractor.Page
@@ -11,22 +13,6 @@ import org.schabi.newpipe.extractor.search.SearchInfo
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
-
-/**
- * Qué se busca en «En internet». Las canciones de YouTube Music traen el audio oficial con el
- * nombre y el artista limpios, pero los mixes de DJ casi nunca están ahí: son videos de YouTube.
- */
-enum class TipoDeBusqueda {
-  CANCIONES,
-  /** Videos de YouTube, sin directos ni «shorts»: ahí están los mixes («mix de cumbias»). */
-  VIDEOS,
-}
-
-/** Lo que salió para una búsqueda, y por dónde seguir con «Ver más» (null: no hay más). */
-class PaginaEnInternet(val canciones: List<EnInternet>, internal val siguiente: Page?) {
-  val hayMas: Boolean
-    get() = siguiente != null
-}
 
 /** Buscar en internet: el de verdad es [BuscadorEnLinea]; en las pruebas hay uno de mentiras. */
 interface Buscador {
@@ -39,6 +25,18 @@ interface Buscador {
   fun masDe(texto: String, antes: PaginaEnInternet, tipo: TipoDeBusqueda = TipoDeBusqueda.CANCIONES): PaginaEnInternet
 }
 
+/** Para las pantallas: cada pregunta va en otro hilo, y se corta si la cancelan. */
+fun Buscador.conEspera(): Busquedas {
+  val este = this
+  return object : Busquedas {
+    override fun yaBuscado(texto: String, tipo: TipoDeBusqueda) = este.yaBuscado(texto, tipo)
+
+    override suspend fun buscar(texto: String, tipo: TipoDeBusqueda) = runInterruptible(Dispatchers.IO) { este.buscar(texto, tipo) }
+
+    override suspend fun masDe(texto: String, antes: PaginaEnInternet, tipo: TipoDeBusqueda) = runInterruptible(Dispatchers.IO) { este.masDe(texto, antes, tipo) }
+  }
+}
+
 /**
  * Busca en YouTube con la librería de NewPipe: de entrada *canciones* de YouTube Music, para que
  * salga el audio oficial con el nombre y el artista limpios, o videos de YouTube para los mixes
@@ -49,19 +47,12 @@ class BuscadorEnLinea(conexion: ConexionHttp = ConexionHttp()) : Buscador {
     LectorDeYouTube.iniciar(conexion)
   }
 
-  private val recientes =
-    object : LinkedHashMap<String, Guardada>(16, 0.75f, true) {
-      override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Guardada>?) = size > RECIENTES
-    }
+  /** Solo se toca dentro de synchronized. */
+  private val recientes = BusquedasRecientes(System::currentTimeMillis)
 
-  private class Guardada(val pagina: PaginaEnInternet, val cuando: Long)
+  @Synchronized override fun yaBuscado(texto: String, tipo: TipoDeBusqueda): PaginaEnInternet? = recientes.de(texto, tipo)
 
-  @Synchronized
-  override fun yaBuscado(texto: String, tipo: TipoDeBusqueda): PaginaEnInternet? {
-    val g = recientes[llave(texto, tipo)] ?: return null
-    if (System.currentTimeMillis() - g.cuando > VIGENCIA_MS) return null
-    return g.pagina
-  }
+  @Synchronized private fun recordar(texto: String, tipo: TipoDeBusqueda, p: PaginaEnInternet) = recientes.guardar(texto, tipo, p)
 
   override fun buscar(texto: String, tipo: TipoDeBusqueda): PaginaEnInternet {
     yaBuscado(texto, tipo)?.let { return it }
@@ -70,19 +61,19 @@ class BuscadorEnLinea(conexion: ConexionHttp = ConexionHttp()) : Buscador {
     // de cumbias» en canciones, que en el PC trae 30): se pregunta una vez más.
     if (pagina.canciones.isEmpty()) pagina = primera(texto, tipo)
     // Lo vacío no se guarda: así, al volver, se vuelve a preguntar.
-    if (pagina.canciones.isNotEmpty()) synchronized(this) { recientes[llave(texto, tipo)] = Guardada(pagina, System.currentTimeMillis()) }
+    if (pagina.canciones.isNotEmpty()) recordar(texto, tipo, pagina)
     return pagina
   }
 
   private fun primera(texto: String, tipo: TipoDeBusqueda): PaginaEnInternet =
-    deNewPipe { SearchInfo.getInfo(ServiceList.YouTube, consulta(texto, tipo)).let { PaginaEnInternet(canciones(it.relatedItems, tipo), it.nextPage) } }
+    deNewPipe { SearchInfo.getInfo(ServiceList.YouTube, consulta(texto, tipo)).let { PaginaEnInternet(canciones(it.relatedItems, tipo), it.nextPage?.let(::EnNewPipe)) } }
 
   override fun masDe(texto: String, antes: PaginaEnInternet, tipo: TipoDeBusqueda): PaginaEnInternet {
-    val page = antes.siguiente ?: return antes
+    val page = (antes.siguiente as? EnNewPipe)?.pagina ?: return antes
     val mas: ListExtractor.InfoItemsPage<InfoItem> = deNewPipe { SearchInfo.getMoreItems(ServiceList.YouTube, consulta(texto, tipo), page) }
     val vistas = antes.canciones.map { it.id }.toSet()
-    val juntas = PaginaEnInternet(antes.canciones + canciones(mas.items, tipo).filter { it.id !in vistas }, mas.nextPage)
-    synchronized(this) { recientes[llave(texto, tipo)] = Guardada(juntas, System.currentTimeMillis()) }
+    val juntas = PaginaEnInternet(antes.canciones + canciones(mas.items, tipo).filter { it.id !in vistas }, mas.nextPage?.let(::EnNewPipe))
+    recordar(texto, tipo, juntas)
     return juntas
   }
 
@@ -106,14 +97,7 @@ class BuscadorEnLinea(conexion: ConexionHttp = ConexionHttp()) : Buscador {
         .filter { tipo == TipoDeBusqueda.CANCIONES || (it.streamType == StreamType.VIDEO_STREAM && !it.isShortFormContent && it.duration > 0) }
     )
 
-  private fun llave(texto: String, tipo: TipoDeBusqueda) = tipo.name + ":" + texto.trim().lowercase()
-
-  private companion object {
-    const val RECIENTES = 12
-
-    /** Las direcciones de las imágenes de YouTube no duran para siempre: con 30 minutos basta. */
-    const val VIGENCIA_MS = 30 * 60 * 1000L
-  }
+  private class EnNewPipe(val pagina: Page) : PorDondeSigue
 }
 
 /** Las canciones de una búsqueda, una mezcla o un álbum, como las muestra Tonada. */

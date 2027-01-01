@@ -42,6 +42,7 @@ import io.github.camilo13.tonada.youtube.BuscadorEnLinea
 import io.github.camilo13.tonada.youtube.CacheEnLinea
 import io.github.camilo13.tonada.youtube.Descubrir
 import io.github.camilo13.tonada.youtube.DireccionesDeAudio
+import io.github.camilo13.tonada.youtube.EstadoDeGuardia
 import io.github.camilo13.tonada.youtube.Guardia
 import io.github.camilo13.tonada.youtube.LectorDeSpotify
 import io.github.camilo13.tonada.youtube.LectorDeYouTube
@@ -51,6 +52,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import okio.FileSystem
 import okio.Path.Companion.toOkioPath
 
@@ -119,8 +121,8 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
    */
   val guardia by lazy {
     Guardia().also { g ->
-      g.alCambiar = { e -> alcance.launch { preferencias.guardarGuardia(Guardia.comoTexto(e)) } }
-      alcance.launch { g.cargar(Guardia.deTexto(preferencias.leerGuardia())) }
+      g.alCambiar = { e -> alcance.launch { preferencias.guardarGuardia(e.comoTexto()) } }
+      alcance.launch { g.cargar(EstadoDeGuardia.deTexto(preferencias.leerGuardia())) }
     }
   }
 
@@ -148,7 +150,7 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
   val colaQueCrece by lazy { ColaQueCrece(this, alcance) }
 
   /** Cada canción de Spotify en YouTube Music, buscada una vez y recordada. */
-  val spotifyEnYouTube by lazy { SpotifyEnYouTube({ buscador.buscar(it).canciones }, idsDeYouTube, enPausa = { guardia.pausaHasta() != null }) }
+  val spotifyEnYouTube by lazy { SpotifyEnYouTube({ runInterruptible(Dispatchers.IO) { buscador.buscar(it).canciones } }, idsDeYouTube, enPausa = { guardia.pausaHasta() != null }) }
 
   /** Lo que sonó en línea, guardado un tiempo (hasta 150 MB): volver a oírlo no gasta internet. */
   val cacheEnLinea by lazy { CacheEnLinea(this) }

@@ -2,9 +2,11 @@ package io.github.camilo13.tonada.pc.internet
 
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.importar.DondeGuardar
+import io.github.camilo13.tonada.importar.DondeQuedan
 import io.github.camilo13.tonada.importar.ImagenDeCaratula
 import io.github.camilo13.tonada.importar.PistaDeAudio
 import io.github.camilo13.tonada.pc.CarpetaTonada
+import io.github.camilo13.tonada.pc.NO_APARECE_LA_CARPETA
 import io.github.camilo13.tonada.pc.audio.AudioAbierto
 import io.github.camilo13.tonada.pc.audio.NoEsAudio
 import io.github.camilo13.tonada.reglas.Formato
@@ -32,6 +34,19 @@ import org.jetbrains.skia.Image
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.SamplingMode
 import org.jetbrains.skia.Surface
+
+const val NO_CABE_EN_EL_PC = "No queda espacio en este computador. Borra algo y vuelve a intentar."
+
+/** La carpeta «Tonada» del computador, para la fila de lo que se guarda. */
+class EnEstePc(private val nuestra: CarpetaTonada) : DondeQuedan {
+  override val sinEspacio = NO_CABE_EN_EL_PC
+
+  override suspend fun impedimento() = if (nuestra.esta()) null else NO_APARECE_LA_CARPETA
+
+  override suspend fun quedaEspacio() = nuestra.cabe(0)
+
+  override fun anotar(que: String) = System.err.println("Tonada: $que")
+}
 
 /** Guarda en la carpeta «Tonada» del computador. El audio lo lee FFmpeg y la carátula la recorta Skia. */
 class GuardarEnPc(

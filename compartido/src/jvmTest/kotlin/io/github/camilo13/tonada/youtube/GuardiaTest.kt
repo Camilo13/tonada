@@ -23,8 +23,8 @@ class GuardiaTest {
     assertEquals(0L, dormido)
     var avisado: Long? = null
     guardia.turno(Prioridad.ESCUCHAR) { avisado = it }
-    assertEquals(Guardia.ESPACIO_MS, dormido)
-    assertEquals(Guardia.ESPACIO_MS, avisado)
+    assertEquals(RitmoDeLecturas.ESPACIO_MS, dormido)
+    assertEquals(RitmoDeLecturas.ESPACIO_MS, avisado)
   }
 
   @Test
@@ -32,7 +32,7 @@ class GuardiaTest {
     val primera = ahora
     repeat(5) { guardia.turno(Prioridad.ESCUCHAR) }
     guardia.turno(Prioridad.ESCUCHAR)
-    assertTrue("esperó hasta ${ahora - primera}", ahora >= primera + Guardia.VENTANA_CORTA_MS)
+    assertTrue("esperó hasta ${ahora - primera}", ahora >= primera + RitmoDeLecturas.VENTANA_CORTA_MS)
   }
 
   @Test
@@ -60,7 +60,7 @@ class GuardiaTest {
     val antes = ahora
     // Cuatro bajadas en dos minutos: la quinta espera, pero escuchar todavía no.
     guardia.turno(Prioridad.ESCUCHAR)
-    assertTrue(ahora - antes <= Guardia.ESPACIO_MS)
+    assertTrue(ahora - antes <= RitmoDeLecturas.ESPACIO_MS)
   }
 
   @Test
@@ -90,7 +90,7 @@ class GuardiaTest {
     assertEquals(ahora + 60 * 60_000L, guardia.pidioComprobar())
     ahora += 61 * 60_000L
     assertEquals(ahora + 60 * 60_000L, guardia.pidioComprobar())
-    ahora += Guardia.OLVIDO_MS + 1
+    ahora += RitmoDeLecturas.OLVIDO_MS + 1
     assertEquals(ahora + 10 * 60_000L, guardia.pidioComprobar())
   }
 
@@ -106,9 +106,9 @@ class GuardiaTest {
   @Test
   fun `la pausa guardada sigue al volver a abrir`() {
     val hasta = guardia.pidioComprobar()
-    val texto = Guardia.comoTexto(guardia.estado)
+    val texto = guardia.estado.comoTexto()
     val otra = Guardia(reloj = { ahora }, monotono = { ahora })
-    otra.cargar(Guardia.deTexto(texto))
+    otra.cargar(EstadoDeGuardia.deTexto(texto))
     assertEquals(hasta, otra.pausaHasta())
   }
 
@@ -122,11 +122,11 @@ class GuardiaTest {
 
   @Test
   fun `lo que no tiene la forma de siempre se toma como sin pausa`() {
-    assertEquals(EstadoDeGuardia(), Guardia.deTexto(null))
-    assertEquals(EstadoDeGuardia(), Guardia.deTexto("hola"))
-    assertEquals(EstadoDeGuardia(), Guardia.deTexto("1,2"))
-    assertEquals(EstadoDeGuardia(), Guardia.deTexto("1,-2,3"))
-    assertEquals(EstadoDeGuardia(5, 2, 3), Guardia.deTexto("5,2,3"))
+    assertEquals(EstadoDeGuardia(), EstadoDeGuardia.deTexto(null))
+    assertEquals(EstadoDeGuardia(), EstadoDeGuardia.deTexto("hola"))
+    assertEquals(EstadoDeGuardia(), EstadoDeGuardia.deTexto("1,2"))
+    assertEquals(EstadoDeGuardia(), EstadoDeGuardia.deTexto("1,-2,3"))
+    assertEquals(EstadoDeGuardia(5, 2, 3), EstadoDeGuardia.deTexto("5,2,3"))
   }
 
   @Test
@@ -136,7 +136,7 @@ class GuardiaTest {
     assertThrows(InterruptedIOException::class.java) { g.turno(Prioridad.ESCUCHAR) }
     Thread.interrupted()
     // La que se canceló no se contó: la siguiente solo espera el segundo y medio de la primera.
-    ahora += Guardia.ESPACIO_MS
+    ahora += RitmoDeLecturas.ESPACIO_MS
     g.turno(Prioridad.ESCUCHAR)
   }
 

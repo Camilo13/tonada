@@ -1,12 +1,11 @@
 package io.github.camilo13.tonada.youtube
 
-import com.grack.nanojson.JsonObject
-import com.grack.nanojson.JsonParser
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.schabi.newpipe.extractor.stream.AudioTrackType
 
 /** Respuestas de visionOS hechas a mano, con la forma que tienen las de YouTube (sin pedirle nada). */
 class LecturaLivianaTest {
@@ -17,9 +16,8 @@ class LecturaLivianaTest {
     videoId: String = id,
     extraDetalles: String = "",
     formatos: String = FORMATOS,
-  ): JsonObject =
-    JsonParser.`object`()
-      .from(
+  ): JsonElement =
+    Json.parseToJsonElement(
         """
         {
           "playabilityStatus": $estado,
@@ -95,9 +93,9 @@ class LecturaLivianaTest {
 
   @Test
   fun `el original antes que un doblaje y sin el de volumen comprimido`() {
-    val doblado = FormatoDeAudio("https://d", "audio/webm; codecs=\"opus\"", 160, null, AudioTrackType.DUBBED, drc = false)
-    val original = FormatoDeAudio("https://o", "audio/webm; codecs=\"opus\"", 130, null, AudioTrackType.ORIGINAL, drc = false)
-    val drc = FormatoDeAudio("https://c", "audio/webm; codecs=\"opus\"", 140, null, AudioTrackType.ORIGINAL, drc = true)
+    val doblado = FormatoDeAudio("https://d", "audio/webm; codecs=\"opus\"", 160, null, original = false, drc = false)
+    val original = FormatoDeAudio("https://o", "audio/webm; codecs=\"opus\"", 130, null, original = true, drc = false)
+    val drc = FormatoDeAudio("https://c", "audio/webm; codecs=\"opus\"", 140, null, original = true, drc = true)
     assertEquals(original, elegirFormato(listOf(doblado, drc, original)))
     // Si solo hay con volumen comprimido, sirve igual.
     assertEquals(drc, elegirFormato(listOf(doblado, drc)))

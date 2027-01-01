@@ -2,15 +2,14 @@ package io.github.camilo13.tonada.youtube
 
 import io.github.camilo13.tonada.datos.EnYouTube
 import io.github.camilo13.tonada.inicio.IdsDeYouTube
+import io.github.camilo13.tonada.reglas.ahoraMs
 import io.github.camilo13.tonada.reglas.consultaDeSpotify
 import io.github.camilo13.tonada.reglas.idDeSpotify
 import io.github.camilo13.tonada.reglas.laDeYouTube
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -20,10 +19,10 @@ import kotlinx.coroutines.sync.withLock
  * falta (al sonar o al guardarla), y nunca dos a la vez.
  */
 class SpotifyEnYouTube(
-  private val buscar: (String) -> List<EnInternet>,
+  private val buscar: suspend (String) -> List<EnInternet>,
   private val ids: IdsDeYouTube,
   private val enPausa: () -> Boolean,
-  private val reloj: () -> Long = System::currentTimeMillis,
+  private val reloj: () -> Long = ::ahoraMs,
   private val respiro: Long = RESPIRO_MS,
 ) {
   private val turno = Mutex()
@@ -51,7 +50,7 @@ class SpotifyEnYouTube(
         val espera = ultima + respiro - reloj()
         if (espera > 0) delay(espera)
         try {
-          runInterruptible(Dispatchers.IO) { buscar(consultaDeSpotify(c)) }
+          buscar(consultaDeSpotify(c))
         } finally {
           ultima = reloj()
         }

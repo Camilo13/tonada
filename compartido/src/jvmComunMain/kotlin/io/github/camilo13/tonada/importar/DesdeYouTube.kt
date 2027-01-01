@@ -7,18 +7,13 @@ import io.github.camilo13.tonada.reglas.DesdeNombre
 import io.github.camilo13.tonada.reglas.ESPERANDO_TURNO
 import io.github.camilo13.tonada.reglas.EnlaceDeSpotify
 import io.github.camilo13.tonada.reglas.Formato
-import io.github.camilo13.tonada.reglas.TipoDeSpotify
-import io.github.camilo13.tonada.reglas.buscandoEnYouTube
 import io.github.camilo13.tonada.reglas.duracionesDeTramas
 import io.github.camilo13.tonada.reglas.enlaceDeVideo
 import io.github.camilo13.tonada.reglas.nombreDeVideo
 import io.github.camilo13.tonada.reglas.nombreParaGuardar
 import io.github.camilo13.tonada.reglas.porcentaje
 import io.github.camilo13.tonada.reglas.textoBajando
-import io.github.camilo13.tonada.reglas.textoEnPausa
-import io.github.camilo13.tonada.reglas.tituloParaBuscar
 import io.github.camilo13.tonada.youtube.BajadaPorPartes
-import io.github.camilo13.tonada.youtube.CancionDeSpotify
 import io.github.camilo13.tonada.youtube.ConexionHttp
 import io.github.camilo13.tonada.youtube.DeSpotify
 import io.github.camilo13.tonada.youtube.DireccionesDeAudio
@@ -43,32 +38,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeoutOrNull
-
-/**
- * Cómo va lo que se está bajando de YouTube, para la tarjeta de arriba del reproductor. [nota] va
- * debajo si pasa algo («La conexión está lenta, sigo intentando…»).
- */
-data class Bajada(val texto: String, val fraccion: Float?, val nota: String? = null)
-
-/** Lo que pasó con un video: guardado, ya estaba, o por qué no se pudo. */
-sealed interface Resultado {
-  /** [esEsta] la reconoce en la biblioteca, ya leída otra vez. [video] es de dónde salió. */
-  class Guardada(val esEsta: (Cancion) -> Boolean, val titulo: String, val video: String) : Resultado
-
-  /** Ya hay una con el mismo audio: se pregunta antes de bajarla. [titulo] es el del video. */
-  data class Tenia(val cancion: Cancion, val titulo: String) : Resultado
-
-  /**
-   * [sigueEnPausa]: YouTube pidió otra pausa después de esperar dos; ahí se deja. [deSpotify]: lo
-   * que falló fue leer la canción en Spotify, no YouTube.
-   */
-  data class Fallo(val motivo: Motivo, val titulo: String?, val sigueEnPausa: Boolean = false, val deSpotify: Boolean = false) : Resultado
-
-  /** La canción de Spotify no está en YouTube Music (ninguna se llama igual y dura lo mismo). */
-  data class NoEsta(val titulo: String) : Resultado
-
-  data object SinEspacio : Resultado
-}
+import okio.buffer
+import okio.sink
 
 /**
  * Guarda en la carpeta «Tonada» la canción de un video de YouTube: pregunta por el video, baja el
@@ -80,13 +51,13 @@ class DesdeYouTube(
   private val aparato: DondeGuardar,
   /** Las mismas lecturas que usa escuchar en línea: bajar la que suena no le pregunta a YouTube. */
   private val direcciones: DireccionesDeAudio,
-  private val leerDeSpotify: (EnlaceDeSpotify) -> DeSpotify,
-  private val enYouTube: SpotifyEnYouTube,
+  leerDeSpotify: (EnlaceDeSpotify) -> DeSpotify,
+  enYouTube: SpotifyEnYouTube,
   /** Lo que se le pide a internet; en las pruebas, de mentiras. */
   private val trozo: (url: String, desde: Long, hasta: Long) -> Trozo = ConexionHttp()::trozo,
   private val imagen: (Video) -> ByteArray? = LectorDeYouTube()::imagen,
-  private val avance: (Bajada?) -> Unit,
-) {
+  avance: (Bajada?) -> Unit,
+) : GuardarDeInternet({ e -> runInterruptible(Dispatchers.IO) { leerDeSpotify(e) } }, enYouTube, direcciones.guardia::pausaHasta, aparato::hora, avance) {
   private val partes by lazy {
     BajadaPorPartes(
       abrir = trozo,
@@ -98,69 +69,7 @@ class DesdeYouTube(
   /** El video que baja ahora: la dirección nueva tras un 403 es de este. */
   @Volatile private var bajando: String? = null
 
-  /**
-   * Si YouTube pide una pausa, se espera a que termine y se sigue sola (hasta dos pausas: la de 10
-   * y la de 30 minutos). La tarjeta dice a qué hora.
-   */
-  suspend fun guardar(id: String, conocidas: List<Cancion>, forzar: Boolean, nombre: DesdeNombre? = null): Resultado {
-    var pausas = 0
-    while (true) {
-      val r = intentar(id, conocidas, forzar, nombre)
-      val hasta = direcciones.guardia.pausaHasta()
-      if (r !is Resultado.Fallo || r.motivo != Motivo.ROBOT || hasta == null) return r
-      if (++pausas > PAUSAS) return Resultado.Fallo(Motivo.ROBOT, r.titulo, sigueEnPausa = true)
-      avance(Bajada(textoEnPausa(r.titulo, aparato.hora(hasta)), null))
-      // Un poco después de la hora, para no llegar justo antes.
-      delay(hasta - System.currentTimeMillis() + 3_000)
-    }
-  }
-
-  /**
-   * Lo que se le pide a YouTube con [pedir] (buscar la de Spotify): si YouTube pidió una pausa, se
-   * espera como en [guardar], hasta dos, en vez de fallar enseguida.
-   *
-   * @throws NoSePudo lo de [pedir], si no es una pausa o si ya fueron dos.
-   */
-  private suspend fun <T> esperandoLasPausas(titulo: String?, pedir: suspend () -> T): T {
-    var pausas = 0
-    while (true) {
-      try {
-        return pedir()
-      } catch (e: NoSePudo) {
-        val hasta = direcciones.guardia.pausaHasta()
-        if (e.motivo != Motivo.ROBOT || hasta == null || ++pausas > PAUSAS) throw e
-        avance(Bajada(textoEnPausa(titulo, aparato.hora(hasta)), null))
-        delay(hasta - System.currentTimeMillis() + 3_000)
-      }
-    }
-  }
-
-  /**
-   * Una canción de Spotify: su nombre, artista y duración (de [ya], o de la página de Spotify si
-   * llegó por su enlace), si ya la tienes, la misma en YouTube Music y la bajada de esa.
-   */
-  suspend fun guardarDeSpotify(id: String, ya: CancionDeSpotify?, conocidas: List<Cancion>, forzar: Boolean): Resultado {
-    val c =
-      ya?.takeIf { it.duracionMs > 0 }
-        ?: try {
-          runInterruptible(Dispatchers.IO) { leerDeSpotify(EnlaceDeSpotify(TipoDeSpotify.CANCION, id)) }.canciones.first()
-        } catch (e: NoSePudo) {
-          return Resultado.Fallo(e.motivo, null, deSpotify = true)
-        }
-    // En toda la música, como con los videos: antes de gastar una búsqueda en YouTube.
-    if (!forzar) parecida(conocidas, tituloParaBuscar(c.titulo), c.duracionMs)?.let { return Resultado.Tenia(it, c.titulo) }
-    avance(Bajada(buscandoEnYouTube(c.titulo), null))
-    val e =
-      try {
-        esperandoLasPausas(c.titulo) { enYouTube.video(c) }
-      } catch (x: NoSePudo) {
-        return Resultado.Fallo(x.motivo, c.titulo, sigueEnPausa = x.motivo == Motivo.ROBOT && direcciones.guardia.pausaHasta() != null)
-      } ?: return Resultado.NoEsta(c.titulo)
-    return guardar(e.id, conocidas, forzar, DesdeNombre(c.titulo, c.artista))
-  }
-
-  /** [nombre]: el que trae Spotify, si la canción llegó de ahí; si no, el que dice el video. */
-  private suspend fun intentar(id: String, conocidas: List<Cancion>, forzar: Boolean, nombre: DesdeNombre?): Resultado {
+  override suspend fun intentar(id: String, conocidas: List<Cancion>, forzar: Boolean, nombre: DesdeNombre?): Resultado {
     avance(Bajada(textoBajando(null, null), null))
     val video =
       try {
@@ -308,14 +217,13 @@ class DesdeYouTube(
     aparato.conPista(origen, Formato.M4A) { pista ->
       val configuracion = checkNotNull(pista.configuracion) { "Sin configuración" }
       val duraciones = duracionesDeTramas(tiempos, pista.frecuencia)
-      EscritorM4a(salida, configuracion, pista.frecuencia, pista.canales, tamanos.toIntArray(), duraciones, etiquetas, caratula, kbps).use { escritor ->
+      EscritorM4a(salida.sink().buffer(), configuracion, pista.frecuencia, pista.canales, tamanos.toIntArray(), duraciones, etiquetas, caratula, kbps).use { escritor ->
         pista.cadaPaquete { trama, _ -> escritor.escribir(trama) }
       }
     }
   }
 
   private companion object {
-    const val PAUSAS = 2
     const val INTENTOS_DE_LEER = 3
   }
 }

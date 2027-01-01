@@ -31,10 +31,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
@@ -83,6 +83,7 @@ import io.github.camilo13.tonada.reglas.plural
 import io.github.camilo13.tonada.reglas.saludo
 import io.github.camilo13.tonada.reproductor.comoItem
 import io.github.camilo13.tonada.youtube.TipoDeBusqueda
+import io.github.camilo13.tonada.youtube.conEspera
 import io.github.camilo13.tonada.youtube.hayRed
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -276,7 +277,7 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
   val ajustesEnLinea by contenedor.preferencias.ajustesEnLinea.collectAsStateWithLifecycle(AjustesEnLinea())
   // La primera vez con datos móviles, la canción que se tocó espera a que se diga cuánto gasta.
   var antesDeEscuchar by remember { mutableStateOf<FilaDeInternet?>(null) }
-  val enLinea = remember { BusquedaEnLinea(contenedor.buscador, alcance) { hayRed(contenedor) } }
+  val enLinea = remember { BusquedaEnLinea(contenedor.buscador.conEspera(), alcance) { hayRed(contenedor) } }
   // «Canciones» o «Videos y mixes»: se guarda como lo escrito, para que al volver de un artista
   // siga en lo que se eligió. Cambiarlo vuelve a buscar lo mismo escrito.
   var tipo by rememberSaveable { mutableStateOf(TipoDeBusqueda.CANCIONES) }

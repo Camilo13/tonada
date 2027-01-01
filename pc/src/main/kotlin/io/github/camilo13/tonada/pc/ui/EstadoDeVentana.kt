@@ -43,6 +43,7 @@ import io.github.camilo13.tonada.youtube.EnInternet
 import io.github.camilo13.tonada.youtube.Motivo
 import io.github.camilo13.tonada.youtube.NoSePudo
 import io.github.camilo13.tonada.youtube.TipoDeBusqueda
+import io.github.camilo13.tonada.youtube.conEspera
 import java.awt.Desktop
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -162,7 +163,7 @@ class EstadoDeVentana(val tonada: TonadaPc, private val alcance: CoroutineScope)
   val sorprendeme by lazy { Sorprendeme(tonada.explorar, alcance) }
 
   /** Lo que se está buscando en internet. Vive aquí para que al volver a Buscar siga ahí. */
-  val enLinea = BusquedaEnLinea(tonada.internet.buscador, alcance, tonada.internet::hayRed)
+  val enLinea = BusquedaEnLinea(tonada.internet.buscador.conEspera(), alcance, tonada.internet::hayRed)
   var tipoDeBusqueda by mutableStateOf(TipoDeBusqueda.CANCIONES)
 
   /** Las listas de internet que ya se trajeron: volver a una no la pide otra vez. */
