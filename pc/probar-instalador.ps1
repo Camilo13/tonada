@@ -4,7 +4,7 @@
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) { throw 'Esto quita la Tonada que haya: solo se corre en GitHub.' }
 $datos = "$env:LOCALAPPDATA\Tonada"
-$programa = "$env:LOCALAPPDATA\Programs\Tonada\Tonada.exe"
+$programa = "$env:LOCALAPPDATA\Tonada-app\Tonada.exe"
 $armado = 'pc/build/compose/binaries/main/msi'
 
 function Instalar($que, $msi) {

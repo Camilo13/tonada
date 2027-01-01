@@ -22,7 +22,7 @@ JAVA_HOME=~/.local/share/jdk/21 ANDROID_HOME=~/Android/Sdk ./gradlew :pc:run
 ```
 
 Guarda sus cosas en `~/.local/share/tonada` (Linux) o `%LOCALAPPDATA%\Tonada` (Windows). El programa queda en
-otra parte: `~/.local/opt/tonada` o `%LOCALAPPDATA%\Programs\Tonada`, que se borra entera al actualizar. Con
+otra parte: `~/.local/opt/tonada` o `%LOCALAPPDATA%\Tonada-app`, que se borra entera al actualizar. Con
 `-Dtonada.datos=/otra/carpeta` usa otra, para probar sin tocar la de verdad.
 
 ## Cómo está hecha

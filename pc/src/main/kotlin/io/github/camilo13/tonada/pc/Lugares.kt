@@ -31,7 +31,7 @@ object Lugares {
    * Donde queda el programa en Windows (lo dice pc/build.gradle.kts). Nunca en la carpeta de [datos]: al
    * actualizar o desinstalar, el instalador borra entera la del programa.
    */
-  val programaEnWindows: Path by lazy { (variable("LOCALAPPDATA") ?: casa.resolve("AppData/Local")).resolve("Programs/Tonada") }
+  val programaEnWindows: Path by lazy { (variable("LOCALAPPDATA") ?: casa.resolve("AppData/Local")).resolve("Tonada-app") }
 
   private var candado: FileLock? = null
 
