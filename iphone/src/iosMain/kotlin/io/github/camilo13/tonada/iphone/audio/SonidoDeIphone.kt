@@ -70,6 +70,9 @@ class SonidoDeIphone(private val disco: FileSystem, private val carpeta: Carpeta
   // Lo de internet: quién lo lleva, y el audio cuando ya se sabe de dónde traerlo.
   @Volatile private var oyendo: Job? = null
   @Volatile private var deLaRed: DeLaRed? = null
+
+  /** Se pidió una de internet y su orden todavía no corre: ya se está esperando. */
+  @Volatile private var porAbrir = false
   private var quiereSonar = false
   /** A dónde va a ir cuando se cumpla la orden: así la barra no da saltos. */
   @Volatile private var va: Long? = null
@@ -83,7 +86,7 @@ class SonidoDeIphone(private val disco: FileSystem, private val carpeta: Carpeta
     get() = va ?: deLaRed?.posicionMs ?: ((suena?.currentTime ?: 0.0) * 1000).toLong()
 
   override val cargando: Boolean
-    get() = oyendo != null && (deLaRed?.como ?: ComoVa.ESPERANDO).let { it == ComoVa.ESPERANDO || it == ComoVa.FALLO }
+    get() = porAbrir || oyendo != null && (deLaRed?.como ?: ComoVa.ESPERANDO).let { it == ComoVa.ESPERANDO || it == ComoVa.FALLO }
 
   override var volumen = 1f
     set(value) {
@@ -101,6 +104,7 @@ class SonidoDeIphone(private val disco: FileSystem, private val carpeta: Carpeta
   override fun abrir(c: Cancion, desdeMs: Long, sonar: Boolean): Int {
     val cual = ++numero
     va = desdeMs
+    porAbrir = false
     ordenar {
       soltar()
       // Si ya pidieron otra, esta no alcanza ni a abrirse.
@@ -125,6 +129,7 @@ class SonidoDeIphone(private val disco: FileSystem, private val carpeta: Carpeta
   override fun abrirDeInternet(video: String, desdeMs: Long): Int {
     val cual = ++numero
     va = desdeMs
+    porAbrir = true
     ordenar {
       soltar()
       if (cual != numero) return@ordenar
@@ -136,6 +141,7 @@ class SonidoDeIphone(private val disco: FileSystem, private val carpeta: Carpeta
         avisar(Aviso.SinParlantes(NO_DEJO))
       }
       oyendo = alcance.launch(Dispatchers.Main) { oir(cual, video, desdeMs) }
+      porAbrir = false
     }
     return cual
   }
@@ -183,10 +189,13 @@ class SonidoDeIphone(private val disco: FileSystem, private val carpeta: Carpeta
     }
   }
 
-  override fun parar() = ordenar {
-    soltar()
-    va = null
-    yaSigue()
+  override fun parar() {
+    porAbrir = false
+    ordenar {
+      soltar()
+      va = null
+      yaSigue()
+    }
   }
 
   override fun close() {
@@ -317,9 +326,17 @@ class SonidoDeIphone(private val disco: FileSystem, private val carpeta: Carpeta
           else -> ComoVa.ESPERANDO
         }
       if (ahora == como) return
+      if (ahora == ComoVa.FALLO) anotar()
       // Mientras no suena, la pantalla apagada dormiría a Tonada.
       if (ahora == ComoVa.ESPERANDO) pedirTiempo() else if (ahora == ComoVa.SONANDO || ahora == ComoVa.EN_PAUSA) yaSigue()
       como = ahora
+    }
+
+    /** Para el registro del iPhone: los números con que Apple dice qué pasó, sin nombres ni direcciones. */
+    private fun anotar() {
+      val error = audio.error?.let { "${it.domain} ${it.code}" }
+      val registro = audio.errorLog()?.events.orEmpty().filterIsInstance<AVPlayerItemErrorLogEvent>().map { "${it.errorDomain} ${it.errorStatusCode}" }
+      println("Tonada: no sonó lo de internet: $error, $registro")
     }
 
     private fun leCerraron() = (audio.errorLog()?.events?.lastOrNull() as? AVPlayerItemErrorLogEvent)?.errorStatusCode == PROHIBIDO
