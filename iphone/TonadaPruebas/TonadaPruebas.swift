@@ -88,7 +88,7 @@ final class TonadaPruebas: XCTestCase {
     XCTAssert(ver("Videos y mixes").waitForExistence(timeout: 20), "No buscó")
     sleep(8)
     foto("11-en-internet")
-    app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.47)).tap()
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.505)).tap()
     sleep(15)
     foto("12-suena-de-internet")
     // Con la app escondida sigue sonando, y la de al lado también es de internet.

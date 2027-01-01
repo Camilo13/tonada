@@ -154,25 +154,47 @@ class EnLineaEnElSimuladorTest {
     val lecturas = Lecturas(disco, raiz / "lecturas", alPausar = { println("En vivo: pausa $it") }, leer = youtube::video)
     val carpeta = Carpeta(disco, raiz, { Long.MAX_VALUE }, raiz / "ya-leido.json", ::etiquetasDeApple)
     SonidoDeIphone(disco, carpeta, PasadasACaf(disco, raiz / "caf"), OirEnLinea(lecturas, { Red.LIBRE }), alcance) { avisos += it }.use { s ->
-      try {
-        val p = runBlocking(Dispatchers.Default) { youtube.buscar("los kjarkas", TipoDeBusqueda.CANCIONES) }
-        println("En vivo: ${p.canciones.size} canciones, la primera «${p.canciones.first().titulo}»")
-        s.abrirDeInternet(p.canciones.first().id, 30_000)
-        esperar("que suene o lo diga", 60) { s.posicionMs > 33_000 || avisos.isNotEmpty() }
-        println("En vivo: va en ${s.posicionMs} ms, avisos: $avisos")
-        runBlocking(Dispatchers.Default) {
-          val pedazos = youtube.pedazos(lecturas.video(p.canciones.first().id, Prioridad.ESCUCHAR))
-          val primero = internet.pedir(Pedido("GET", pedazos.first())) { r -> r.codigo to soloTramas(r.cuerpo.readByteString()).size }
-          println("En vivo: ${pedazos.size} pedazos, el primero: $primero")
+      fun contar(que: String, hacer: () -> String) =
+        try {
+          println("En vivo, $que: ${hacer()}")
+        } catch (e: Throwable) {
+          println("En vivo, $que: $e")
         }
-      } catch (e: Throwable) {
-        println("En vivo: $e")
+      var encontrada: String? = null
+      contar("buscar") {
+        val p = runBlocking(Dispatchers.Default) { youtube.buscar("los kjarkas", TipoDeBusqueda.CANCIONES) }
+        encontrada = p.canciones.first().id
+        "${p.canciones.size} canciones, la primera «${p.canciones.first().titulo}»"
       }
-      try {
+      for (id in listOfNotNull(encontrada, "dQw4w9WgXcQ")) {
+        var seLeyo = false
+        contar("leer $id") {
+          val v = runBlocking(Dispatchers.Default) { lecturas.video(id, Prioridad.ESCUCHAR) }
+          seLeyo = true
+          "${v.duracionMs} ms, ${v.audio.kbps} kbps"
+        }
+        // A un Mac de GitHub YouTube a veces le pide comprobar que no es un robot.
+        if (!seLeyo) continue
+        contar("oír $id") {
+          avisos.clear()
+          s.abrirDeInternet(id, 30_000)
+          esperar("que suene o lo diga", 60) { s.posicionMs > 33_000 || avisos.isNotEmpty() }
+          val antes = s.posicionMs
+          s.irA(90_000)
+          esperar("que adelante o lo diga", 60) { s.posicionMs in 92_000..100_000 || avisos.isNotEmpty() }
+          "iba en $antes ms, adelantó a ${s.posicionMs} ms, avisos: $avisos"
+        }
+        contar("bajar $id") {
+          runBlocking(Dispatchers.Default) {
+            val pedazos = youtube.pedazos(lecturas.video(id, Prioridad.ESCUCHAR))
+            val primero = internet.pedir(Pedido("GET", pedazos.first())) { r -> r.codigo to soloTramas(r.cuerpo.readByteString()).size }
+            "${pedazos.size} pedazos, el primero: $primero"
+          }
+        }
+      }
+      contar("Spotify") {
         val d = runBlocking(Dispatchers.Default) { Spotify(internet).leer(EnlaceDeSpotify(TipoDeSpotify.CANCION, "4PTG3Z6ehGkBFwjybzWkR8")) }
-        println("En vivo: de Spotify, «${d.nombre}» de ${d.de}")
-      } catch (e: Throwable) {
-        println("En vivo: Spotify, $e")
+        "«${d.nombre}» de ${d.de}"
       }
     }
   }
