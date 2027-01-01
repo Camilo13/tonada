@@ -1,7 +1,9 @@
 package io.github.camilo13.tonada.youtube
 
+import com.grack.nanojson.JsonWriter
 import io.github.camilo13.tonada.reglas.enlaceDeVideo
 import java.io.IOException
+import kotlinx.serialization.json.Json
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
@@ -18,20 +20,6 @@ import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamType
-
-/** Lo que hace falta de un video para guardar su canción. */
-data class Video(
-  val id: String,
-  val titulo: String,
-  val canal: String?,
-  val duracionMs: Long,
-  val audio: Pista,
-  /** Las imágenes del video, de la más grande a la más pequeña. */
-  val imagenes: List<String>,
-)
-
-/** El audio que se va a bajar: Opus en WebM (el mejor que da YouTube) o, si no hay, AAC en M4A. */
-data class Pista(val url: String, val bytes: Long?, val opus: Boolean, val kbps: Int)
 
 /** Lo que se le pide a la librería de NewPipe, con sus fallas como [NoSePudo]. */
 internal fun <T> deNewPipe(hacer: () -> T): T =
@@ -72,7 +60,8 @@ class LectorDeYouTube(private val conexion: ConexionHttp = ConexionHttp()) {
     val cpn = YoutubeParsingHelper.generateContentPlaybackNonce()
     val respuesta = deNewPipe { YoutubeStreamHelper.getVisionOsPlayerResponse(NewPipe.getPreferredContentCountry(), NewPipe.getPreferredLocalization(), id, cpn) }
     return try {
-      videoDeVisionOs(id, respuesta, cpn)
+      // NewPipe lo da en su propio JSON: se pasa al de la lectura, que es la misma del iPhone.
+      videoDeVisionOs(id, Json.parseToJsonElement(JsonWriter.string(respuesta)), cpn)
     } catch (e: RuntimeException) {
       // Un número o un tipo que no es el de siempre: la respuesta cambió.
       throw NoSePudo(Motivo.CAMBIO, e)
@@ -104,14 +93,9 @@ class LectorDeYouTube(private val conexion: ConexionHttp = ConexionHttp()) {
     )
   }
 
-  /**
-   * La imagen del video, o null si no se pudo: la canción se guarda igual, sin carátula. Primero
-   * las grandes de siempre de YouTube (NewPipe a veces solo trae las pequeñas de la lista, de
-   * 336×188); si el video es viejo y no las tiene, las que trajo NewPipe.
-   */
+  /** La imagen del video, o null si no se pudo: la canción se guarda igual, sin carátula. */
   fun imagen(video: Video): ByteArray? {
-    val grandes = GRANDES.map { "https://i.ytimg.com/vi/${video.id}/$it.jpg" }
-    for (url in (grandes + video.imagenes.take(3)).distinct()) {
+    for (url in imagenesDe(video)) {
       try {
         return conexion.todo(url, MAXIMO_IMAGEN)
       } catch (e: IOException) {
@@ -123,9 +107,6 @@ class LectorDeYouTube(private val conexion: ConexionHttp = ConexionHttp()) {
 
   companion object {
     private const val MAXIMO_IMAGEN = 4 * 1024 * 1024
-
-    /** 1280×720, 640×480 y 480×360: las dos últimas en 4:3, con franjas si el video es 16:9. */
-    private val GRANDES = listOf("maxresdefault", "sddefault", "hqdefault")
 
     @Volatile private var iniciada = false
 

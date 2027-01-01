@@ -1,9 +1,7 @@
 package io.github.camilo13.tonada.importar
 
-import java.io.ByteArrayOutputStream
-import java.io.Closeable
-import java.io.DataOutputStream
-import java.io.OutputStream
+import okio.Buffer
+import okio.BufferedSink
 
 /**
  * Escribe un .m4a (AAC dentro de MP4) con las tramas tal cual llegan del M4A de YouTube, sin
@@ -19,7 +17,7 @@ import java.io.OutputStream
  * mano. No usa nada de Android, para probarlo en el computador.
  */
 class EscritorM4a(
-  private val salida: OutputStream,
+  private val salida: BufferedSink,
   /** La configuración del AAC (AudioSpecificConfig, la «csd-0» de Android). */
   private val configuracion: ByteArray,
   private val frecuencia: Int,
@@ -29,7 +27,7 @@ class EscritorM4a(
   private val etiquetas: List<Pair<String, String>>,
   private val caratula: ImagenDeCaratula?,
   private val kbps: Int,
-) : Closeable {
+) : AutoCloseable {
   private var escritas = 0
 
   init {
@@ -46,11 +44,7 @@ class EscritorM4a(
     salida.write(tipo)
     salida.write(moov)
     // «mdat» de 64 bits: así cabe cualquier tamaño y la cabecera mide siempre lo mismo.
-    DataOutputStream(salida).run {
-      writeInt(1)
-      writeBytes("mdat")
-      writeLong(datos + CABECERA_DE_MDAT)
-    }
+    salida.writeInt(1).writeUtf8("mdat").writeLong(datos + CABECERA_DE_MDAT)
   }
 
   /** La siguiente trama de audio, del tamaño que se dijo. */
@@ -206,7 +200,7 @@ class EscritorM4a(
           caja("ilst") {
             for ((clave, valor) in etiquetas) {
               val atomo = ATOMOS[clave] ?: continue
-              caja(atomo) { dato(TIPO_UTF8, valor.toByteArray(Charsets.UTF_8)) }
+              caja(atomo) { dato(TIPO_UTF8, valor.encodeToByteArray()) }
             }
             if (caratula != null) caja("covr") { dato(TIPO_JPEG, caratula.jpeg) }
           }
@@ -227,20 +221,31 @@ class EscritorM4a(
 
   /** Lo que va dentro de una caja de MP4, que empieza por su tamaño y su nombre. */
   private class Cuerpo {
-    val bytes = ByteArrayOutputStream()
-    private val datos = DataOutputStream(bytes)
+    private val datos = Buffer()
 
-    fun entero(v: Int) = datos.writeInt(v)
+    fun todo(): ByteArray = datos.readByteArray()
 
-    fun largo(v: Long) = datos.writeLong(v)
+    fun entero(v: Int) {
+      datos.writeInt(v)
+    }
 
-    fun corto(v: Int) = datos.writeShort(v)
+    fun largo(v: Long) {
+      datos.writeLong(v)
+    }
 
-    fun byte(v: Int) = datos.writeByte(v)
+    fun corto(v: Int) {
+      datos.writeShort(v)
+    }
 
-    fun bytes(b: ByteArray) = datos.write(b)
+    fun byte(v: Int) {
+      datos.writeByte(v)
+    }
 
-    fun texto(t: String) = datos.write(t.toByteArray(Charsets.ISO_8859_1))
+    fun bytes(b: ByteArray) {
+      datos.write(b)
+    }
+
+    fun texto(t: String) = bytes(enLatin1(t))
 
     fun ceros(n: Int) = repeat(n) { datos.writeByte(0) }
 
@@ -254,7 +259,7 @@ class EscritorM4a(
 
     /** Los descriptores del «esds»: etiqueta, tamaño y contenido. */
     fun descriptor(etiqueta: Int, llenar: Cuerpo.() -> Unit) {
-      val dentro = Cuerpo().apply(llenar).bytes.toByteArray()
+      val dentro = Cuerpo().apply(llenar).todo()
       require(dentro.size < 0x200000)
       byte(etiqueta)
       // El tamaño en 4 bytes de 7 bits, como lo escriben ffmpeg y Android.
@@ -283,16 +288,13 @@ class EscritorM4a(
     val ATOMOS = mapOf("TITLE" to "\u00A9nam", "ARTIST" to "\u00A9ART", "ALBUM" to "\u00A9alb", "COMMENT" to "\u00A9cmt")
 
     fun armarCaja(nombre: String, llenar: Cuerpo.() -> Unit): ByteArray {
-      val dentro = Cuerpo().apply(llenar).bytes.toByteArray()
-      val nombreEnBytes = nombre.toByteArray(Charsets.ISO_8859_1)
+      val dentro = Cuerpo().apply(llenar).todo()
+      val nombreEnBytes = enLatin1(nombre)
       require(nombreEnBytes.size == 4) { "Nombre de caja raro: $nombre" }
-      return ByteArrayOutputStream(dentro.size + 8).also { b ->
-        DataOutputStream(b).run {
-          writeInt(dentro.size + 8)
-          write(nombreEnBytes)
-          write(dentro)
-        }
-      }.toByteArray()
+      return Buffer().writeInt(dentro.size + 8).write(nombreEnBytes).write(dentro).readByteArray()
     }
+
+    /** Los nombres de las cajas van de a un byte por letra, también el «©». */
+    fun enLatin1(t: String) = ByteArray(t.length) { t[it].code.toByte() }
   }
 }

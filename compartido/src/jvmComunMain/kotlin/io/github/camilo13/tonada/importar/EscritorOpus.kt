@@ -6,9 +6,6 @@ import java.io.OutputStream
 import java.util.Base64
 import kotlin.random.Random
 
-/** La carátula que va dentro del archivo, ya en JPEG. */
-class ImagenDeCaratula(val jpeg: ByteArray, val ancho: Int, val alto: Int)
-
 /**
  * Escribe un .opus (Opus dentro de Ogg, RFC 7845) con los paquetes tal cual llegan del WebM
  * de YouTube: sin volver a codificar, así que no pierde calidad y es rápido. Adentro van el

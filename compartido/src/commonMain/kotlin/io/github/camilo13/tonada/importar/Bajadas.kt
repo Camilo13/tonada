@@ -1,13 +1,8 @@
-package io.github.camilo13.tonada.pc.internet
+package io.github.camilo13.tonada.importar
 
 import io.github.camilo13.tonada.datos.Biblioteca
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.Preferencias
-import io.github.camilo13.tonada.importar.Bajada
-import io.github.camilo13.tonada.importar.DesdeYouTube
-import io.github.camilo13.tonada.importar.Resultado
-import io.github.camilo13.tonada.pc.CarpetaTonada
-import io.github.camilo13.tonada.pc.NO_APARECE_LA_CARPETA
 import io.github.camilo13.tonada.reglas.EnFila
 import io.github.camilo13.tonada.reglas.Llegada
 import io.github.camilo13.tonada.reglas.SE_CANCELO
@@ -24,10 +19,11 @@ import io.github.camilo13.tonada.reglas.noLaEncontre
 import io.github.camilo13.tonada.reglas.sinInternet
 import io.github.camilo13.tonada.reglas.textoBajando
 import io.github.camilo13.tonada.youtube.Motivo
-import java.io.IOException
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -40,8 +36,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-const val NO_CABE_EN_EL_PC = "No queda espacio en este computador. Borra algo y vuelve a intentar."
+import okio.IOException
 
 /** La que baja ahora: su id en la fila y cómo va. */
 data class Bajando(val id: String, val como: Bajada)
@@ -52,6 +47,20 @@ data class YaLaTienes(val pedida: EnFila, val tuya: Cancion)
 /** Lo que pasó con una. [cancion]: para «Escuchar». [otraVez]: para «Reintentar». */
 data class AvisoDeBajada(val texto: String, val cancion: Cancion? = null, val otraVez: EnFila? = null)
 
+/** La carpeta donde queda lo que se baja, en lo que le importa a la fila. */
+interface DondeQuedan {
+  /** Qué decir si no queda espacio en este aparato. */
+  val sinEspacio: String
+
+  /** Por qué ahora no se puede guardar nada (se desconectó el disco), o null si se puede. */
+  suspend fun impedimento(): String?
+
+  suspend fun quedaEspacio(): Boolean
+
+  /** Para el registro del sistema: qué falló, sin nombres ni direcciones. */
+  fun anotar(que: String)
+}
+
 /**
  * Lo que se guarda de internet en tu música, de a una y en el orden en que se pidió. La fila queda
  * anotada: si cierran Tonada, sigue al abrirla.
@@ -59,9 +68,9 @@ data class AvisoDeBajada(val texto: String, val cancion: Cancion? = null, val ot
 class Bajadas(
   private val biblioteca: Biblioteca,
   private val preferencias: Preferencias,
-  private val nuestra: CarpetaTonada,
+  private val donde: DondeQuedan,
   private val alcance: CoroutineScope,
-  crear: (avance: (Bajada?) -> Unit) -> DesdeYouTube,
+  crear: (avance: (Bajada?) -> Unit) -> GuardarDeInternet,
 ) {
   private val _fila = MutableStateFlow<List<EnFila>>(emptyList())
 
@@ -140,7 +149,7 @@ class Bajadas(
     val forzar = f.id in aunqueLaTenga.value
     aunqueLaTenga.update { it - f.id }
     try {
-      if (!nuestra.esta()) return avisar(NO_APARECE_LA_CARPETA, otraVez = f)
+      donde.impedimento()?.let { return avisar(it, otraVez = f) }
       val conocidas = alDia()
       val laQueUsa = if (forzar) null else conocidas.firstOrNull { it.id == f.usar && it.disponible }
       val spotify = cancionDeSpotify(f.id)
@@ -156,8 +165,8 @@ class Bajadas(
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
-      System.err.println("Tonada: no se pudo guardar la canción: ${e.javaClass.simpleName}")
-      avisar(if (e is IOException && !nuestra.cabe(0)) NO_CABE_EN_EL_PC else YOUTUBE_CAMBIO)
+      donde.anotar("no se pudo guardar la canción: ${e::class.simpleName}")
+      avisar(if (e is IOException && !donde.quedaEspacio()) donde.sinEspacio else YOUTUBE_CAMBIO)
     }
   }
 
@@ -173,7 +182,7 @@ class Bajadas(
       }
       // Las de una lista que ya estaban solo van a la lista, sin preguntar.
       is Resultado.Tenia -> if (lista != null) agregarALista(lista, r.cancion) else _pregunta.value = YaLaTienes(f, r.cancion)
-      Resultado.SinEspacio -> avisar(NO_CABE_EN_EL_PC)
+      Resultado.SinEspacio -> avisar(donde.sinEspacio)
       is Resultado.NoEsta -> avisar(noLaEncontre(r.titulo))
       is Resultado.Fallo ->
         when (r.motivo) {
@@ -198,7 +207,7 @@ class Bajadas(
     } catch (e: CancellationException) {
       throw e
     } catch (e: RuntimeException) {
-      System.err.println("Tonada: no se pudo agregar a la lista: ${e.javaClass.simpleName}")
+      donde.anotar("no se pudo agregar a la lista: ${e::class.simpleName}")
     }
   }
 
