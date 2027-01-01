@@ -40,9 +40,9 @@ private const val COMO_MUCHO_MS = 6 * 60 * 60 * 1000L
 /** Si la dirección no dice cuándo vence, se usa 4 horas, menos de lo que suele durar. */
 private const val SIN_FECHA_MS = 4 * 60 * 60 * 1000L
 
-private val VENCE = Regex("[?&]expire=(\\d{9,11})(&|$)")
+private val VENCE = Regex("[?&/]expire[=/](\\d{9,11})([&/]|$)")
 
-/** Hasta cuándo sirve la dirección del audio, según su «expire=» (en segundos). */
+/** Hasta cuándo sirve la dirección del audio, según su «expire=», o «/expire/» en las del iPhone (en segundos). */
 fun venceDireccion(url: String, ahoraMs: Long): Long {
   val vence = VENCE.find(url)?.groupValues?.get(1)?.toLongOrNull()?.times(1000) ?: return ahoraMs + SIN_FECHA_MS
   return (vence - MARGEN_MS).coerceIn(ahoraMs, ahoraMs + COMO_MUCHO_MS)

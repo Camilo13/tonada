@@ -383,26 +383,31 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
       if (conInternet) {
         seccionEnInternet(
           estado = enLinea.estado,
-          filas = filas,
-          suena = estado.idActual,
-          fraccion = { bajada?.fraccion },
           tipo = tipo,
           alElegir = { tipo = it },
-          alBoton = { f -> alBotonDeInternet(importador, f) },
-          alTocar = { f ->
-            foco.clearFocus()
-            when (alEscucharEnLinea(red.conDatos, ajustesEnLinea.conDatos, ajustesEnLinea.avisado)) {
-              AlEscuchar.ESCUCHAR -> escucharDeInternet(acciones, filas, f, consulta)
-              AlEscuchar.AVISAR_GASTO -> antesDeEscuchar = f
-              // Con datos y solo para Wi-Fi: si es una que ya tienes suenan solo las tuyas; si no, se dice por qué no suena.
-              AlEscuchar.SOLO_CON_WIFI ->
-                if (f.tuya != null) escucharDeInternet(acciones, filas.filter { it.tuya != null }, f, consulta)
-                else acciones.decir(TEXTO_SOLO_CON_WIFI, 6_000, "Ajustes") { nav.ir(Ruta.Ajustes) }
-            }
-          },
           reintentar = enLinea::reintentar,
           verMas = enLinea::verMas,
-        )
+        ) {
+          filasDeInternet(
+            "i",
+            filas,
+            estado.idActual,
+            { bajada?.fraccion },
+            alTocar = { i ->
+              val f = filas[i]
+              foco.clearFocus()
+              when (alEscucharEnLinea(red.conDatos, ajustesEnLinea.conDatos, ajustesEnLinea.avisado)) {
+                AlEscuchar.ESCUCHAR -> escucharDeInternet(acciones, filas, f, consulta)
+                AlEscuchar.AVISAR_GASTO -> antesDeEscuchar = f
+                // Con datos y solo para Wi-Fi: si es una que ya tienes suenan solo las tuyas; si no, se dice por qué no suena.
+                AlEscuchar.SOLO_CON_WIFI ->
+                  if (f.tuya != null) escucharDeInternet(acciones, filas.filter { it.tuya != null }, f, consulta)
+                  else acciones.decir(TEXTO_SOLO_CON_WIFI, 6_000, "Ajustes") { nav.ir(Ruta.Ajustes) }
+              }
+            },
+            alBoton = { f -> alBotonDeInternet(importador, f) },
+          )
+        }
       } else if (!hayInternet && debeBuscarEnInternet(consulta)) {
         item(key = "sin-internet") { CajaSinInternet() }
       }
@@ -411,6 +416,7 @@ fun PantallaBuscar(vista: Vista, margen: PaddingValues) {
   antesDeEscuchar?.let { f ->
     val preferencias = contenedor.preferencias
     AvisoDeDatos(
+      "en el celular",
       alEscuchar = {
         antesDeEscuchar = null
         // Primero se anota que ya se preguntó, y después suena: si no, el aviso de «sigues con

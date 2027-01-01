@@ -37,7 +37,11 @@ import io.github.camilo13.tonada.reglas.textoNoSeBusco
 import io.github.camilo13.tonada.reproductor.ParaSonar
 import io.github.camilo13.tonada.ui.BusquedaEnLinea
 import io.github.camilo13.tonada.ui.FilaDeInternet
+import io.github.camilo13.tonada.ui.ListaTraida
 import io.github.camilo13.tonada.ui.Sorprendeme
+import io.github.camilo13.tonada.ui.deSpotify
+import io.github.camilo13.tonada.ui.deYouTube
+import io.github.camilo13.tonada.ui.imagenDeVideo
 import io.github.camilo13.tonada.youtube.CancionDeSpotify
 import io.github.camilo13.tonada.youtube.EnInternet
 import io.github.camilo13.tonada.youtube.Motivo

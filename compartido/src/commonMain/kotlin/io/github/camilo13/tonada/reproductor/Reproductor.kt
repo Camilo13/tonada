@@ -419,7 +419,7 @@ class Reproductor(
         val titulo = lista?.let { biblioteca.cancion(it)?.titulo ?: _estado.value.enLinea[it]?.titulo ?: _estado.value.sueltas[it]?.titulo }.orEmpty()
         lista = null
         val aviso =
-          when (a.motivo) {
+          a.texto ?: when (a.motivo) {
             Motivo.SIN_INTERNET -> TEXTO_SE_FUE_EL_INTERNET
             Motivo.LENTA -> TEXTO_CONEXION_LENTA
             Motivo.ROBOT -> textoDePausa()

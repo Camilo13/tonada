@@ -10,7 +10,6 @@ import io.github.camilo13.tonada.youtube.Paciencia
 import io.github.camilo13.tonada.youtube.Pista
 import io.github.camilo13.tonada.youtube.Prioridad
 import io.github.camilo13.tonada.youtube.SinTurno
-import io.github.camilo13.tonada.youtube.Tramos
 import io.github.camilo13.tonada.youtube.Trozo
 import io.github.camilo13.tonada.youtube.anteLaRespuesta
 import java.io.IOException

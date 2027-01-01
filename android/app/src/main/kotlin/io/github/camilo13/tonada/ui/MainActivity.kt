@@ -16,7 +16,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,11 +29,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -68,7 +65,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.net.toUri
@@ -93,7 +89,6 @@ import io.github.camilo13.tonada.datos.PERMISO_MUSICA
 import io.github.camilo13.tonada.datos.puedeLeerMusica
 import io.github.camilo13.tonada.importar.Evento
 import io.github.camilo13.tonada.importar.Pedido
-import io.github.camilo13.tonada.importar.Pregunta
 import io.github.camilo13.tonada.importar.pedidoDe
 import io.github.camilo13.tonada.reglas.Apagado
 import io.github.camilo13.tonada.reglas.GASTO_EN_LINEA
@@ -103,16 +98,13 @@ import io.github.camilo13.tonada.reglas.TEXTO_SE_FUE_EL_INTERNET
 import io.github.camilo13.tonada.reglas.TEXTO_SOLO_CON_WIFI
 import io.github.camilo13.tonada.reglas.UsoDeLaRed
 import io.github.camilo13.tonada.reglas.avisoDePausa
-import io.github.camilo13.tonada.reglas.detalleYaLaTienes
 import io.github.camilo13.tonada.reglas.enlaceDeLista
 import io.github.camilo13.tonada.reglas.enlaceSeguro
 import io.github.camilo13.tonada.reglas.esAlbumDeYouTube
 import io.github.camilo13.tonada.reglas.esEnLinea
 import io.github.camilo13.tonada.reglas.puedeUsarLaRed
-import io.github.camilo13.tonada.reglas.textoDespues
 import io.github.camilo13.tonada.reglas.textoVersionLista
 import io.github.camilo13.tonada.reglas.textoVersionNueva
-import io.github.camilo13.tonada.reglas.textoYaLaTienes
 import io.github.camilo13.tonada.reproductor.Comandos
 import io.github.camilo13.tonada.youtube.Parada
 import io.github.camilo13.tonada.youtube.conDatosMoviles
@@ -380,7 +372,7 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
       snackbarHost = { SnackbarHost(avisos) },
       bottomBar = {
         Column {
-          TarjetaDeBajada()
+          LoQueSeGuarda()
           MiniReproductor(controlador, estado, sonando, vista?.canciones.orEmpty())
           NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
             Pestanas.forEach { (ruta, nombre, icono) ->
@@ -447,75 +439,17 @@ private fun App(sinRestriccion: Boolean, apariencia: Apariencia) {
   }
 }
 
-/**
- * Lo que se está bajando de YouTube, encima del mini reproductor: el nombre, cuánto va y
- * «Cancelar». Se ve como los avisos de siempre, pero se queda hasta que termina.
- */
+/** Lo que se está guardando de YouTube, o la pregunta de «ya la tienes», encima del mini reproductor. */
 @Composable
-private fun TarjetaDeBajada() {
+private fun LoQueSeGuarda() {
   val importador = LocalContext.current.contenedor.importador
   val bajada by importador.bajada.collectAsStateWithLifecycle()
   val pregunta by importador.pregunta.collectAsStateWithLifecycle()
   val fila by importador.fila.collectAsStateWithLifecycle()
   val bajandoId by importador.bajandoId.collectAsStateWithLifecycle()
-  val texto = MaterialTheme.colorScheme.inverseOnSurface
-  val acento = MaterialTheme.colorScheme.inversePrimary
   val b = bajada
-  if (b == null) {
-    pregunta?.let { TarjetaYaLaTienes(it, texto, acento) { bajar -> importador.responder(bajar) } }
-    return
-  }
-  Row(
-    Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-      .fillMaxWidth()
-      .background(MaterialTheme.colorScheme.inverseSurface, RoundedCornerShape(12.dp))
-      .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 12.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-      Text(b.texto, color = texto, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-      val despues = textoDespues(fila.filter { it.id != bajandoId }.map { it.titulo })
-      // Si pasa algo (la conexión lenta, el turno con YouTube), eso primero: la fila puede esperar.
-      Text(b.nota ?: despues ?: "Sigue aunque salgas de Tonada", color = texto.copy(alpha = 0.75f), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-      val f = b.fraccion
-      val pista = texto.copy(alpha = 0.15f)
-      if (f == null) {
-        LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 3.dp), color = acento, trackColor = pista)
-      } else {
-        LinearProgressIndicator(progress = { f }, Modifier.fillMaxWidth().padding(top = 3.dp), color = acento, trackColor = pista)
-      }
-    }
-    TextButton(onClick = { importador.cancelarBajada() }) { Text("Cancelar", color = acento, fontWeight = FontWeight.Bold) }
-  }
-}
-
-/**
- * Antes de bajar de YouTube una que ya estaba: cuál es, dónde está y desde cuándo, y la
- * pregunta. Se queda hasta que respondan o compartan otra.
- */
-@Composable
-private fun TarjetaYaLaTienes(p: Pregunta, texto: Color, acento: Color, responder: (Boolean) -> Unit) {
-  val c = p.cancion
-  Column(
-    Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-      .fillMaxWidth()
-      .background(MaterialTheme.colorScheme.inverseSurface, RoundedCornerShape(12.dp))
-      .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 2.dp)
-  ) {
-    Text(textoYaLaTienes(c.titulo), color = texto, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    Text(
-      detalleYaLaTienes(c.artista, c.carpeta, c.nombreArchivo, c.agregada),
-      Modifier.padding(top = 3.dp, end = 12.dp),
-      color = texto.copy(alpha = 0.75f),
-      fontSize = 13.sp,
-      maxLines = 2,
-      overflow = TextOverflow.Ellipsis,
-    )
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-      TextButton(onClick = { responder(false) }) { Text("No", color = acento, fontWeight = FontWeight.Bold) }
-      TextButton(onClick = { responder(true) }) { Text("Bajarla igual", color = acento, fontWeight = FontWeight.Bold) }
-    }
-  }
+  if (b != null) TarjetaDeBajada(b, fila.filter { it.id != bajandoId }.map { it.titulo }, "Sigue aunque salgas de Tonada") { importador.cancelarBajada() }
+  else pregunta?.let { p -> TarjetaYaLaTienes(p.cancion) { bajar -> importador.responder(bajar) } }
 }
 
 /** De dónde viene lo que suena, cuando llega compartido. */
@@ -618,7 +552,7 @@ private fun RecibirCompartido(
           // Sin nombre: la página lo saca de la lista.
           navegador.ir(Ruta.ListaDeInternet(enlaceDeLista(e.lista), "", null, if (esAlbumDeYouTube(e.lista)) "Álbum de YouTube" else "Lista de YouTube"))
         }
-        // El avance va en la tarjeta de arriba del reproductor (TarjetaDeBajada).
+        // El avance va en la tarjeta de arriba del reproductor (LoQueSeGuarda).
         is Evento.Bajando ->
           if (e.irAlInicio) {
             acciones.menu = null

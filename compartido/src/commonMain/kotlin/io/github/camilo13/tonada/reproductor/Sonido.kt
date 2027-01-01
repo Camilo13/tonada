@@ -7,8 +7,11 @@ import io.github.camilo13.tonada.youtube.Motivo
 sealed interface Aviso {
   data class Termino(val cual: Int) : Aviso
 
-  /** [motivo]: por qué no llegó, si venía de internet. null si el audio no sirve. */
-  data class NoSuena(val cual: Int, val motivo: Motivo? = null) : Aviso
+  /**
+   * [motivo]: por qué no llegó, si venía de internet. null si el audio no sirve. [texto]: qué
+   * decirle a la persona, si no es lo de siempre para ese motivo; las que siguen tampoco saldrían.
+   */
+  data class NoSuena(val cual: Int, val motivo: Motivo? = null, val texto: String? = null) : Aviso
 
   /** No hay por dónde sonar. [texto]: qué decirle a la persona. */
   data class SinParlantes(val texto: String) : Aviso

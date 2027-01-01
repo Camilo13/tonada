@@ -1,34 +1,20 @@
 package io.github.camilo13.tonada.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,56 +70,9 @@ import io.github.camilo13.tonada.youtube.EnInternet
 import io.github.camilo13.tonada.youtube.ListaCompartida
 import io.github.camilo13.tonada.youtube.ListaEnInternet
 import io.github.camilo13.tonada.youtube.MAXIMO_DE_LISTA
-import io.github.camilo13.tonada.youtube.Motivo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-/** Mientras se trae, o por qué no se pudo, con Reintentar. */
-fun LazyListScope.mientras(estado: Traido<*>, reintentar: () -> Unit, trayendo: String = "Trayendo de YouTube Music…", textoDeFalla: (Motivo) -> String = ::textoNoSeBusco) {
-  when (estado) {
-    Traido.Cargando -> item(key = "cargando") { Cargando(trayendo) }
-    is Traido.Fallo ->
-      item(key = "fallo") {
-        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp)) {
-          Text(if (estado.motivo == Motivo.SIN_INTERNET) "Sin internet. Cuando vuelva, se trae solo." else textoDeFalla(estado.motivo), color = MaterialTheme.colorScheme.onSurfaceVariant)
-          if (estado.motivo != Motivo.SIN_INTERNET) TextButton(onClick = reintentar) { Text("Reintentar") }
-        }
-      }
-    is Traido.Listo<*> -> Unit
-  }
-}
-
-/** Arriba de una página de internet: la carátula, qué es, el nombre, de dónde sale y los botones. */
-@Composable
-private fun CabeceraEnInternet(tipo: String, titulo: String, sub: String?, arte: @Composable (Modifier) -> Unit, botones: @Composable () -> Unit) {
-  Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-    arte(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 230.dp).fillMaxWidth(0.6f).aspectRatio(1f))
-    Spacer(Modifier.height(20.dp))
-    Text(tipo, style = MaterialTheme.typography.labelLarge, color = colorAcentoTexto, fontWeight = FontWeight.Bold)
-    Text(titulo, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 32.sp)
-    if (sub != null) Text(sub, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
-    FlowRow(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { botones() }
-  }
-}
-
-@Composable
-private fun BotonEscuchar(texto: String, habilitado: Boolean = true, alTocar: () -> Unit) {
-  Button(onClick = alTocar, enabled = habilitado, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) {
-    Icon(Iconos.play, null, Modifier.size(18.dp))
-    Spacer(Modifier.width(6.dp))
-    Text(texto)
-  }
-}
-
-@Composable
-private fun BotonAlAzar(texto: String = "Al azar", habilitado: Boolean = true, alTocar: () -> Unit) {
-  FilledTonalButton(onClick = alTocar, enabled = habilitado) {
-    Icon(Iconos.aleatorio, null, Modifier.size(18.dp))
-    Spacer(Modifier.width(6.dp))
-    Text(texto)
-  }
-}
 
 @Composable
 private fun BotonGuardarLasQueFaltan(filas: List<FilaDeInternet>) {
@@ -441,15 +380,6 @@ fun PantallaListaDeInternet(vista: Vista, ruta: Ruta.ListaDeInternet, margen: Pa
   }
 }
 
-@Composable
-private fun BotonLasQueNoTengo(faltan: Int, habilitado: Boolean = true, alTocar: () -> Unit) {
-  TextButton(enabled = habilitado, onClick = alTocar) {
-    Icon(Iconos.descargar, null, Modifier.size(18.dp))
-    Spacer(Modifier.width(6.dp))
-    Text(if (faltan == 1) "La que no tengo" else "Las $faltan que no tengo")
-  }
-}
-
 /**
  * «Las que no tengo» de una lista que trajeron (de Spotify o de YouTube): van a la fila en su orden
  * y quedan en una lista de Tonada con su nombre (la misma, si ya hay una que se llama así). Las que
@@ -532,19 +462,12 @@ fun PantallaDeSpotify(vista: Vista, ruta: Ruta.DeSpotify, margen: PaddingValues)
         val video = cancionDeSpotify(f.cancion.id)?.let { encontradas[it] }
         val suena = estado.idActual
         val estaSonando = suena != null && (suena == f.tuya?.id || suena == f.otra?.id || (video != null && suena == idEnLinea(video)))
-        FilaEnInternet(f, estaSonando, { bajada?.fraccion }, { sonar.sonarDeSpotify(conLasTuyas(), i, origen, buscar) }) {
+        FilaEnInternet(f, estaSonando, { bajada?.fraccion }, { sonar.sonarDeSpotify(conLasTuyas(), i, origen, buscar) }, {
           // Las de Spotify se guardan con su nombre y su artista de Spotify.
           if (f.estado == EstadoEnInternet.PARA_GUARDAR) porId[f.cancion.id]?.let { importador.guardarDeSpotify(listOf(it)) } else alBotonDeInternet(importador, f)
-        }
+        }, portada = { CaratulaDeInternet(f.cancion, it) })
       }
       if (d != null && enlace.tipo == TipoDeSpotify.LISTA) item(key = "megusta") { Nota(COMO_TRAER_ME_GUSTA) }
     }
   }
-}
-
-
-/** Un texto chico debajo, como las notas de Ajustes. */
-@Composable
-private fun Nota(texto: String) {
-  Text(texto, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
 }

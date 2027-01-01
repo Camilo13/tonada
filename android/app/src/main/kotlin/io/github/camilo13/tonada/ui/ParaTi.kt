@@ -154,7 +154,7 @@ fun rememberSonarEnLinea(red: Red): SonarEnLinea {
     s.red = red
     s.ajustes = ajustes
   }
-  s.pendiente?.let { p -> AvisoDeDatos(alEscuchar = { s.escuchar(p) }, soloConWifi = s::soloConWifi, cerrar = { s.pendiente = null }) }
+  s.pendiente?.let { p -> AvisoDeDatos("en el celular", alEscuchar = { s.escuchar(p) }, soloConWifi = s::soloConWifi, cerrar = { s.pendiente = null }) }
   return s
 }
 
@@ -207,7 +207,7 @@ fun guardarLasQueFaltan(importador: Importador, acciones: Acciones, filas: List<
 fun LazyListScope.filasDeInternet(llave: String, filas: List<FilaDeInternet>, suena: String?, fraccion: () -> Float?, alTocar: (Int) -> Unit, alBoton: (FilaDeInternet) -> Unit) {
   itemsIndexed(filas, key = { _, f -> "$llave:" + f.cancion.id }) { i, f ->
     val estaSonando = suena != null && (suena == idEnLinea(f.cancion.id) || suena == f.tuya?.id || suena == f.otra?.id)
-    FilaEnInternet(f, estaSonando, fraccion, { alTocar(i) }, { alBoton(f) })
+    FilaEnInternet(f, estaSonando, fraccion, { alTocar(i) }, { alBoton(f) }) { CaratulaDeInternet(f.cancion, it) }
   }
 }
 

@@ -26,8 +26,7 @@ class InternetDeJava(private val esperaMs: Int = 30_000) : Internet {
         conexion.requestMethod = pedido.metodo
         conexion.connectTimeout = esperaMs
         conexion.readTimeout = esperaMs
-        // Al subir, Google contesta 308 para decir «sigue»: no es ir a otra dirección.
-        conexion.instanceFollowRedirects = pedido.metodo == "GET"
+        conexion.instanceFollowRedirects = pedido.seguir
         pedido.cabeceras.forEach(conexion::setRequestProperty)
         pedido.cuerpo?.let { c ->
           conexion.doOutput = true
