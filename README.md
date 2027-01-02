@@ -39,7 +39,7 @@ te ayuda a encontrar y guardar más. Sin cuenta, ninguna canción tuya sale del 
 - **Modo sol** (colores claros de alto contraste para el aire libre), letra más grande y el
   color que quieras: azul, naranja, verde, morado, rosa o turquesa.
 
-Lo de cada una de las otras está en [pc/LEEME.md](pc/LEEME.md) y en [iphone/LEEME.md](iphone/LEEME.md). Con
+Las otras hacen casi lo mismo. Lo de cada una está en [pc/LEEME.md](pc/LEEME.md) y en [iphone/LEEME.md](iphone/LEEME.md). Con
 tu cuenta de Google la música es la misma en todos los aparatos y queda en tu propio Drive:
 [CUENTA.md](CUENTA.md) explica cómo, y [la página de privacidad](https://camilo13.github.io/tonada/privacidad.html),
 qué hace Tonada con tus datos.

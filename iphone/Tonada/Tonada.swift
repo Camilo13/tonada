@@ -1,7 +1,7 @@
 import TonadaKit
 import UIKit
 
-// Lo único en Swift: abrir la ventana. Todo lo demás está en Kotlin, en src/.
+// En Swift, solo abrir la ventana (y lo de «Compartir», en TonadaCompartir). Todo lo demás está en Kotlin, en src/.
 
 @main
 class Arranque: UIResponder, UIApplicationDelegate {}
