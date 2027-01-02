@@ -166,6 +166,15 @@ class EnLineaEnElSimuladorTest {
         encontrada = p.canciones.first().id
         "${p.canciones.size} canciones, la primera «${p.canciones.first().titulo}»"
       }
+      contar("mezclas y Explorar") {
+        runBlocking(Dispatchers.Default) {
+          val mezcla = youtube.mezcla(encontrada!!)
+          val artistas = youtube.artistas("los kjarkas")
+          val albumes = youtube.albumes("los kjarkas")
+          val listas = youtube.listasDeLaGente("cumbia")
+          "mezcla de ${mezcla.size}; ${artistas.size} artistas, el primero con ${artistas.first().oyentes} oyentes; ${albumes.size} álbumes, «${albumes.first().nombre}» de ${youtube.deLista(albumes.first().url).size}; ${listas.size} listas"
+        }
+      }
       // A las máquinas de GitHub YouTube les suelta la primera; con casi todas las demás pide comprobar que no son
       // un robot, y ahí empieza la pausa: va de última.
       for (id in listOfNotNull("dQw4w9WgXcQ", encontrada)) {

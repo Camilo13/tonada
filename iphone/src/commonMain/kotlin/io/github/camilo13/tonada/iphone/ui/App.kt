@@ -88,6 +88,7 @@ private fun Pantalla(tonada: TonadaIphone, vista: Vista?, apariencia: Apariencia
       }
     }
   }
+  LaunchedEffect(tonada) { tonada.enlaces.collect(acciones::abrirEnlace) }
   LaunchedEffect(tonada) { acciones.mirarLaRed() }
   AvisarDatosAlSeguir(acciones, e, c)
   CompositionLocalProvider(LocalAcciones provides acciones, LocalCaratulas provides caratulas, LocalSuena provides suena) {

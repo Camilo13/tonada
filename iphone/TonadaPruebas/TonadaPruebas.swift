@@ -11,7 +11,7 @@ final class TonadaPruebas: XCTestCase {
   }
 
   func testSigueConLaOtraAunqueLaAppEsteEscondida() {
-    XCTAssert(ver("Agregadas hace poco").waitForExistence(timeout: 60))
+    XCTAssert(ver("Ajustes").waitForExistence(timeout: 60))
     foto("1-inicio")
     ver("Biblioteca").tap()
     ver("Canciones").tap()
@@ -39,11 +39,11 @@ final class TonadaPruebas: XCTestCase {
   }
 
   func testUnOpusElReproductorGrandeYLosAjustes() {
-    XCTAssert(ver("Agregadas hace poco").waitForExistence(timeout: 60))
-    ver("Canción").tap()
-    XCTAssertFalse(ver("«Canción» no se puede reproducir.").waitForExistence(timeout: 1.5), "El .opus no suena")
+    XCTAssert(ver("Ajustes").waitForExistence(timeout: 60))
     ver("Biblioteca").tap()
     ver("Canciones").tap()
+    ver("Canción").tap()
+    XCTAssertFalse(ver("«Canción» no se puede reproducir.").waitForExistence(timeout: 1.5), "El .opus no suena")
     ver("Lloró mi corazón").tap()
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.835)).tap()
     XCTAssert(ver("Cerrar el reproductor").waitForExistence(timeout: 5))
@@ -53,6 +53,47 @@ final class TonadaPruebas: XCTestCase {
     ver("Ajustes").tap()
     XCTAssert(ver("Tu cuenta").waitForExistence(timeout: 5))
     foto("7-ajustes")
+  }
+
+  /// Una página de YouTube en Safari, «Compartir» y Tonada: se abre con el enlace en Buscar.
+  func testCompartirDesdeSafari() throws {
+    guard #available(iOS 16.4, *) else { throw XCTSkip("Este iPhone no deja abrirle una página a Safari") }
+    let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+    safari.open(URL(string: "https://www.youtube.com/watch?v=dQw4w9WgXcQ")!)
+    sleep(8)
+    foto("20-safari")
+    let compartir = safari.buttons.matching(NSPredicate(format: "identifier == 'ShareButton' OR label IN %@", ["Share", "Compartir"])).firstMatch
+    if !compartir.exists {
+      // Desde iOS 26 está en el menú de los tres puntos.
+      safari.buttons.matching(NSPredicate(format: "identifier CONTAINS 'More' OR label IN %@", ["More", "Más"])).firstMatch.tap()
+      sleep(1)
+    }
+    XCTAssert(compartir.waitForExistence(timeout: 5), safari.debugDescription)
+    compartir.tap()
+    let tonada = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Tonada'")).firstMatch
+    XCTAssert(tonada.waitForExistence(timeout: 10), safari.debugDescription)
+    foto("21-compartir")
+    tonada.tap()
+    XCTAssert(app.wait(for: .runningForeground, timeout: 15), "No abrió Tonada: \(safari.debugDescription)")
+    XCTAssert(ver("Video de YouTube").waitForExistence(timeout: 10), "No abrió el enlace")
+    sleep(2)
+    foto("22-llego-a-tonada")
+  }
+
+  /// Las mezclas y Explorar con YouTube de verdad. A las máquinas de GitHub no siempre les contesta: solo si se pide.
+  func testElInicioConInternet() throws {
+    try XCTSkipUnless(ProcessInfo.processInfo.environment["TONADA_EN_VIVO"] == "1")
+    XCTAssert(ver("Tus mezclas").waitForExistence(timeout: 90), "No armó las mezclas")
+    sleep(5)
+    foto("23-mezclas")
+    for _ in 1...4 { app.swipeUp() }
+    sleep(3)
+    foto("24-explorar")
+    XCTAssert(ver("Cumbia").exists)
+    ver("Cumbia").tap()
+    XCTAssert(ver("Listas de la gente").waitForExistence(timeout: 30), "No abrió Cumbia")
+    sleep(4)
+    foto("25-cumbia")
   }
 
   /// Con una clave inventada Google no deja entrar, pero se ve que abre su página y que uno se puede arrepentir.

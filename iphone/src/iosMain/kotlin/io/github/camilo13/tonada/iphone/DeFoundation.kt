@@ -17,6 +17,8 @@ import okio.Path.Companion.toPath
 import platform.Foundation.NSData
 import platform.Foundation.NSError
 import platform.Foundation.NSURL
+import platform.Foundation.NSURLComponents
+import platform.Foundation.NSURLQueryItem
 import platform.Foundation.dataWithBytes
 
 // Pasar de lo de Apple a lo de Kotlin, y al revés.
@@ -32,6 +34,10 @@ internal val Path.url: NSURL
 
 internal val NSURL.ruta: Path?
   get() = path?.toPath()
+
+/** Lo que trae `tonada://enlace?texto=…`. */
+internal fun NSURL.textoCompartido(): String? =
+  NSURLComponents.componentsWithURL(this, resolvingAgainstBaseURL = false)?.queryItems?.filterIsInstance<NSURLQueryItem>()?.firstOrNull { it.name == "texto" }?.value
 
 /** Lo de Apple que avisa el error por un hueco: aquí, `IOException`. */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)

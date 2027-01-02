@@ -21,12 +21,14 @@ import io.github.camilo13.tonada.reglas.EnFila
 import io.github.camilo13.tonada.reglas.EstadoEnInternet
 import io.github.camilo13.tonada.reglas.Modo
 import io.github.camilo13.tonada.reglas.NO_SE_PUDO_ELIMINAR
+import io.github.camilo13.tonada.reglas.NO_ES_UN_ENLACE
 import io.github.camilo13.tonada.reglas.NO_SE_PUDO_RECUPERAR
 import io.github.camilo13.tonada.reglas.TEXTO_SOLO_CON_WIFI
 import io.github.camilo13.tonada.reglas.VIDEO_QUE_NO_SE_PUEDE
 import io.github.camilo13.tonada.reglas.alEscucharEnLinea
 import io.github.camilo13.tonada.reglas.avisoAgregadas
 import io.github.camilo13.tonada.reglas.laTienes
+import io.github.camilo13.tonada.reglas.loQueTraeElEnlace
 import io.github.camilo13.tonada.reglas.nombreDeVideo
 import io.github.camilo13.tonada.reglas.plural
 import io.github.camilo13.tonada.reglas.textoEliminada
@@ -228,6 +230,16 @@ class Acciones(val tonada: TonadaIphone, private val alcance: CoroutineScope) {
 
   /** Lo escrito en Buscar y lo que se encontró en internet. Viven aquí para que al volver a Buscar sigan ahí. */
   var busqueda by mutableStateOf("")
+
+  /** Lo que mandó otra app con «Compartir» se abre en Buscar, como si se hubiera pegado. No suena sola. */
+  fun abrirEnlace(texto: String) {
+    if (loQueTraeElEnlace(texto) == null) return decir(NO_ES_UN_ENLACE, 5_000)
+    capa = null
+    reproductorAbierto = false
+    nav.abrir(Pestana.BUSCAR)
+    busqueda = texto
+  }
+
   val enLinea = BusquedaEnLinea(tonada.youtube, alcance) { tonada.apple.red() != Red.NINGUNA }
   var tipoDeBusqueda by mutableStateOf(TipoDeBusqueda.CANCIONES)
 

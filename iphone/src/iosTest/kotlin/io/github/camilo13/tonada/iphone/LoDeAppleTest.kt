@@ -57,6 +57,7 @@ import okio.FileSystem
 import okio.IOException
 import okio.buffer
 import okio.use
+import platform.Foundation.NSURL
 import platform.posix.AF_INET
 import platform.posix.SOCK_STREAM
 import platform.posix.close
@@ -73,6 +74,14 @@ class LoDeAppleTest {
   private val raiz = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tonada-${Random.nextLong()}"
 
   @AfterTest fun borrar() = disco.deleteRecursively(raiz)
+
+  @Test
+  fun elEnlaceQueMandaCompartir() {
+    fun texto(direccion: String) = NSURL(string = direccion).textoCompartido()
+    assertEquals("Mira: https://youtu.be/O3sIuatzXC4?si=a&t=1 ñ+", texto("tonada://enlace?texto=Mira:%20https://youtu.be/O3sIuatzXC4?si%3Da%26t%3D1%20%C3%B1+"))
+    assertEquals("", texto("tonada://enlace?texto="))
+    assertNull(texto("tonada://enlace"))
+  }
 
   @Test
   fun leeLasEtiquetas() {

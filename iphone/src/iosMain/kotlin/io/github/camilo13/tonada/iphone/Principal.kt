@@ -106,8 +106,9 @@ object Principal {
     }
   }
 
-  /** Otra app mandó un audio con «Abrir en» o «Compartir». */
+  /** Otra app mandó un audio con «Abrir en» o «Compartir», o un enlace con «Compartir» (lo pasa TonadaCompartir). */
   fun llego(url: NSURL) {
+    if (url.scheme?.lowercase() == "tonada") return url.textoCompartido()?.let(tonada::llegoUnEnlace) ?: Unit
     val ruta = url.ruta ?: return
     if (ruta.toString().startsWith(lugares.musica.toString())) return tonada.llegaron(listOf(ruta))
     // Es de otra app y nos la prestan: se copia, y el iPhone la trae de iCloud si no estaba.

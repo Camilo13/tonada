@@ -166,6 +166,15 @@ class TonadaIphone(val apple: DeApple, private val alcance: CoroutineScope) {
   /** Espera a que la pantalla esté para decirlo. */
   val avisos = _avisos.receiveAsFlow()
 
+  private val _enlaces = Channel<String>(Channel.CONFLATED)
+
+  /** Lo que otra app mandó con «Compartir»; si fueron varios, el último. También espera a la pantalla. */
+  val enlaces = _enlaces.receiveAsFlow()
+
+  fun llegoUnEnlace(texto: String) {
+    _enlaces.trySend(texto)
+  }
+
   /** Se llama una vez, al abrir la app. */
   @OptIn(FlowPreview::class)
   fun empezar() {
