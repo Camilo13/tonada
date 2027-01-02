@@ -8,7 +8,6 @@ import io.github.camilo13.tonada.pc.TonadaPc
 import io.github.camilo13.tonada.ui.TemaTonada
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlin.coroutines.ContinuationInterceptor
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.createDirectories
 import kotlin.io.path.deleteRecursively
@@ -18,6 +17,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.Image
+import org.jetbrains.skiko.MainUIDispatcher
 
 /**
  * Dibuja cada página de la ventana, sin abrir ninguna, y deja la foto en pc/build/capturas para
@@ -49,9 +49,12 @@ abstract class ConFotos {
     }
   }
 
-  /** Todo en un solo hilo, como en la ventana de verdad: Compose no se puede tocar desde varios. */
-  protected fun dibujar(ancho: Int, alto: Int, contenido: @Composable () -> Unit, usar: suspend (ImageComposeScene) -> Unit) = runBlocking {
-    val escena = ImageComposeScene(ancho, alto, Density(1f), checkNotNull(coroutineContext[ContinuationInterceptor]), contenido)
+  /**
+   * En el hilo de la ventana, como en la app de verdad: Compose no se puede tocar desde varios, y lo que deja para un
+   * momento después lo hace ahí.
+   */
+  protected fun dibujar(ancho: Int, alto: Int, contenido: @Composable () -> Unit, usar: suspend (ImageComposeScene) -> Unit) = runBlocking(MainUIDispatcher) {
+    val escena = ImageComposeScene(ancho, alto, Density(1f), MainUIDispatcher, contenido)
     val dibujada = runCatching { usar(escena) }
     // Si algo ya falló, cerrar suele fallar también: que no tape lo primero.
     val alCerrar = runCatching { escena.close() }
