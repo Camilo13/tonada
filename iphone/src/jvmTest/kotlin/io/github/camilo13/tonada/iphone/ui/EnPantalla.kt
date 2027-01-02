@@ -2,7 +2,11 @@ package io.github.camilo13.tonada.iphone.ui
 
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import io.github.camilo13.tonada.cuenta.google.ClaveDeGoogle
 import io.github.camilo13.tonada.iphone.IphoneDeMentira
@@ -87,6 +91,10 @@ abstract class EnPantalla {
     sendPointerEvent(PointerEventType.Release, donde)
     pasar()
   }
+
+  /** Dónde quedó lo que se llama así. Con otra letra en el sistema, como en GitHub, los textos ocupan distinto. */
+  protected fun ImageComposeScene.donde(nombre: String): Rect =
+    semanticsOwners.flatMap { it.getAllSemanticsNodes(mergingEnabled = false) }.first { nombre in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }.boundsInRoot
 
   protected suspend fun ImageComposeScene.hasta(que: String, condicion: () -> Boolean) {
     withTimeoutOrNull(10_000) { while (!condicion()) pasar(1) } ?: throw AssertionError("No pasó: $que")
