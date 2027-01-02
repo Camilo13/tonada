@@ -22,6 +22,7 @@ Es solo esta vez: la 3.2 ya quedó arreglada. Si la instalaste sin guardar nada 
 - **iPhone, el Inicio:** arma *Tus mezclas* con lo que más escuchas, te muestra canciones que no tienes y trae *Explorar*, con géneros, momentos, artistas y *Sorpréndeme*. Si no lo quieres, se apaga en Ajustes.
 - **iPhone, «Compartir»:** desde YouTube, Spotify o Safari, toca «Compartir» y elige Tonada: el enlace se abre en *Buscar*, para oírlo o guardarlo.
 - **Android, Linux y Windows:** si YouTube pide una pausa porque recibió muchos pedidos, Tonada te lo dice y espera. La 3.1 no lo reconocía: decía que la canción no se podía reproducir y saltaba de una en otra.
+- **Android, Linux y Windows:** en el Inicio a veces faltaba una mezcla, porque YouTube no la mandaba a la primera. Ahora Tonada se la pide otra vez.
 - **En todas:** de los artistas ahora dice «oyentes» y no «suscriptores», que es lo que YouTube Music cuenta en la mayoría.
 
 ### Cómo se instala
