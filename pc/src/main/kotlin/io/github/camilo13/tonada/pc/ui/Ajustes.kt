@@ -41,9 +41,9 @@ import io.github.camilo13.tonada.datos.Apariencia
 import io.github.camilo13.tonada.datos.Vista
 import io.github.camilo13.tonada.pc.VERSION
 import io.github.camilo13.tonada.reglas.Acento
-import io.github.camilo13.tonada.reglas.TamanoLetra
 import io.github.camilo13.tonada.reglas.Tema
 import io.github.camilo13.tonada.reglas.formatoTamano
+import io.github.camilo13.tonada.ui.LineaDeLetra
 import io.github.camilo13.tonada.ui.LocalTemaClaro
 import io.github.camilo13.tonada.ui.PanelDeCuenta
 import java.io.File
@@ -96,9 +96,7 @@ fun Ajustes(a: Apariencia, vista: Vista) {
       }
     }
     Parte("Tamaño de la letra") {
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (l in TamanoLetra.entries) FilterChip(a.letra == l, { alcance.launch { p.ponerLetra(l) } }, { Text(l.nombre) })
-      }
+      LineaDeLetra(a.letra, Modifier.widthIn(max = 420.dp)) { l -> alcance.launch { p.ponerLetra(l) } }
     }
     Parte("El teclado") {
       Text("Espacio: oír o pausar. Ctrl y las flechas ← →: anterior y siguiente. Ctrl y ↑ ↓: el volumen. Alt y ←: la página de antes.")

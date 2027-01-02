@@ -157,7 +157,7 @@ fun OpcionesAcento(elegido: Acento, alElegir: (Acento) -> Unit) {
  * y sus nombres van con la letra del celular, para que no crezcan ni se achiquen al usarla.
  */
 @Composable
-fun LineaDeLetra(elegido: TamanoLetra, alElegir: (TamanoLetra) -> Unit) {
+fun LineaDeLetra(elegido: TamanoLetra, modifier: Modifier = Modifier.padding(horizontal = 16.dp), alElegir: (TamanoLetra) -> Unit) {
   val celular = LocalDensidadDelCelular.current ?: LocalDensity.current
   val tamanos = TamanoLetra.entries
   val ultimo = tamanos.lastIndex
@@ -170,7 +170,7 @@ fun LineaDeLetra(elegido: TamanoLetra, alElegir: (TamanoLetra) -> Unit) {
   val apagado = if (LocalTemaClaro.current) Color.Black.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.18f)
   val fondo = MaterialTheme.colorScheme.background
   CompositionLocalProvider(LocalDensity provides celular) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    Column(modifier.fillMaxWidth()) {
       Slider(
         state = barra,
         onValueChange = { v ->

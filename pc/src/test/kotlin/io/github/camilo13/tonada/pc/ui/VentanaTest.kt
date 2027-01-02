@@ -7,7 +7,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerButton
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.dp
 import io.github.camilo13.tonada.cuenta.Aviso
 import io.github.camilo13.tonada.cuenta.Balance
@@ -31,6 +38,7 @@ import io.github.camilo13.tonada.reglas.TamanoLetra
 import io.github.camilo13.tonada.reglas.Tema
 import io.github.camilo13.tonada.reglas.VersionNueva
 import io.github.camilo13.tonada.ui.AccionesDeCuenta
+import io.github.camilo13.tonada.ui.LineaDeLetra
 import io.github.camilo13.tonada.ui.PanelDeCuenta
 import io.github.camilo13.tonada.ui.TemaTonada
 import java.nio.file.Path
@@ -39,6 +47,7 @@ import kotlin.io.path.createDirectories
 import kotlin.io.path.fileSize
 import kotlin.io.path.writeBytes
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -73,6 +82,8 @@ class VentanaTest : ConFotos() {
       foto(t, "4-album", Pagina.Album(vista.albumes.first().nombre))
       foto(t, "5-lista", Pagina.DeLista(vista.listas.first().lista.id))
       foto(t, "6-ajustes", Pagina.Ajustes)
+      foto(t, "6b-ajustes-completos", Pagina.Ajustes, alto = 1700)
+      foto(t, "6c-ajustes-letra-grande", Pagina.Ajustes, Apariencia(tema = Tema.SOL, letra = TamanoLetra.entries.last()), ancho = 760, alto = 1900)
       foto(t, "7-claro", Pagina.Canciones, Apariencia(tema = Tema.SOL))
       foto(t, "8-chica", Pagina.Inicio, ancho = 760, alto = 520)
       foto(t, "9-carpetas", Pagina.Carpetas)
@@ -92,6 +103,42 @@ class VentanaTest : ConFotos() {
       }
     } finally {
       runBlocking { t.terminar() }
+    }
+  }
+
+  /** La misma barrita del celular, con el ratón: la letra cambia al soltar, no mientras se arrastra. */
+  @Test
+  fun `el tamano de la letra se mueve con la bolita`() {
+    val elegidas = mutableListOf<TamanoLetra>()
+    var letra by mutableStateOf(TamanoLetra.MEDIANA)
+    val barrita: @Composable () -> Unit = {
+      TemaTonada(Apariencia(letra = letra)) {
+        LineaDeLetra(letra, Modifier.width(420.dp)) {
+          elegidas += it
+          letra = it
+        }
+      }
+    }
+    dibujar(420, 200, barrita) { escena ->
+      var reloj = 0L
+      suspend fun raton(que: PointerEventType, x: Float) {
+        escena.sendPointerEvent(que, Offset(x, 22f), type = PointerType.Mouse, button = PointerButton.Primary.takeIf { que != PointerEventType.Move })
+        repeat(4) {
+          reloj += 40_000_000L
+          escena.render(reloj)
+          delay(10)
+        }
+      }
+      raton(PointerEventType.Move, 210f)
+      raton(PointerEventType.Press, 210f)
+      for (x in 230..415 step 20) raton(PointerEventType.Move, x.toFloat())
+      assertEquals(emptyList(), elegidas)
+      raton(PointerEventType.Release, 415f)
+      assertEquals(listOf(TamanoLetra.entries.last()), elegidas)
+      // Y con un clic en la línea.
+      raton(PointerEventType.Press, 8f)
+      raton(PointerEventType.Release, 8f)
+      assertEquals(TamanoLetra.entries.first(), letra)
     }
   }
 
