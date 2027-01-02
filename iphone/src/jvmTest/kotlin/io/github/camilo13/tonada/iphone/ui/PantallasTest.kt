@@ -18,7 +18,6 @@ import io.github.camilo13.tonada.ui.EnLinea
 import io.github.camilo13.tonada.ui.FilaDeInternet
 import java.io.File
 import java.nio.file.Path
-import kotlin.coroutines.ContinuationInterceptor
 import kotlin.io.path.createDirectories
 import kotlin.io.path.writeBytes
 import kotlin.test.AfterTest
@@ -26,8 +25,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import org.jetbrains.skiko.MainUIDispatcher
 
 /**
  * Dibuja cada pantalla del iPhone, sin iPhone, y deja la foto en iphone/build/capturas para mirarla.
@@ -53,11 +54,14 @@ class PantallasTest {
     esperar("leer la carpeta") { i.canciones().size >= maxOf(suya.size, 6) }
   }
 
-  /** Todo en un solo hilo, como en el iPhone: Compose no se puede tocar desde varios. */
-  private fun dibujar(alEmpezar: Acciones.() -> Unit = {}, ancho: Int = 393, alto: Int = 852, usar: suspend ImageComposeScene.(Acciones) -> Unit) = runBlocking {
+  /**
+   * En el hilo de la ventana, como en la app de verdad: Compose no se puede tocar desde varios, y lo que deja para un
+   * momento después lo hace ahí.
+   */
+  private fun dibujar(alEmpezar: Acciones.() -> Unit = {}, ancho: Int = 393, alto: Int = 852, usar: suspend ImageComposeScene.(Acciones) -> Unit) = runBlocking(MainUIDispatcher) {
     lateinit var acciones: Acciones
     val escena =
-      ImageComposeScene(ancho * 2, alto * 2, Density(2f), checkNotNull(coroutineContext[ContinuationInterceptor])) {
+      ImageComposeScene(ancho * 2, alto * 2, Density(2f), MainUIDispatcher) {
         AppDeIphone(i.t, conEntrada = false) {
           acciones = this
           alEmpezar()
@@ -166,6 +170,24 @@ class PantallasTest {
       a.reproductorAbierto = false
       a.ir(Ruta.Ajustes)
       foto("23-pequena-ajustes")
+    }
+  }
+
+  @Test
+  fun `el tamano de la letra se mueve con la bolita`() {
+    conMusica()
+    dibujar(alto = 1500) { a ->
+      a.ir(Ruta.Ajustes)
+      foto("24-ajustes-completos")
+      // La bolita, del medio a la punta: la letra cambia al soltar.
+      sendPointerEvent(PointerEventType.Press, Offset(196f, 780f) * 2f)
+      for (x in 210..364 step 14) {
+        sendPointerEvent(PointerEventType.Move, Offset(x.toFloat(), 780f) * 2f)
+        pasar(1)
+      }
+      assertEquals(TamanoLetra.MEDIANA, i.t.preferencias.apariencia.first().letra)
+      sendPointerEvent(PointerEventType.Release, Offset(364f, 780f) * 2f)
+      withTimeoutOrNull(5_000) { while (i.t.preferencias.apariencia.first().letra != TamanoLetra.entries.last()) pasar(1) } ?: throw AssertionError("No cambió la letra")
     }
   }
 

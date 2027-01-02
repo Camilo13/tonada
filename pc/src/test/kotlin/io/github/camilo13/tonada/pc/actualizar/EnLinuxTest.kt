@@ -56,7 +56,8 @@ class EnLinuxTest {
     assertFalse(programas.resolve("applications/tonada.desktop").exists(), "No esperó a que se cerrara")
     p.destroy()
     p.waitFor()
-    esperar("que se instale") { !archivo.exists() }
+    // instalar.sh le pregunta al escritorio, uno por uno, con qué abre cada tipo de audio: en KDE son unos 6 segundos.
+    esperar("que se instale", hastaMs = 40_000) { !archivo.exists() }
   }
 
   @Test
