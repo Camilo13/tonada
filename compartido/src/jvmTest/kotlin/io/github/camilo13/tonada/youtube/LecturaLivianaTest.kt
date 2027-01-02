@@ -70,16 +70,17 @@ class LecturaLivianaTest {
 
   @Test
   fun `el robot es el robot`() {
-    val e =
-      assertThrows(NoSePudo::class.java) {
-        videoDeVisionOs(id, respuesta(estado = """{"status": "LOGIN_REQUIRED", "reason": "Sign in to confirm you're not a bot"}"""), "C")
-      }
-    assertEquals(Motivo.ROBOT, e.motivo)
+    // La primera es la que de verdad llega: se pregunta en español.
+    for (razon in listOf("Accede para confirmar que no eres un bot", "Sign in to confirm you're not a bot")) {
+      val r = respuesta(estado = """{"status": "LOGIN_REQUIRED", "reason": "$razon"}""")
+      assertEquals(Motivo.ROBOT, assertThrows(NoSePudo::class.java) { videoDeVisionOs(id, r, "C") }.motivo)
+      assertEquals(Motivo.ROBOT, assertThrows(NoSePudo::class.java) { videoEnHls(id, r) }.motivo)
+    }
   }
 
   @Test
   fun `un video privado o con edad no se puede`() {
-    val e = assertThrows(NoSePudo::class.java) { videoDeVisionOs(id, respuesta(estado = """{"status": "LOGIN_REQUIRED", "reason": "This video is private"}"""), "C") }
+    val e = assertThrows(NoSePudo::class.java) { videoDeVisionOs(id, respuesta(estado = """{"status": "LOGIN_REQUIRED", "reason": "Este video es privado"}"""), "C") }
     assertEquals(Motivo.NO_SE_PUEDE, e.motivo)
     val f = assertThrows(NoSePudo::class.java) { videoDeVisionOs(id, respuesta(estado = """{"status": "UNPLAYABLE", "reason": "Video unavailable"}"""), "C") }
     assertEquals(Motivo.NO_SE_PUEDE, f.motivo)

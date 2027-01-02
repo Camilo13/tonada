@@ -79,12 +79,17 @@ private fun mejorPista(respuesta: JsonElement, cpn: String): Pista {
 }
 
 /**
- * Como hace NewPipe: «a bot» es el robot; cualquier otro estado que no sea OK es un video que no
- * se puede (privado, con edad, de pago, de otro país).
+ * YouTube pide comprobar que no es un robot. Lo dice en el idioma en que se le pregunta: «Accede para
+ * confirmar que no eres un bot», o «Sign in to confirm you're not a bot».
  */
+private fun pideComprobar(razon: String?): Boolean = razon != null && BOT.containsMatchIn(razon)
+
+private val BOT = Regex("\\bbot\\b", RegexOption.IGNORE_CASE)
+
+/** Cualquier otro estado que no sea OK es un video que no se puede (privado, con edad, de pago, de otro país). */
 private fun revisarEstado(estado: String?, razon: String?) {
   if (estado == null || estado.equals("ok", ignoreCase = true)) return
-  if (estado.equals("login_required", ignoreCase = true) && razon?.contains("a bot") == true) throw NoSePudo(Motivo.ROBOT)
+  if (estado.equals("login_required", ignoreCase = true) && pideComprobar(razon)) throw NoSePudo(Motivo.ROBOT)
   throw NoSePudo(Motivo.NO_SE_PUEDE)
 }
 
