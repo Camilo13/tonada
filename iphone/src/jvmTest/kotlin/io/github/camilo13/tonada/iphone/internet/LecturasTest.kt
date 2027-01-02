@@ -54,7 +54,7 @@ class LecturasTest {
 
   @Test
   fun `si YouTube pide comprobar empieza la pausa, y dura aunque se cierre`() = runTest {
-    internet.estado = """{"status":"LOGIN_REQUIRED","reason":"Sign in to confirm you're not a bot"}"""
+    internet.estado = """{"status":"LOGIN_REQUIRED","reason":"Accede para confirmar que no eres un bot"}"""
     val l = lecturas()
     assertNull(l.pausaHasta())
     assertEquals(Motivo.ROBOT, assertFailsWith<NoSePudo> { l.video(id(1), Prioridad.ESCUCHAR) }.motivo)
