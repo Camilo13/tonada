@@ -83,13 +83,14 @@ final class TonadaPruebas: XCTestCase {
   /// Las mezclas y Explorar con YouTube de verdad. A las máquinas de GitHub no siempre les contesta: solo si se pide.
   func testElInicioConInternet() throws {
     try XCTSkipUnless(ProcessInfo.processInfo.environment["TONADA_EN_VIVO"] == "1")
-    XCTAssert(ver("Tus mezclas").waitForExistence(timeout: 90), "No armó las mezclas")
+    let hay = ver("Tus mezclas").waitForExistence(timeout: 60)
     sleep(5)
     foto("23-mezclas")
-    for _ in 1...4 { app.swipeUp() }
+    XCTAssert(hay, "No armó las mezclas")
+    for _ in 1...8 where !ver("Cumbia").exists { app.swipeUp() }
+    app.swipeUp()
     sleep(3)
     foto("24-explorar")
-    XCTAssert(ver("Cumbia").exists)
     ver("Cumbia").tap()
     XCTAssert(ver("Listas de la gente").waitForExistence(timeout: 30), "No abrió Cumbia")
     sleep(4)

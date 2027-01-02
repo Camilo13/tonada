@@ -92,7 +92,8 @@ jobs:
           tonos=pc/src/test/resources/sonidos
           python3 - "$musica" <<'FIN'
           import math, struct, sys, wave
-          for nombre, segundos in {"Los Kjarkas - Llorando se fue": 12, "Pastor López - Lloró mi corazón": 60}.items():
+          # La última dura lo que la de verdad: así Tonada la encuentra en YouTube Music y arma su mezcla.
+          for nombre, segundos in {"Los Kjarkas - Llorando se fue": 12, "Pastor López - Lloró mi corazón": 60, "Los Kjarkas - Tiempo al tiempo": 269}.items():
               with wave.open(f"{sys.argv[1]}/{nombre}.wav", "wb") as w:
                   w.setparams((1, 2, 16000, 0, "NONE", ""))
                   w.writeframes(b"".join(struct.pack("<h", int(9000 * math.sin(i * 440 * math.tau / 16000))) for i in range(16000 * segundos)))
