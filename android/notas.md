@@ -16,6 +16,7 @@ Es solo esta vez: la 3.2 ya quedó arreglada. Si la instalaste sin guardar nada 
 ### Lo nuevo
 
 - **Linux y Windows:** cuando salga una versión nueva vas a ver un botón, «Actualizar», encima de Ajustes. La baja mientras la música sigue, comprueba que sea la que se publicó, la instala y vuelve a abrir Tonada. La 3.2 todavía hay que instalarla a mano, por última vez.
+- **Linux y Windows:** el tamaño de la letra se cambia con la misma barrita del celular, en Ajustes, y ves cómo queda antes de soltarla.
 - **iPhone, tu cuenta:** ya puedes entrar con Google, en Ajustes, y tener la misma música, los ♥ y las listas de tus otros aparatos.
 - **iPhone, lo de internet:** *Buscar* ya trae canciones y videos de YouTube, para oírlos antes y guardarlos con ⬇. Ahí también puedes pegar un enlace de YouTube o de Spotify: una canción, un álbum o una lista entera. Las mezclas del Inicio y *Explorar* todavía no están en el iPhone.
 - **Android, Linux y Windows:** si YouTube pide una pausa porque recibió muchos pedidos, Tonada te lo dice y espera. La 3.1 no lo reconocía: decía que la canción no se podía reproducir y saltaba de una en otra.
