@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
@@ -29,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,8 +42,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.camilo13.tonada.inicio.Explorar
 import io.github.camilo13.tonada.inicio.GENEROS
@@ -171,8 +176,17 @@ fun Baldosas(rincones: List<Rincon>, modifier: Modifier = Modifier, porFila: Int
 @Composable
 fun BaldosaGrande(r: Rincon, modifier: Modifier) {
   val fondo = girarTono(MaterialTheme.colorScheme.primary, giroDe(r), 0.25f)
-  Box(modifier.shadow(16.dp, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp)).background(fondo), contentAlignment = Alignment.BottomStart) {
-    Text(r.nombre, color = tintaSobre(fondo), fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, lineHeight = 28.sp, modifier = Modifier.padding(16.dp))
+  BoxWithConstraints(modifier.shadow(16.dp, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp)).background(fondo).padding(16.dp), contentAlignment = Alignment.BottomStart) {
+    val estilo = LocalTextStyle.current.merge(fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, lineHeight = 1.08.em)
+    val medidor = rememberTextMeasurer()
+    val cabe = constraints.maxWidth
+    // Más chica si la palabra más larga no cabe: si no, sale partida («Vallena-to»).
+    val tamano =
+      remember(r.nombre, cabe, estilo) {
+        val larga = r.nombre.split(' ').maxOf { medidor.measure(it, estilo, softWrap = false).size.width }
+        if (larga <= cabe) 26.sp else (25.5f * cabe / larga).sp
+      }
+    Text(r.nombre, color = tintaSobre(fondo), style = estilo, fontSize = tamano)
   }
 }
 

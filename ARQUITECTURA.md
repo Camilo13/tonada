@@ -54,14 +54,15 @@ paquete, y la app la sigue usando igual. Cada tanda es una rama hacia `develop`.
 2. **La biblioteca** y su base de datos, con la canción separada de su archivo. Hecho.
 3. **Lo de internet** (YouTube y Spotify), en `jvmComunMain`: usa Java, así que sirve igual en
    Android y en PC. Hecho: buscar, leer los enlaces, cuidarse de la comprobación de robot de YouTube
-   (`Guardia`), guardar (`DesdeYouTube`), y el Inicio con mezclas y Explorar. En el iPhone, que no tiene
-   Java, leer YouTube es aparte (`iphone/…/internet`); lo que no dependía de Java pasó a `commonMain`.
+   (`Guardia`) y guardar (`DesdeYouTube`). En el iPhone, que no tiene Java, leer YouTube es aparte
+   (`iphone/…/internet`). Lo que no depende de Java está en `commonMain`: armar las mezclas del Inicio y
+   Explorar es igual en los tres (`inicio/`), y cada lector de YouTube es un `Descubridor`.
 4. **Las pantallas**. Los colores, los íconos, el logo y las piezas (filas, tarjetas, botones, hojas) son
    compartidos. Con ellos el celular y el computador arman cada uno las suyas, porque se usan distinto;
    las del iPhone siguen a las de Android.
 
-La app de PC ya hace lo mismo que la de Android, y la cuenta con Google Drive está en los tres. Siguen
-las mezclas y Explorar en el iPhone, y el servidor propio.
+Las de PC y iPhone ya hacen lo mismo que la de Android, y la cuenta con Google Drive está en los tres. Sigue
+el servidor propio.
 
 ## Pruebas
 
