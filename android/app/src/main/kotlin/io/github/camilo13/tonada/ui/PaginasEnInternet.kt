@@ -1,6 +1,5 @@
 package io.github.camilo13.tonada.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +13,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,14 +20,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.camilo13.tonada.contenedor
 import io.github.camilo13.tonada.datos.Biblioteca
@@ -43,7 +37,7 @@ import io.github.camilo13.tonada.inicio.PaginaDeRincon
 import io.github.camilo13.tonada.inicio.Rincon
 import io.github.camilo13.tonada.inicio.cuantasDeCuantos
 import io.github.camilo13.tonada.inicio.esDe
-import io.github.camilo13.tonada.inicio.suscriptores
+import io.github.camilo13.tonada.inicio.oyentes
 import io.github.camilo13.tonada.inicio.tituloDeMezcla
 import io.github.camilo13.tonada.reglas.COMO_TRAER_ME_GUSTA
 import io.github.camilo13.tonada.reglas.EnlaceDeSpotify
@@ -164,11 +158,11 @@ fun PantallaRincon(vista: Vista, nombre: String, consulta: String, margen: Paddi
   var armando by remember { mutableStateOf(false) }
   val esGenero = GENEROS.any { it.nombre == nombre }
   Box(Modifier.fillMaxSize()) {
-    Degradado(nombre, color = girarTono(MaterialTheme.colorScheme.primary, 30f * maxOf(0, GENEROS.indexOfFirst { it.nombre == nombre })))
+    Degradado(nombre, color = girarTono(MaterialTheme.colorScheme.primary, giroDe(r)))
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = margen) {
       item(key = "atras") { Volver() }
       item(key = "cabecera") {
-        CabeceraEnInternet(if (esGenero) "Género" else "Momento", nombre, "De muchos artistas, de YouTube Music", { Baldosa(nombre, it) }) {
+        CabeceraEnInternet(if (esGenero) "Género" else "Momento", nombre, "De muchos artistas, de YouTube Music", { BaldosaGrande(r, it) }) {
           // La radio de una canción al azar del género: unas 25, de muchos artistas.
           BotonAlAzar(if (armando) "Armando la mezcla…" else "Mezcla al azar", habilitado = canciones.isNotEmpty() && !armando) {
             armando = true
@@ -208,22 +202,6 @@ fun PantallaRincon(vista: Vista, nombre: String, consulta: String, margen: Paddi
   }
 }
 
-/** La baldosa grande de un género o momento, del tono del color de la app. */
-@Composable
-private fun Baldosa(nombre: String, modifier: Modifier) {
-  val i = maxOf(0, GENEROS.indexOfFirst { it.nombre == nombre })
-  val fondo = girarTono(MaterialTheme.colorScheme.primary, 30f * i, 0.25f)
-  Box(
-    modifier
-      .shadow(16.dp, RoundedCornerShape(8.dp))
-      .clip(RoundedCornerShape(8.dp))
-      .background(fondo),
-    contentAlignment = Alignment.BottomStart,
-  ) {
-    Text(nombre, color = tintaSobre(fondo), fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, lineHeight = 28.sp, modifier = Modifier.padding(16.dp))
-  }
-}
-
 @Composable
 private fun TarjetaDeLista(l: ListaEnInternet, tipo: String) {
   val nav = LocalAcciones.current.navegador
@@ -256,7 +234,7 @@ fun PantallaArtistaDeInternet(vista: Vista, nombre: String, margen: PaddingValue
   var armando by remember { mutableStateOf(false) }
   val titulo = pagina?.artista?.nombre ?: nombre
   val sub =
-    listOfNotNull(pagina?.artista?.suscriptores?.let { "${suscriptores(it)} en YouTube" }, tuyo?.let { "tienes ${it.canciones.size}" })
+    listOfNotNull(pagina?.artista?.oyentes?.let { "${oyentes(it)} en YouTube" }, tuyo?.let { "tienes ${it.canciones.size}" })
       .joinToString(" · ")
       .ifEmpty { null }
   Box(Modifier.fillMaxSize()) {
@@ -296,7 +274,7 @@ fun PantallaArtistaDeInternet(vista: Vista, nombre: String, margen: PaddingValue
           item(key = "parecidos") {
             Seccion("Parecidos") {
               Carrusel(pagina.parecidos, { it.url }) { a ->
-                Tarjeta(a.nombre, a.suscriptores?.let(::suscriptores), { nav.ir(Ruta.ArtistaDeInternet(a.nombre)) }, redonda = true) { CaratulaDeArtista(a.nombre, a.imagen, it) }
+                Tarjeta(a.nombre, a.oyentes?.let(::oyentes), { nav.ir(Ruta.ArtistaDeInternet(a.nombre)) }, redonda = true) { CaratulaDeArtista(a.nombre, a.imagen, it) }
               }
             }
           }

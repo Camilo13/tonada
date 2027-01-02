@@ -40,6 +40,9 @@ class InternetDeMentira : Internet {
   @Volatile var demoraMs = 0L
   @Volatile var titulo = "Los Kjarkas - Llorando se fue (Video Oficial)"
   @Volatile var buscadas: String = muestra("canciones.json")
+
+  /** Si está, lo que sale al buscar en YouTube Music, por lo que se escribió. */
+  @Volatile var alBuscar: ((String) -> String)? = null
   val deSpotify = HashMap<String, String>()
 
   override suspend fun <T> pedir(pedido: Pedido, leer: suspend (Respuesta) -> T): T {
@@ -56,7 +59,12 @@ class InternetDeMentira : Internet {
     fun bien(t: String) = Triple(200, emptyMap<String, String>(), t.toByteArray().toByteString())
     val sigue = "LLAVE-DE-MAS" in cuerpo || "LLAVE-DE-MAS" in url
     return when {
-      "music.youtube.com/youtubei/v1/search" in url -> bien(if (sigue) """{"continuationContents":{"musicShelfContinuation":{"contents":[]}}}""" else buscadas)
+      "/next" in url -> bien(muestra("mezcla.json"))
+      // Cada filtro de YouTube Music se distingue por unas letras.
+      "music.youtube.com/youtubei/v1/search" in url && "AAGAAgASgAMAB" in cuerpo -> bien(muestra("artistas.json"))
+      "music.youtube.com/youtubei/v1/search" in url && "AAGAEgACgAMAB" in cuerpo -> bien(muestra("albumes.json"))
+      "music.youtube.com/youtubei/v1/search" in url && "AAGAAgACgBMAB" in cuerpo -> bien(muestra("de-la-gente.json"))
+      "music.youtube.com/youtubei/v1/search" in url -> bien(if (sigue) """{"continuationContents":{"musicShelfContinuation":{"contents":[]}}}""" else alBuscar?.invoke(ESCRITO.find(cuerpo)!!.groupValues[1]) ?: buscadas)
       "www.youtube.com/youtubei/v1/search" in url -> bien(muestra("videos.json"))
       "/browse" in url && sigue -> bien(muestra("lista-sigue.json"))
       "/browse" in url -> bien(muestra(if ("VLOLAK5uy" in cuerpo) "album.json" else if ("VLPLno" in cuerpo) "lista-no-existe.json" else "lista.json"))
@@ -74,7 +82,7 @@ class InternetDeMentira : Internet {
       "/pedazo/" in url && cortes.getAndUpdate { maxOf(0, it - 1) } > 0 -> throw IOException("Se cortó")
       "/pedazo/" in url -> Triple(200, emptyMap(), TONO[url.substringAfterLast('/').toInt()])
       "i.ytimg.com" in url && "maxresdefault" in url -> Triple(404, emptyMap(), ByteString.EMPTY)
-      "i.ytimg.com" in url || "googleusercontent.com" in url -> Triple(200, emptyMap(), FOTO)
+      "i.ytimg.com" in url || "googleusercontent.com" in url || "yt3.ggpht.com" in url -> Triple(200, emptyMap(), FOTO)
       url.startsWith("https://spotify.link/") -> Triple(307, mapOf("location" to "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC?si=x"), ByteString.EMPTY)
       "open.spotify.com/embed/" in url -> deSpotify[url.substringAfterLast('/')]?.let(::bien) ?: Triple(404, emptyMap(), ByteString.EMPTY)
       else -> Triple(404, emptyMap(), ByteString.EMPTY)
@@ -83,6 +91,17 @@ class InternetDeMentira : Internet {
 
   companion object {
     const val PEDAZOS = 5
+    private val ESCRITO = Regex(""""query":"([^"]*)"""")
+
+    /** Una página de canciones de YouTube Music de 2 segundos, como duran los tonos: su id, su nombre y su artista. */
+    fun pagina(canciones: List<Triple<String, String, String>>): String {
+      fun columna(vararg t: String) = """{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[${t.joinToString(",") { """{"text":"$it"}""" }}]}}}"""
+      val filas = canciones.joinToString(",") { (id, titulo, artista) ->
+        """{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"$id"},"flexColumns":[${columna(titulo)},${columna(artista, " • ", "0:02")}],
+          "thumbnail":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://yt3.googleusercontent.com/$id=w120-h120","width":120,"height":120}]}}}}}"""
+      }
+      return """{"contents":{"tabbedSearchResultsRenderer":{"tabs":[{"tabRenderer":{"content":{"sectionListRenderer":{"contents":[{"musicShelfRenderer":{"contents":[$filas]}}]}}}}]}}}"""
+    }
 
     /** Un doblaje y el original; cada uno liviano y normal. El vencimiento va en la dirección, como en la de verdad. */
     fun maestra(cual: String): String {

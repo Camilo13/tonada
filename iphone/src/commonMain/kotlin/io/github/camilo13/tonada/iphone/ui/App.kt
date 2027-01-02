@@ -163,6 +163,9 @@ private fun Lugares(lugar: Lugar, vista: Vista, apariencia: Apariencia, margen: 
         is Ruta.Lista -> PantallaLista(vista, r.id, margen)
         is Ruta.DeYouTube,
         is Ruta.DeSpotify -> PantallaDeInternet(vista, r, margen)
+        is Ruta.DeMezcla -> PantallaMezcla(vista, r.video, margen)
+        is Ruta.DeRincon -> PantallaRincon(vista, r.rincon, margen)
+        is Ruta.ArtistaDeInternet -> PantallaArtistaDeInternet(vista, r.nombre, margen)
       }
     }
   }

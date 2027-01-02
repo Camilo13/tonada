@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -32,6 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,6 +42,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -51,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -58,10 +62,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.camilo13.tonada.cuenta.Fase
+import io.github.camilo13.tonada.cuenta.Red
 import io.github.camilo13.tonada.cuenta.comoVa
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.Vista
 import io.github.camilo13.tonada.datos.buscar
+import io.github.camilo13.tonada.inicio.GENEROS
+import io.github.camilo13.tonada.inicio.MOMENTOS
+import io.github.camilo13.tonada.inicio.Tuyas
+import io.github.camilo13.tonada.inicio.artistasTuyos
 import io.github.camilo13.tonada.reglas.ahoraMs
 import io.github.camilo13.tonada.reglas.debeBuscarEnInternet
 import io.github.camilo13.tonada.reglas.formatoTamano
@@ -75,6 +84,7 @@ import io.github.camilo13.tonada.ui.BusquedaEnLinea
 import io.github.camilo13.tonada.ui.CabeceraDePestana
 import io.github.camilo13.tonada.ui.CajaSinInternet
 import io.github.camilo13.tonada.ui.CampoDeBusqueda
+import io.github.camilo13.tonada.ui.Cargando
 import io.github.camilo13.tonada.ui.Carrusel
 import io.github.camilo13.tonada.ui.ConLetras
 import io.github.camilo13.tonada.ui.CuadroTonal
@@ -82,14 +92,18 @@ import io.github.camilo13.tonada.ui.EnLinea
 import io.github.camilo13.tonada.ui.FilaDeCancion
 import io.github.camilo13.tonada.ui.FilaEnlace
 import io.github.camilo13.tonada.ui.Iconos
+import io.github.camilo13.tonada.ui.LineaSinInternet
 import io.github.camilo13.tonada.ui.Nota
 import io.github.camilo13.tonada.ui.Seccion
 import io.github.camilo13.tonada.ui.Tarjeta
 import io.github.camilo13.tonada.ui.TarjetaRejilla
 import io.github.camilo13.tonada.ui.TituloDeGrupo
 import io.github.camilo13.tonada.ui.Vacio
+import io.github.camilo13.tonada.ui.explorar
 import io.github.camilo13.tonada.ui.filasDeInternet
 import io.github.camilo13.tonada.ui.seccionEnInternet
+import io.github.camilo13.tonada.ui.tePuedenGustar
+import io.github.camilo13.tonada.ui.tusMezclas
 import kotlinx.coroutines.delay
 
 /** [FilaDeCancion] con lo de esta app. */
@@ -109,45 +123,97 @@ fun FilaCancion(c: Cancion, alTocar: () -> Unit, numero: Int? = null, conPortada
 
 // ---------- Inicio ----------
 
+/** Lo tuyo a la mano y, con internet, las mezclas hechas con tu música y Explorar. Bajando el dedo se renuevan. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PantallaInicio(vista: Vista, margen: PaddingValues) {
   val acciones = LocalAcciones.current
   val nav = acciones.nav
-  LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = margen) {
-    item(key = "cabecera") { CabeceraDePestana(saludo()) { IconButton(onClick = { nav.ir(Ruta.Ajustes) }) { Icon(Iconos.ajustes, "Ajustes") } } }
-    if (vista.canciones.isEmpty()) {
-      item(key = "bienvenida") { Bienvenida() }
-      return@LazyColumn
-    }
-    item(key = "accesos") { Accesos(vista) }
-    item(key = "nuevas") {
-      val nuevas = vista.canciones.take(12)
-      Seccion("Agregadas hace poco", verTodas = { nav.abrirBiblioteca(EnBiblioteca.RECIENTES) }) { CarruselDeCanciones(nuevas, "Agregadas hace poco") }
-    }
-    val artistas = vista.artistas.sortedByDescending { it.canciones.size }.take(12)
-    if (artistas.size > 1) {
-      item(key = "artistas") {
-        Seccion("Tus artistas", verTodas = { nav.abrirBiblioteca(EnBiblioteca.ARTISTAS) }, textoVerTodas = "Ver todos") {
-          Carrusel(artistas, { it.nombre }) { a ->
-            Tarjeta(a.nombre, plural(a.canciones.size, "canción", "canciones"), { nav.ir(Ruta.Artista(a.nombre)) }, redonda = true) { Portada(a.muestra, it, CircleShape, grande = true) }
+  val tonada = acciones.tonada
+  val inicio = tonada.inicioEnLinea
+  // null hasta leer los ajustes: así no se renueva por un instante con el valor de entrada.
+  val ajustes by tonada.ajustesEnLinea.collectAsState()
+  val traido by inicio.paraTi.collectAsState()
+  val renovando by inicio.renovando.collectAsState()
+  val tuyas = remember(vista) { Tuyas(vista.canciones, vista.masEscuchadas, vista.favoritas) }
+  val hayMusica = vista.canciones.isNotEmpty()
+  val prendido = ajustes?.inicio == true
+  val conDatos = acciones.red == Red.COBRA
+  // Con datos móviles, solo si se deja escuchar en línea con ellos.
+  val conInternet = prendido && acciones.hayInternet && (!conDatos || ajustes?.conDatos == true)
+  LaunchedEffect(acciones.red, hayMusica, prendido) { if (prendido && acciones.hayInternet && hayMusica) inicio.siToca(conWifi = !conDatos) { tuyas } }
+
+  val p = traido?.takeIf { conInternet }
+  val noTienes = filasDeInternet(tonada.bajadas, p?.noTienes.orEmpty(), vista.canciones)
+  var todas by rememberSaveable { mutableStateOf(false) }
+  val suena = LocalSuena.current.id
+  val fraccion = fraccionDeBajada()
+  val tusArtistas = remember(vista) { artistasTuyos(tuyas).take(10) }
+  val paraSorprender = remember(tusArtistas, p) { tusArtistas + p?.parecidos.orEmpty().map { it.artista.nombre } }
+  val abrirArtista = { nombre: String -> nav.ir(Ruta.ArtistaDeInternet(nombre)) }
+
+  fun LazyListScope.paraExplorar(unoAlAzar: () -> String?) =
+    explorar(
+      acciones.sorprendeme.estado,
+      { acciones.sorprendeme.sorprender(paraSorprender, acciones::oirMezcla) { acciones.decir(it, 5_000) } },
+      tusArtistas,
+      unoAlAzar,
+      abrir = { nav.ir(Ruta.DeRincon(it)) },
+      abrirArtista,
+    )
+
+  PullToRefreshBox(renovando, { acciones.renovarInicio(tuyas) }, Modifier.fillMaxSize().statusBarsPadding()) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = margen) {
+      item(key = "cabecera") { CabeceraDePestana(saludo()) { IconButton(onClick = { nav.ir(Ruta.Ajustes) }) { Icon(Iconos.ajustes, "Ajustes") } } }
+      if (!hayMusica) {
+        item(key = "bienvenida") { Bienvenida() }
+        if (conInternet) paraExplorar { (GENEROS + MOMENTOS).random().nombre }
+        return@LazyColumn
+      }
+      if (!acciones.hayInternet) item(key = "sin-internet") { LineaSinInternet("Sin internet: aquí está lo de tu iPhone") }
+      else if (prendido && !conInternet) item(key = "solo-wifi") { LineaSinInternet("Con datos móviles, lo de internet queda para el Wi-Fi", alTocar = { nav.ir(Ruta.Ajustes) }) }
+      item(key = "accesos") { Accesos(vista) }
+      if (conInternet && traido == null && renovando) item(key = "armando") { Cargando("Armando tus mezclas…") }
+      if (p != null) {
+        tusMezclas(p.mezclas, { nav.ir(Ruta.DeMezcla(it.video)) }) { c, suyo -> CaratulaDeInternet(c, suyo, RectangleShape) }
+        if (noTienes.isNotEmpty()) {
+          item(key = "no-tienes") { Seccion("Canciones que no tienes", "De tus mezclas · tócala y suena en línea", verTodas = if (todas || noTienes.size <= POCAS) null else ({ todas = true })) {} }
+          filas(noTienes, suena, fraccion, "Canciones que no tienes", cuantas = if (todas) noTienes.size else POCAS)
+        }
+      }
+      item(key = "nuevas") {
+        val nuevas = vista.canciones.take(12)
+        Seccion("Agregadas hace poco", verTodas = { nav.abrirBiblioteca(EnBiblioteca.RECIENTES) }) { CarruselDeCanciones(nuevas, "Agregadas hace poco") }
+      }
+      val artistas = vista.artistas.sortedByDescending { it.canciones.size }.take(12)
+      if (artistas.size > 1) {
+        item(key = "artistas") {
+          Seccion("Tus artistas", verTodas = { nav.abrirBiblioteca(EnBiblioteca.ARTISTAS) }, textoVerTodas = "Ver todos") {
+            Carrusel(artistas, { it.nombre }) { a ->
+              Tarjeta(a.nombre, plural(a.canciones.size, "canción", "canciones"), { nav.ir(Ruta.Artista(a.nombre)) }, redonda = true) { Portada(a.muestra, it, CircleShape, grande = true) }
+            }
           }
         }
       }
-    }
-    if (vista.recientes.size > 3) {
-      item(key = "volver") { Seccion("Volver a escuchar") { CarruselDeCanciones(vista.recientes.take(12), "Escuchadas hace poco") } }
-    }
-    item(key = "pie") {
-      Text(
-        "${plural(vista.canciones.size, "canción", "canciones")} en el iPhone · ${formatoTamano(vista.tamanoTotal)}",
-        color = MaterialTheme.colorScheme.outline,
-        fontSize = 14.sp,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
-      )
+      if (p != null) tePuedenGustar(p, abrirArtista) { nombre, imagen, suyo -> RetratoDeArtista(nombre, imagen, suyo) }
+      if (vista.recientes.size > 3) {
+        item(key = "volver") { Seccion("Volver a escuchar") { CarruselDeCanciones(vista.recientes.take(12), "Escuchadas hace poco") } }
+      }
+      if (conInternet) paraExplorar { paraSorprender.randomOrNull() }
+      item(key = "pie") {
+        Text(
+          "${plural(vista.canciones.size, "canción", "canciones")} en el iPhone · ${formatoTamano(vista.tamanoTotal)}",
+          color = MaterialTheme.colorScheme.outline,
+          fontSize = 14.sp,
+          textAlign = TextAlign.Center,
+          modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+        )
+      }
     }
   }
 }
+
+private const val POCAS = 4
 
 @Composable
 private fun CarruselDeCanciones(canciones: List<Cancion>, origen: String) {

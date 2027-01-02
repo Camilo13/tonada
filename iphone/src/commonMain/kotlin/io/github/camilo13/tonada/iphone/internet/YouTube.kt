@@ -5,9 +5,14 @@ import io.github.camilo13.tonada.cuenta.Internet
 import io.github.camilo13.tonada.cuenta.Pedido
 import io.github.camilo13.tonada.reglas.ahoraMs
 import io.github.camilo13.tonada.reglas.esImagenDeInternet
+import io.github.camilo13.tonada.reglas.listaDeYouTube
+import io.github.camilo13.tonada.youtube.ArtistaEnInternet
 import io.github.camilo13.tonada.youtube.Busquedas
 import io.github.camilo13.tonada.youtube.BusquedasRecientes
+import io.github.camilo13.tonada.youtube.Descubridor
+import io.github.camilo13.tonada.youtube.EnInternet
 import io.github.camilo13.tonada.youtube.ListaCompartida
+import io.github.camilo13.tonada.youtube.ListaEnInternet
 import io.github.camilo13.tonada.youtube.MAXIMO_DE_LISTA
 import io.github.camilo13.tonada.youtube.Motivo
 import io.github.camilo13.tonada.youtube.NoSePudo
@@ -35,11 +40,11 @@ import okio.ByteString.Companion.encodeUtf8
 import okio.IOException
 
 /**
- * YouTube en el iPhone: busca, lee listas y pregunta por un video, sin cuenta y sin decir nada de la
+ * YouTube en el iPhone: busca, lee listas, trae mezclas y pregunta por un video, sin cuenta y sin decir nada de la
  * persona. Hace los mismos pedidos que la librería de NewPipe, que es de Java y aquí no corre. Lo que
  * contesta se lee en `LeerYouTube.kt`. Todo lanza NoSePudo.
  */
-class YouTube(private val internet: Internet, reloj: () -> Long = ::ahoraMs) : Busquedas {
+class YouTube(private val internet: Internet, reloj: () -> Long = ::ahoraMs) : Busquedas, Descubridor {
   private val recientes = BusquedasRecientes(reloj)
   private val candado = Mutex()
 
@@ -79,17 +84,7 @@ class YouTube(private val internet: Internet, reloj: () -> Long = ::ahoraMs) : B
 
   private suspend fun unTramo(texto: String, tipo: TipoDeBusqueda, llave: String?): Tramo =
     when (tipo) {
-      TipoDeBusqueda.CANCIONES -> {
-        val mas = llave?.let { "&ctoken=$it&continuation=$it" }.orEmpty()
-        leerCanciones(
-          preguntar("$MUSICA/search?prettyPrint=false$mas", MUSIC) {
-            if (llave == null) {
-              put("query", texto.trim())
-              put("params", SOLO_CANCIONES)
-            }
-          }
-        )
-      }
+      TipoDeBusqueda.CANCIONES -> leerCanciones(if (llave == null) enMusic(texto, SOLO_CANCIONES) else preguntar("$EN_MUSIC&ctoken=$llave&continuation=$llave", MUSIC))
       TipoDeBusqueda.VIDEOS ->
         leerVideos(
           preguntar("$WEB/search?prettyPrint=false", PAGINA) {
@@ -102,6 +97,33 @@ class YouTube(private val internet: Internet, reloj: () -> Long = ::ahoraMs) : B
           }
         )
     }
+
+  private suspend fun enMusic(texto: String, filtro: String): JsonElement =
+    preguntar(EN_MUSIC, MUSIC) {
+      put("query", texto.trim())
+      put("params", filtro)
+    }
+
+  // ---------- Para el Inicio y Explorar ----------
+
+  /** La de YouTube Music (`RDAMVM`) es más variada que la de YouTube (`RD`). */
+  override suspend fun mezcla(video: String): List<EnInternet> =
+    leerMezcla(
+      preguntar("$WEB/next?prettyPrint=false", PAGINA) {
+        put("videoId", video)
+        put("playlistId", "RDAMVM$video")
+      }
+    )
+
+  override suspend fun artistas(texto: String): List<ArtistaEnInternet> = leerArtistas(enMusic(texto, SOLO_ARTISTAS))
+
+  override suspend fun albumes(texto: String): List<ListaEnInternet> = leerListas(enMusic(texto, SOLO_ALBUMES), deLaGente = false)
+
+  override suspend fun listasDeLaGente(texto: String): List<ListaEnInternet> = leerListas(enMusic(texto, SOLO_LISTAS), deLaGente = true)
+
+  override suspend fun listaCompartida(lista: String): ListaCompartida = lista(listaDeYouTube(lista) ?: throw NoSePudo(Motivo.NO_SE_PUEDE))
+
+  override suspend fun deLista(lista: String): List<EnInternet> = listaCompartida(lista).canciones
 
   // ---------- Una lista o un álbum ----------
 
@@ -228,13 +250,16 @@ class YouTube(private val internet: Internet, reloj: () -> Long = ::ahoraMs) : B
 
   private companion object {
     const val WEB = "https://www.youtube.com/youtubei/v1"
-    const val MUSICA = "https://music.youtube.com/youtubei/v1"
+    const val EN_MUSIC = "https://music.youtube.com/youtubei/v1/search?prettyPrint=false"
     const val NAVEGAR = "$WEB/browse?prettyPrint=false"
     const val INTENTOS = 3
     const val MAXIMO_DE_IMAGEN = 4L * 1024 * 1024
 
-    /** Los filtros de la página de YouTube: «Canciones» y «Video». */
+    /** Los filtros de la página de YouTube Music («Canciones», «Artistas», «Álbumes» y «Listas de la comunidad») y de la de YouTube («Video»). */
     const val SOLO_CANCIONES = "Eg-KAQwIARAAGAAgACgAMABqChAEEAUQAxAKEAk%3D"
+    const val SOLO_ARTISTAS = "Eg-KAQwIABAAGAAgASgAMABqChAEEAUQAxAKEAk%3D"
+    const val SOLO_ALBUMES = "Eg-KAQwIABAAGAEgACgAMABqChAEEAUQAxAKEAk%3D"
+    const val SOLO_LISTAS = "Eg-KAQwIABAAGAAgACgBMABqChAEEAUQAxAKEAk%3D"
     const val SOLO_VIDEOS = "EgIQAfABAQ%3D%3D"
 
     /** El mismo navegador que dice ser NewPipe. */

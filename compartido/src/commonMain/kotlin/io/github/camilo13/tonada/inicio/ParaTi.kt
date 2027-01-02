@@ -220,14 +220,17 @@ fun debeRenovar(ultima: Long?, ahora: Long, conWifi: Boolean): Boolean = conWifi
 /** Bajar el dedo arriba: con Wi-Fi siempre; con datos, solo si se dejó escuchar con datos. */
 fun puedeRenovarAMano(hayInternet: Boolean, conDatos: Boolean, permitidoConDatos: Boolean): Boolean = hayInternet && (!conDatos || permitidoConDatos)
 
-/** «7,8 M de suscriptores», «447 mil suscriptores», «950 suscriptores». */
-fun suscriptores(n: Long): String {
+/**
+ * «7,8 M de oyentes», «447 mil oyentes», «950 oyentes». YouTube da los suscriptores de unos y los que
+ * oyeron este mes a otros, y NewPipe no dice cuál de los dos es: «oyentes» es cierto con ambos.
+ */
+fun oyentes(n: Long): String {
   // A mano: el Java que va con la app de PC no trae la coma del español.
   val decimas = (n / 100_000.0).roundToLong()
   return when {
-    n >= 1_000_000 -> "${decimas / 10}${if (decimas % 10 == 0L) "" else ",${decimas % 10}"} M de suscriptores"
-    n >= 1_000 -> "${n / 1_000} mil suscriptores"
-    else -> "$n suscriptores"
+    n >= 1_000_000 -> "${decimas / 10}${if (decimas % 10 == 0L) "" else ",${decimas % 10}"} M de oyentes"
+    n >= 1_000 -> "${n / 1_000} mil oyentes"
+    else -> "$n oyentes"
   }
 }
 

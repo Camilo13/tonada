@@ -12,6 +12,9 @@ import io.github.camilo13.tonada.datos.AjustesEnLinea
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.Lista
 import io.github.camilo13.tonada.datos.Vista
+import io.github.camilo13.tonada.inicio.Tuyas
+import io.github.camilo13.tonada.inicio.puedeRenovarAMano
+import io.github.camilo13.tonada.inicio.textoNoSeRenovo
 import io.github.camilo13.tonada.iphone.TonadaIphone
 import io.github.camilo13.tonada.reglas.AlEscuchar
 import io.github.camilo13.tonada.reglas.EnFila
@@ -32,6 +35,7 @@ import io.github.camilo13.tonada.reproductor.ParaSonar
 import io.github.camilo13.tonada.ui.BusquedaEnLinea
 import io.github.camilo13.tonada.ui.FilaDeInternet
 import io.github.camilo13.tonada.ui.ListaTraida
+import io.github.camilo13.tonada.ui.Sorprendeme
 import io.github.camilo13.tonada.ui.deSpotify
 import io.github.camilo13.tonada.ui.deYouTube
 import io.github.camilo13.tonada.ui.imagenDeVideo
@@ -285,6 +289,26 @@ class Acciones(val tonada: TonadaIphone, private val alcance: CoroutineScope) {
     reproductor.tocarBuscando(pasos, origen, { decir("No encontré ninguna de esas canciones en YouTube Music.", 6_000) }) { e -> decir(textoNoSeBusco(e.motivo), 8_000) }
   }
 
+  /** Lo que no está en ninguna pantalla: una mezcla recién armada o Sorpréndeme. */
+  fun oirMezcla(canciones: List<EnInternet>, origen: String) {
+    val tuyas = biblioteca.vista.value?.canciones.orEmpty()
+    oir(canciones.map { FilaDeInternet(it, EstadoEnInternet.PARA_GUARDAR, laTienes(tuyas, it)) }, 0, origen)
+  }
+
+  val sorprendeme = Sorprendeme(tonada.explorar, alcance)
+
+  /** Bajar el dedo en el Inicio: mezclas nuevas. */
+  fun renovarInicio(tuyas: Tuyas) {
+    val conDatos = red == Red.COBRA
+    when {
+      !ajustes.inicio -> decir("Las mezclas del Inicio están apagadas en Ajustes.", 5_000, "Ajustes") { ir(Ruta.Ajustes) }
+      !hayInternet -> decir("Sin internet: aquí está lo de tu iPhone.")
+      !puedeRenovarAMano(hayInternet, conDatos, ajustes.conDatos) -> decir(TEXTO_SOLO_CON_WIFI, 6_000, "Ajustes") { ir(Ruta.Ajustes) }
+      // Termina por detrás: el aviso se da en el hilo de la pantalla.
+      else -> tonada.inicioEnLinea.renovar(tuyas) { motivo -> if (motivo != null) alcance.launch { decir(textoNoSeRenovo(motivo), 5_000) } }
+    }
+  }
+
   /** El video de un enlace pegado que se está leyendo para oírlo. */
   var preparando by mutableStateOf<String?>(null)
     private set
@@ -319,8 +343,15 @@ class Acciones(val tonada: TonadaIphone, private val alcance: CoroutineScope) {
     }
   }
 
+  /** «Las que no tengo» de una mezcla o de un artista: a la fila, una tras otra. */
+  fun guardarLasQueFaltan(filas: List<FilaDeInternet>) {
+    val faltan = filas.filter { it.estado == EstadoEnInternet.PARA_GUARDAR }
+    tonada.bajadas.guardar(faltan.map { EnFila(it.cancion.id, it.cancion.titulo) })
+    decir("${plural(faltan.size, "canción", "canciones")} a la fila para guardar")
+  }
+
   /**
-   * «Las que no tengo»: a la fila en su orden, y van quedando en una lista de Tonada con el mismo
+   * «Las que no tengo» de una lista: a la fila en su orden, y van quedando en una lista de Tonada con el mismo
    * nombre. Las que ya tienes también entran, sin bajarlas, cuando les llega el turno.
    */
   suspend fun guardarComoLista(l: ListaTraida, filas: List<FilaDeInternet>, faltan: Int, vista: Vista) {

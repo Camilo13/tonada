@@ -2,17 +2,21 @@ package io.github.camilo13.tonada.iphone.internet
 
 import io.github.camilo13.tonada.reglas.artistaDeCanal
 import io.github.camilo13.tonada.reglas.artistaDeLasCanciones
+import io.github.camilo13.tonada.reglas.enlaceDeLista
 import io.github.camilo13.tonada.reglas.imagenMediana
 import io.github.camilo13.tonada.reglas.nombreDeLista
 import io.github.camilo13.tonada.reglas.tituloParaMostrar
+import io.github.camilo13.tonada.youtube.ArtistaEnInternet
 import io.github.camilo13.tonada.youtube.EnInternet
 import io.github.camilo13.tonada.youtube.ListaCompartida
+import io.github.camilo13.tonada.youtube.ListaEnInternet
 import io.github.camilo13.tonada.youtube.MAXIMO_DE_LISTA
 import io.github.camilo13.tonada.youtube.Motivo
 import io.github.camilo13.tonada.youtube.NoSePudo
 import io.github.camilo13.tonada.youtube.en
 import io.github.camilo13.tonada.youtube.lista
 import io.github.camilo13.tonada.youtube.texto
+import kotlin.math.roundToLong
 import kotlinx.serialization.json.JsonElement
 
 /*
@@ -46,26 +50,86 @@ private fun cancion(id: String?, titulo: String?, canal: String?, duracionMs: Lo
 // ---------- Canciones de YouTube Music ----------
 
 fun leerCanciones(r: JsonElement): Tramo {
-  val estante =
-    r.en("continuationContents", "musicShelfContinuation")
-      ?: run {
-        val pestana = r.en("contents", "tabbedSearchResultsRenderer", "tabs").lista.firstOrNull().en("tabRenderer", "content", "sectionListRenderer", "contents") ?: cambio()
-        // Sin el estante, no salió nada.
-        pestana.lista.firstNotNullOfOrNull { it.en("musicShelfRenderer") } ?: return Tramo(emptyList(), null)
-      }
-  val canciones = estante.en("contents").lista.mapNotNull { laDeMusic(it.en("musicResponsiveListItemRenderer")) }
+  val estante = r.en("continuationContents", "musicShelfContinuation") ?: estanteDe(r) ?: return Tramo(emptyList(), null)
+  val canciones = filasDe(estante).mapNotNull(::laDeMusic)
   return Tramo(canciones.distinctBy { it.id }, estante.en("continuations").lista.firstOrNull().en("nextContinuationData", "continuation").texto)
 }
 
-private fun laDeMusic(c: JsonElement?): EnInternet? {
+/** Lo que salió en una búsqueda de YouTube Music. null: no salió nada. */
+private fun estanteDe(r: JsonElement): JsonElement? {
+  val secciones = r.en("contents", "tabbedSearchResultsRenderer", "tabs").lista.firstOrNull().en("tabRenderer", "content", "sectionListRenderer", "contents") ?: cambio()
+  return secciones.lista.firstNotNullOfOrNull { it.en("musicShelfRenderer") }
+}
+
+private fun filasDe(estante: JsonElement?): List<JsonElement> = estante.en("contents").lista.mapNotNull { it.en("musicResponsiveListItemRenderer") }
+
+/** Lo escrito en una fila: arriba el nombre (0) y abajo los datos (1). */
+private fun JsonElement.columna(n: Int): JsonElement? = en("flexColumns").lista.getOrNull(n).en("musicResponsiveListItemFlexColumnRenderer", "text")
+
+/** Los datos de abajo, separados por puntos: «Artista • Álbum • 3:45». */
+private val JsonElement.datos: List<String?>
+  get() = columna(1).en("runs").lista.map { it.en("text").texto }
+
+private val JsonElement.caratula: String?
+  get() = laMasGrande(en("thumbnail", "musicThumbnailRenderer", "thumbnail", "thumbnails"))
+
+private fun laDeMusic(c: JsonElement): EnInternet? {
   // En gris: está en la lista, pero aquí no suena.
   if (c.en("musicItemRendererDisplayPolicy").texto == "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT") return null
-  fun columna(n: Int) = c.en("flexColumns").lista.getOrNull(n).en("musicResponsiveListItemFlexColumnRenderer", "text")
-  // «Artista • Álbum • 3:45».
-  val datos = columna(1).en("runs").lista.map { it.en("text").texto }
-  val imagen = laMasGrande(c.en("thumbnail", "musicThumbnailRenderer", "thumbnail", "thumbnails"))
-  return cancion(c.en("playlistItemData", "videoId").texto, columna(0).escrito, datos.firstOrNull(), duracionDe(datos.lastOrNull()), imagen)
+  return cancion(c.en("playlistItemData", "videoId").texto, c.columna(0).escrito, c.datos.firstOrNull(), duracionDe(c.datos.lastOrNull()), c.caratula)
 }
+
+// ---------- Artistas, álbumes y listas de YouTube Music ----------
+
+/** «Artist • 52.6k subscribers», o «• 3.44m monthly audience»: YouTube da uno de los dos. */
+fun leerArtistas(r: JsonElement): List<ArtistaEnInternet> =
+  filasDe(estanteDe(r))
+    .mapNotNull { a ->
+      val nombre = artistaDeCanal(a.columna(0).escrito) ?: return@mapNotNull null
+      val canal = a.en("navigationEndpoint", "browseEndpoint", "browseId").texto ?: return@mapNotNull null
+      ArtistaEnInternet(nombre, "https://music.youtube.com/channel/$canal", a.caratula, cuantos(a.datos.getOrNull(2)))
+    }
+    .distinctBy { it.url }
+
+/** Álbumes («Album • Los Kjarkas • 1993») o, si [deLaGente], listas («Ana • 15k views»). */
+fun leerListas(r: JsonElement, deLaGente: Boolean): List<ListaEnInternet> =
+  filasDe(estanteDe(r))
+    .mapNotNull { l ->
+      val nombre = l.columna(0).escrito ?: return@mapNotNull null
+      val suena = l.en("overlay", "musicItemThumbnailOverlayRenderer", "content", "musicPlayButtonRenderer", "playNavigationEndpoint")
+      val id = suena.en("watchPlaylistEndpoint", "playlistId").texto ?: suena.en("watchEndpoint", "playlistId").texto ?: return@mapNotNull null
+      ListaEnInternet(nombre, enlaceDeLista(id), artistaDeCanal(l.datos.getOrNull(if (deLaGente) 0 else 2)), l.caratula, null)
+    }
+    .distinctBy { it.url }
+
+private val CUANTOS = Regex("^([0-9]+(?:\\.[0-9]+)?)([kmb]?)\\b", RegexOption.IGNORE_CASE)
+
+/** «3.44m monthly audience» → 3 440 000. */
+internal fun cuantos(texto: String?): Long? {
+  val (numero, letra) = CUANTOS.find(texto?.trim().orEmpty())?.destructured ?: return null
+  val por = when (letra.lowercase()) {
+    "k" -> 1_000
+    "m" -> 1_000_000
+    "b" -> 1_000_000_000
+    else -> 1
+  }
+  return (numero.toDouble() * por).roundToLong()
+}
+
+// ---------- La mezcla de una canción ----------
+
+/** La «radio»: la canción y unas 25 parecidas, sin las que no dicen cuánto duran. */
+fun leerMezcla(r: JsonElement): List<EnInternet> {
+  val lista = r.en("contents", "twoColumnWatchNextResults", "playlist", "playlist", "contents") ?: cambio()
+  return lista.lista
+    .mapNotNull { it.en("playlistPanelVideoRenderer") }
+    .mapNotNull { v -> cancion(v.en("videoId").texto, v.en("title").escrito, (v.en("longBylineText") ?: v.en("shortBylineText")).escrito, duracionDe(v.en("lengthText").escrito), laMasGrande(v.en("thumbnail", "thumbnails"))) }
+    .map(::conTituloLimpio)
+    .distinctBy { it.id }
+}
+
+/** Las mezclas y las listas traen videos: sus títulos, sin «(Video Oficial)» ni el artista repetido. */
+private fun conTituloLimpio(c: EnInternet) = c.copy(titulo = tituloParaMostrar(c.titulo, c.artista))
 
 // ---------- Videos de YouTube ----------
 
@@ -124,9 +188,8 @@ fun leerLista(r: JsonElement): Pair<ListaCompartida, String?> {
 fun leerMasDeLista(r: JsonElement): Pair<List<EnInternet>, String?> =
   deLista(r.en("onResponseReceivedActions").lista.firstOrNull().en("appendContinuationItemsAction", "continuationItems").lista)
 
-/** Las listas traen videos: sus títulos, sin «(Video Oficial)» ni el artista repetido. */
 private fun deLista(items: List<JsonElement>): Pair<List<EnInternet>, String?> =
-  items.mapNotNull(::unVideo).map { it.copy(titulo = tituloParaMostrar(it.titulo, it.artista)) } to items.firstNotNullOfOrNull(::loQueSigue)
+  items.mapNotNull(::unVideo).map(::conTituloLimpio) to items.firstNotNullOfOrNull(::loQueSigue)
 
 /** La lista entera. Los álbumes no dicen de quién son: el que más canta en ellos. */
 fun completa(l: ListaCompartida, todas: List<EnInternet>): ListaCompartida {

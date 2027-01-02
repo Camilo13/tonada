@@ -81,7 +81,7 @@ fun LoQueSeGuarda() {
 }
 
 /**
- * Las filas: al tocar una, suena y después siguen las demás. [origen]: de dónde salen, para decirlo
+ * Las filas: al tocar una, suena y después siguen las demás, aunque se vean solo las primeras [cuantas]. [origen]: de dónde salen, para decirlo
  * mientras suenan. [spotify]: si son de Spotify, cada una por su id; [enYouTube]: el video de las que
  * ya se encontraron.
  */
@@ -93,8 +93,9 @@ fun LazyListScope.filas(
   alTocar: () -> Unit = {},
   spotify: Map<String, CancionDeSpotify> = emptyMap(),
   enYouTube: Map<String, String> = emptyMap(),
+  cuantas: Int = filas.size,
 ) {
-  itemsIndexed(filas, key = { _, f -> "i:" + f.cancion.id }) { i, f ->
+  itemsIndexed(filas.take(cuantas), key = { _, f -> "i:" + f.cancion.id }) { i, f ->
     val acciones = LocalAcciones.current
     val s = spotify[f.cancion.id]
     val video = if (s == null) f.cancion.id else enYouTube[s.id]

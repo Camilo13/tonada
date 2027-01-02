@@ -3,10 +3,7 @@ package io.github.camilo13.tonada.pc.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -45,12 +42,12 @@ import io.github.camilo13.tonada.pc.rutaDe
 import io.github.camilo13.tonada.reglas.esImagenDeInternet
 import io.github.camilo13.tonada.reglas.imagenGrande
 import io.github.camilo13.tonada.reproductor.EnLaCola
+import io.github.camilo13.tonada.ui.ArteDeMezcla
 import io.github.camilo13.tonada.ui.Iconos
 import io.github.camilo13.tonada.ui.LocalTemaClaro
 import io.github.camilo13.tonada.ui.colorDe
 import io.github.camilo13.tonada.ui.colorDeBaldosa
 import io.github.camilo13.tonada.ui.colorDeFondo
-import io.github.camilo13.tonada.ui.girarTono
 import io.github.camilo13.tonada.ui.iniciales
 import io.github.camilo13.tonada.ui.tintaSobre
 import java.util.Collections
@@ -175,28 +172,9 @@ fun RetratoDeArtista(nombre: String, url: String?, modifier: Modifier = Modifier
   }
 }
 
-/** La carátula de una mezcla: cuatro de sus canciones, sobre un tono del color de la app. [n]: cuál de las mezclas es. */
+/** La carátula de una mezcla: cuatro de sus canciones. [n]: cuál de las mezclas es. */
 @Composable
-fun ArteDeMezcla(m: Mezcla, n: Int, modifier: Modifier = Modifier) {
-  val acento = MaterialTheme.colorScheme.primary
-  val desde = girarTono(acento, 24f * n)
-  val hasta = girarTono(acento, 24f * n + 40f, 0.45f)
-  val cuatro = m.canciones.drop(1).filter { it.imagen != null }.take(4)
-  Box(modifier.clip(RoundedCornerShape(8.dp)).background(Brush.linearGradient(listOf(desde, hasta))), contentAlignment = Alignment.Center) {
-    if (cuatro.size == 4) {
-      Column { for (fila in cuatro.chunked(2)) Row(Modifier.weight(1f)) { for (c in fila) PortadaDeInternet(c.imagen, c.artista, Modifier.weight(1f).fillMaxSize(), forma = RectangleShape) } }
-    } else {
-      Icon(Iconos.aleatorio, null, Modifier.fillMaxSize(0.42f), tint = tintaSobre(desde, hasta))
-    }
-    Text(
-      "Mezcla",
-      Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(4.dp)).background(acento).padding(horizontal = 6.dp, vertical = 2.dp),
-      color = MaterialTheme.colorScheme.onPrimary,
-      fontSize = 12.sp,
-      fontWeight = FontWeight.Bold,
-    )
-  }
-}
+fun ArteDeMezcla(m: Mezcla, n: Int, modifier: Modifier = Modifier) = ArteDeMezcla(m, n, modifier) { c, suyo -> PortadaDeInternet(c.imagen, c.artista, suyo, forma = RectangleShape) }
 
 /** El cuadro de un género o un momento, del color de su baldosa. */
 @Composable

@@ -9,31 +9,42 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.camilo13.tonada.inicio.Explorar
+import io.github.camilo13.tonada.inicio.GENEROS
+import io.github.camilo13.tonada.inicio.MOMENTOS
 import io.github.camilo13.tonada.inicio.Rincon
 import io.github.camilo13.tonada.reglas.textoNoSeBusco
 import io.github.camilo13.tonada.youtube.EnInternet
@@ -44,8 +55,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /*
- * Explorar, al final del Inicio: lo que se ve igual en Android y en el computador. Las carátulas
- * las pone cada app, que las lee a su manera.
+ * Explorar, al final del Inicio: lo que se ve igual en todos los aparatos, y las pestañas de los
+ * celulares. Las carátulas las pone cada app, que las lee a su manera.
  */
 
 enum class PestanaExplorar(val nombre: String) {
@@ -153,5 +164,63 @@ fun Baldosas(rincones: List<Rincon>, modifier: Modifier = Modifier, porFila: Int
     }
     // Las que faltan para llenar la última fila: si no, sus baldosas saldrían más anchas.
     repeat((porFila - rincones.size % porFila) % porFila) { Spacer(Modifier.weight(1f)) }
+  }
+}
+
+/** El cuadro grande de la página de un género o un momento, del color de su baldosa. */
+@Composable
+fun BaldosaGrande(r: Rincon, modifier: Modifier) {
+  val fondo = girarTono(MaterialTheme.colorScheme.primary, giroDe(r), 0.25f)
+  Box(modifier.shadow(16.dp, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp)).background(fondo), contentAlignment = Alignment.BottomStart) {
+    Text(r.nombre, color = tintaSobre(fondo), fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, lineHeight = 28.sp, modifier = Modifier.padding(16.dp))
+  }
+}
+
+/** Cuánto se gira el color de la app para la página de [r]. */
+fun giroDe(r: Rincon): Float = 30f * GENEROS.indexOfFirst { it.nombre == r.nombre }.coerceAtLeast(0)
+
+/** Explorar en los celulares: Sorpréndeme y los géneros, artistas y momentos. [unoAlAzar]: el nombre de un artista. */
+fun LazyListScope.explorar(sorpresa: EstadoSorpresa, alSorprender: () -> Unit, tusArtistas: List<String>, unoAlAzar: () -> String?, abrir: (Rincon) -> Unit, abrirArtista: (String) -> Unit) {
+  item(key = "explorar") {
+    Seccion("Explorar", "Para cuando quieres algo distinto") { TarjetaSorprendeme(sorpresa, Modifier.padding(horizontal = 16.dp), alSorprender) }
+  }
+  item(key = "explorar-pestanas") { PestanasExplorar(tusArtistas, unoAlAzar, abrir, abrirArtista) }
+}
+
+@Composable
+private fun PestanasExplorar(tusArtistas: List<String>, unoAlAzar: () -> String?, abrir: (Rincon) -> Unit, abrirArtista: (String) -> Unit) {
+  var pestana by rememberSaveable { mutableStateOf(PestanaExplorar.GENEROS) }
+  Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      PestanaExplorar.entries.forEach { p -> FilterChip(selected = pestana == p, onClick = { pestana = p }, label = { Text(p.nombre) }) }
+    }
+    Spacer(Modifier.height(12.dp))
+    when (pestana) {
+      PestanaExplorar.GENEROS -> Baldosas(GENEROS, alTocar = abrir)
+      PestanaExplorar.MOMENTOS -> Baldosas(MOMENTOS, giro = 180f, alTocar = abrir)
+      PestanaExplorar.ARTISTAS -> BuscarArtista(tusArtistas, unoAlAzar, abrirArtista)
+    }
+  }
+}
+
+@Composable
+private fun BuscarArtista(tusArtistas: List<String>, unoAlAzar: () -> String?, abrir: (String) -> Unit) {
+  val foco = LocalFocusManager.current
+  var texto by rememberSaveable { mutableStateOf("") }
+  fun ir(nombre: String) {
+    if (nombre.isBlank()) return
+    foco.clearFocus()
+    abrir(nombre.trim())
+  }
+  Column {
+    CampoDeBusqueda(texto, { texto = it }, "Busca un artista", KeyboardActions(onSearch = { ir(texto) }), Iconos.persona, conBorrar = false, margen = 0.dp)
+    TextButton(onClick = { unoAlAzar()?.let(::ir) }) {
+      Icon(Iconos.aleatorio, null, Modifier.size(18.dp))
+      Spacer(Modifier.width(8.dp))
+      Text("Uno al azar")
+    }
+    if (tusArtistas.isNotEmpty()) {
+      FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { tusArtistas.forEach { a -> SuggestionChip(onClick = { ir(a) }, label = { Text(a) }) } }
+    }
   }
 }

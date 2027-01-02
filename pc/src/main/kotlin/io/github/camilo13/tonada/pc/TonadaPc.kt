@@ -34,6 +34,7 @@ import io.github.camilo13.tonada.reglas.textoDePausa
 import io.github.camilo13.tonada.reproductor.Reproductor
 import io.github.camilo13.tonada.reproductor.esSuelta
 import io.github.camilo13.tonada.youtube.DireccionesDeAudio
+import io.github.camilo13.tonada.youtube.conEspera
 import io.github.camilo13.tonada.youtube.EstadoDeGuardia
 import io.github.camilo13.tonada.youtube.Guardia
 import io.github.camilo13.tonada.youtube.SpotifyEnYouTube
@@ -123,12 +124,12 @@ class TonadaPc(
   val spotifyEnYouTube = SpotifyEnYouTube({ runInterruptible(Dispatchers.IO) { internet.buscador.buscar(it).canciones } }, idsDeYouTube, enPausa = ::enPausa)
 
   /** Las páginas de Explorar, guardadas un día en la memoria. */
-  val explorar by lazy { Explorar(internet.buscador, internet.descubrir, enPausa = ::enPausa) }
+  val explorar by lazy { Explorar(internet.buscador.conEspera(), internet.descubrir, enPausa = ::enPausa) }
 
   /** «Para ti» en el Inicio: lo de la última vez al abrir, y se renueva cada 12 horas. */
   val inicioEnLinea by lazy {
-    val recomendador = Recomendador(FuentesDeYouTube(internet.buscador, internet.descubrir), idsDeYouTube)
-    InicioEnLinea(datos.resolve("inicio.json").toFile(), recomendador, alcance, enPausa = ::enPausa)
+    val recomendador = Recomendador(FuentesDeYouTube(internet.buscador.conEspera(), internet.descubrir), idsDeYouTube)
+    InicioEnLinea(FileSystem.SYSTEM, datos.resolve("inicio.json").toOkioPath(), recomendador, alcance, enPausa = ::enPausa)
   }
 
   val reproductor = Reproductor(biblioteca, preferencias, alcance, { textoDePausa(guardia.pausaHasta()) }) { avisar -> SonidoDePc(audios, abrirSalida, avisar) }

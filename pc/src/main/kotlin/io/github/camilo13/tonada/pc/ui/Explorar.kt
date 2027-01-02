@@ -47,7 +47,7 @@ import io.github.camilo13.tonada.inicio.PaginaDeRincon
 import io.github.camilo13.tonada.inicio.Rincon
 import io.github.camilo13.tonada.inicio.cuantasDeCuantos
 import io.github.camilo13.tonada.inicio.esDe
-import io.github.camilo13.tonada.inicio.suscriptores
+import io.github.camilo13.tonada.inicio.oyentes
 import io.github.camilo13.tonada.inicio.tituloDeMezcla
 import io.github.camilo13.tonada.reglas.EstadoEnInternet
 import io.github.camilo13.tonada.reglas.listaDeYouTube
@@ -238,7 +238,7 @@ fun PaginaDeArtistaDeInternet(nombre: String, vista: Vista, suena: String?) {
   val titulo = pagina?.artista?.nombre ?: nombre
   var todas by rememberSaveable { mutableStateOf(false) }
   DeInternet({
-    val sub = listOfNotNull(pagina?.artista?.suscriptores?.let { "${suscriptores(it)} en YouTube" }, tuyo?.let { "tienes ${it.canciones.size}" }).joinToString(" · ")
+    val sub = listOfNotNull(pagina?.artista?.oyentes?.let { "${oyentes(it)} en YouTube" }, tuyo?.let { "tienes ${it.canciones.size}" }).joinToString(" · ")
     Encabezado(titulo, "Artista", sub.ifEmpty { null }, volver = true, arte = { RetratoDeArtista(titulo, pagina?.artista?.imagen, it) }) {
       BotonConIcono(Iconos.play, "Oír", lleno = true, activo = filas.isNotEmpty()) { v.oir(filas, 0, titulo) }
       BotonDeMezcla("Su mezcla", suyas, suyas::first, "Mezcla de $titulo", vista)
@@ -251,7 +251,7 @@ fun PaginaDeArtistaDeInternet(nombre: String, vista: Vista, suena: String?) {
     algunas("Canciones", "Las que no tienes, primero", filas, suena, titulo, todas) { todas = true }
     fila("Álbumes", pagina.albumes) { _, l, modifier -> TarjetaDeLista(l, modifier) }
     fila("Parecidos", pagina.parecidos) { _, a, modifier ->
-      Tarjeta(a.nombre, a.suscriptores?.let(::suscriptores), { v.ir(Pagina.ArtistaDeInternet(a.nombre)) }, modifier) { RetratoDeArtista(a.nombre, a.imagen, Modifier.fillMaxWidth().aspectRatio(1f)) }
+      Tarjeta(a.nombre, a.oyentes?.let(::oyentes), { v.ir(Pagina.ArtistaDeInternet(a.nombre)) }, modifier) { RetratoDeArtista(a.nombre, a.imagen, Modifier.fillMaxWidth().aspectRatio(1f)) }
     }
   }
 }

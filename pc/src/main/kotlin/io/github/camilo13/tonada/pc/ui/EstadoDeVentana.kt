@@ -356,12 +356,10 @@ class EstadoDeVentana(val tonada: TonadaPc, private val alcance: CoroutineScope)
   /** Las canciones de una lista de internet. Lanza NoSePudo. */
   suspend fun traer(p: Pagina): ListaTraida =
     traidas[p]
-      ?: runInterruptible(Dispatchers.IO) {
-          when (p) {
-            is Pagina.DeYouTube -> deYouTube(p.lista, tonada.internet.descubrir.listaCompartida(enlaceDeLista(p.lista)))
-            is Pagina.DeSpotify -> deSpotify(tonada.internet.deSpotify(p.enlace))
-            else -> error("Esa página no es de internet")
-          }
+      ?: when (p) {
+          is Pagina.DeYouTube -> deYouTube(p.lista, tonada.internet.descubrir.listaCompartida(enlaceDeLista(p.lista)))
+          is Pagina.DeSpotify -> runInterruptible(Dispatchers.IO) { deSpotify(tonada.internet.deSpotify(p.enlace)) }
+          else -> error("Esa página no es de internet")
         }
         .also { traidas[p] = it }
 
