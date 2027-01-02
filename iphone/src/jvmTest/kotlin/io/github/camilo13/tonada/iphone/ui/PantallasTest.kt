@@ -15,6 +15,7 @@ import io.github.camilo13.tonada.iphone.esperar
 import io.github.camilo13.tonada.iphone.internet.InternetDeMentira
 import io.github.camilo13.tonada.iphone.okio
 import io.github.camilo13.tonada.reglas.EstadoEnInternet
+import io.github.camilo13.tonada.reglas.NO_ES_UN_ENLACE
 import io.github.camilo13.tonada.reglas.TamanoLetra
 import io.github.camilo13.tonada.reglas.Tema
 import io.github.camilo13.tonada.ui.EnLinea
@@ -361,6 +362,31 @@ class PantallasTest {
       a.renovarInicio(Tuyas(i.canciones(), emptyList(), emptyList()))
       pasar()
       assertEquals("Ajustes", a.avisos.currentSnackbarData?.visuals?.actionLabel)
+    }
+  }
+
+  @Test
+  fun `lo que llega con Compartir se abre en Buscar`() {
+    conMusica()
+    // Llegó con Tonada cerrada: espera a la pantalla.
+    i.t.llegoUnEnlace("Mira esta: https://youtu.be/O3sIuatzXC4?si=abc")
+    dibujar { a ->
+      hasta("que lo abra") { a.nav.pestana == Pestana.BUSCAR }
+      pasar(40)
+      foto("56-llego-un-enlace")
+      assertEquals(emptyList(), i.sonido.abiertas.toList(), "No suena sola")
+      // Con otra cosa encima: una lista, que tiene su página.
+      a.nav.tocar(Pestana.INICIO)
+      a.ir(Ruta.Ajustes)
+      a.reproductorAbierto = true
+      i.t.llegoUnEnlace("https://www.youtube.com/playlist?list=PLcaS978ni-AtNy0AdTXV2c2GgCC8GNc6S")
+      hasta("la lista") { a.nav.lugar.ruta == Ruta.DeYouTube("PLcaS978ni-AtNy0AdTXV2c2GgCC8GNc6S") }
+      assertEquals(Pestana.BUSCAR, a.nav.pestana)
+      assertTrue(!a.reproductorAbierto)
+      // Lo que no es de YouTube ni de Spotify no mueve nada.
+      i.t.llegoUnEnlace("https://ejemplo.com/una-receta")
+      hasta("el aviso") { a.avisos.currentSnackbarData?.visuals?.message == NO_ES_UN_ENLACE }
+      assertEquals(Ruta.DeYouTube("PLcaS978ni-AtNy0AdTXV2c2GgCC8GNc6S"), a.nav.lugar.ruta)
     }
   }
 

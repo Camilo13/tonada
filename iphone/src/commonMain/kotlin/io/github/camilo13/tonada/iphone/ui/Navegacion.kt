@@ -100,9 +100,14 @@ class Navegador {
     if (camino.size > 1) camino.removeAt(camino.lastIndex) else pestana = Pestana.INICIO
   }
 
+  /** A una pestaña, al principio de ella. */
+  fun abrir(p: Pestana) {
+    pestana = p
+    while (camino.size > 1) camino.removeAt(camino.lastIndex)
+  }
+
   fun abrirBiblioteca(cual: EnBiblioteca) {
     enBiblioteca = cual
-    pestana = Pestana.BIBLIOTECA
-    while (camino.size > 1) camino.removeAt(camino.lastIndex)
+    abrir(Pestana.BIBLIOTECA)
   }
 }

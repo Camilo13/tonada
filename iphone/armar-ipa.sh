@@ -8,6 +8,8 @@ xcodebuild build -project Tonada.xcodeproj -scheme Tonada -configuration Release
   CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$1" CURRENT_PROJECT_VERSION="$2"
 mkdir -p build/Payload
 cp -R build/xcode/Build/Products/Release-iphoneos/Tonada.app build/Payload/
+# Lo que sale en «Compartir» de las otras apps va adentro.
+test -d build/Payload/Tonada.app/PlugIns/TonadaCompartir.appex
 # Aquí y no como ajuste de xcodebuild, que lo escribiría en el registro. Se puede porque va sin firmar.
 if [ -n "${TONADA_GOOGLE_ID:-}" ] && [ -n "${TONADA_GOOGLE_SECRETO:-}" ]; then
   plutil -replace TonadaGoogleId -string "$TONADA_GOOGLE_ID" build/Payload/Tonada.app/Info.plist

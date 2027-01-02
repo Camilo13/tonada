@@ -72,6 +72,18 @@
   <true/>
   <key>LSSupportsOpeningDocumentsInPlace</key>
   <true/>
+  <!-- Por aquí manda los enlaces TonadaCompartir, lo que sale en «Compartir». -->
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key>
+      <string>io.github.camilo13.tonada.enlace</string>
+      <key>CFBundleURLSchemes</key>
+      <array>
+        <string>tonada</string>
+      </array>
+    </dict>
+  </array>
   <!-- «Abrir en Tonada» desde otras apps. -->
   <key>CFBundleDocumentTypes</key>
   <array>

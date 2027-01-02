@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		70A4DA00000000000000001D /* TonadaCompartir.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 70A4DA00000000000000001E /* TonadaCompartir.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		70A4DA000000000000000001 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -14,11 +18,33 @@
 			remoteGlobalIDString = 70A4DA000000000000000003;
 			remoteInfo = Tonada;
 		};
+		70A4DA00000000000000001F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 70A4DA000000000000000002 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 70A4DA000000000000000020;
+			remoteInfo = TonadaCompartir;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		70A4DA000000000000000021 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				70A4DA00000000000000001D /* TonadaCompartir.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		70A4DA000000000000000004 /* Tonada.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Tonada.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		70A4DA000000000000000005 /* TonadaPruebas.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TonadaPruebas.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		70A4DA00000000000000001E /* TonadaCompartir.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TonadaCompartir.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -28,6 +54,13 @@
 				Info.plist,
 			);
 			target = 70A4DA000000000000000003 /* Tonada */;
+		};
+		70A4DA000000000000000022 /* Exceptions for "TonadaCompartir" folder in "TonadaCompartir" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 70A4DA000000000000000020 /* TonadaCompartir */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -43,6 +76,14 @@
 		70A4DA000000000000000008 /* TonadaPruebas */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = TonadaPruebas;
+			sourceTree = "<group>";
+		};
+		70A4DA000000000000000023 /* TonadaCompartir */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				70A4DA000000000000000022 /* Exceptions for "TonadaCompartir" folder in "TonadaCompartir" target */,
+			);
+			path = TonadaCompartir;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -62,6 +103,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		70A4DA000000000000000024 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -69,6 +117,7 @@
 			isa = PBXGroup;
 			children = (
 				70A4DA000000000000000007 /* Tonada */,
+				70A4DA000000000000000023 /* TonadaCompartir */,
 				70A4DA000000000000000008 /* TonadaPruebas */,
 				70A4DA00000000000000000C /* Products */,
 			);
@@ -78,6 +127,7 @@
 			isa = PBXGroup;
 			children = (
 				70A4DA000000000000000004 /* Tonada.app */,
+				70A4DA00000000000000001E /* TonadaCompartir.appex */,
 				70A4DA000000000000000005 /* TonadaPruebas.xctest */,
 			);
 			name = Products;
@@ -94,10 +144,12 @@
 				70A4DA00000000000000000F /* Sources */,
 				70A4DA000000000000000009 /* Frameworks */,
 				70A4DA000000000000000010 /* Resources */,
+				70A4DA000000000000000021 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				70A4DA000000000000000027 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				70A4DA000000000000000007 /* Tonada */,
@@ -128,6 +180,26 @@
 			productReference = 70A4DA000000000000000005 /* TonadaPruebas.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		70A4DA000000000000000020 /* TonadaCompartir */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 70A4DA000000000000000028 /* Build configuration list for PBXNativeTarget "TonadaCompartir" */;
+			buildPhases = (
+				70A4DA000000000000000026 /* Sources */,
+				70A4DA000000000000000024 /* Frameworks */,
+				70A4DA000000000000000025 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				70A4DA000000000000000023 /* TonadaCompartir */,
+			);
+			name = TonadaCompartir;
+			productName = TonadaCompartir;
+			productReference = 70A4DA00000000000000001E /* TonadaCompartir.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -144,6 +216,9 @@
 					70A4DA000000000000000011 = {
 						CreatedOnToolsVersion = 16.0;
 						TestTargetID = 70A4DA000000000000000003;
+					};
+					70A4DA000000000000000020 = {
+						CreatedOnToolsVersion = 16.0;
 					};
 				};
 			};
@@ -162,6 +237,7 @@
 			projectRoot = "";
 			targets = (
 				70A4DA000000000000000003 /* Tonada */,
+				70A4DA000000000000000020 /* TonadaCompartir */,
 				70A4DA000000000000000011 /* TonadaPruebas */,
 			);
 		};
@@ -176,6 +252,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		70A4DA000000000000000014 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		70A4DA000000000000000025 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -221,6 +304,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		70A4DA000000000000000026 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -228,6 +318,11 @@
 			isa = PBXTargetDependency;
 			target = 70A4DA000000000000000003 /* Tonada */;
 			targetProxy = 70A4DA000000000000000001 /* PBXContainerItemProxy */;
+		};
+		70A4DA000000000000000027 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 70A4DA000000000000000020 /* TonadaCompartir */;
+			targetProxy = 70A4DA00000000000000001F /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -348,6 +443,38 @@
 			};
 			name = Release;
 		};
+		70A4DA000000000000000029 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = NO;
+				INFOPLIST_FILE = TonadaCompartir/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.camilo13.tonada.compartir;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		70A4DA00000000000000002A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = NO;
+				INFOPLIST_FILE = TonadaCompartir/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.camilo13.tonada.compartir;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -374,6 +501,15 @@
 			buildConfigurations = (
 				70A4DA00000000000000001B /* Debug */,
 				70A4DA00000000000000001C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		70A4DA000000000000000028 /* Build configuration list for PBXNativeTarget "TonadaCompartir" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				70A4DA000000000000000029 /* Debug */,
+				70A4DA00000000000000002A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
