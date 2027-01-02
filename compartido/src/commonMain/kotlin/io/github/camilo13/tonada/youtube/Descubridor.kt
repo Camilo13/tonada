@@ -1,5 +1,7 @@
 package io.github.camilo13.tonada.youtube
 
+import kotlinx.coroutines.delay
+
 /** Un artista de YouTube Music. [url] abre su canal; [oyentes]: los que lo siguen o los que lo oyen al mes, lo que YouTube diga. */
 data class ArtistaEnInternet(val nombre: String, val url: String, val imagen: String?, val oyentes: Long?)
 
@@ -29,3 +31,15 @@ interface Descubridor {
   /** Las listas que armó la gente en YouTube Music. */
   suspend fun listasDeLaGente(texto: String): List<ListaEnInternet>
 }
+
+/** La mezcla, con paciencia: a veces YouTube contesta sin la de una canción que sí la tiene, y a la segunda la da. */
+suspend fun Descubridor.mezclaDe(video: String): List<EnInternet> =
+  try {
+    mezcla(video)
+  } catch (e: NoSePudo) {
+    if (e.motivo != Motivo.NO_SE_PUEDE) throw e
+    delay(OTRA_VEZ_MS)
+    mezcla(video)
+  }
+
+private const val OTRA_VEZ_MS = 1_000L

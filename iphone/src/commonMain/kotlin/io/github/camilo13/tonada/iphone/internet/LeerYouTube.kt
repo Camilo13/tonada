@@ -120,7 +120,8 @@ internal fun cuantos(texto: String?): Long? {
 
 /** La «radio»: la canción y unas 25 parecidas, sin las que no dicen cuánto duran. */
 fun leerMezcla(r: JsonElement): List<EnInternet> {
-  val lista = r.en("contents", "twoColumnWatchNextResults", "playlist", "playlist", "contents") ?: cambio()
+  val pagina = r.en("contents", "twoColumnWatchNextResults") ?: cambio()
+  val lista = pagina.en("playlist", "playlist", "contents") ?: throw NoSePudo(Motivo.NO_SE_PUEDE)
   return lista.lista
     .mapNotNull { it.en("playlistPanelVideoRenderer") }
     .mapNotNull { v -> cancion(v.en("videoId").texto, v.en("title").escrito, (v.en("longBylineText") ?: v.en("shortBylineText")).escrito, duracionDe(v.en("lengthText").escrito), laMasGrande(v.en("thumbnail", "thumbnails"))) }
