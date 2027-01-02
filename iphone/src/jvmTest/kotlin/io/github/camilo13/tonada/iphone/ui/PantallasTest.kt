@@ -97,13 +97,14 @@ class PantallasTest : EnPantalla() {
       a.ir(Ruta.Ajustes)
       foto("24-ajustes-completos")
       // La bolita, del medio a la punta: la letra cambia al soltar.
-      sendPointerEvent(PointerEventType.Press, Offset(196f, 780f) * 2f)
-      for (x in 210..364 step 14) {
-        sendPointerEvent(PointerEventType.Move, Offset(x.toFloat(), 780f) * 2f)
+      val barra = donde("Tamaño de la letra")
+      sendPointerEvent(PointerEventType.Press, barra.center)
+      for (paso in 1..12) {
+        sendPointerEvent(PointerEventType.Move, barra.center + Offset(barra.width / 2 * paso / 12, 0f))
         pasar(1)
       }
       assertEquals(TamanoLetra.MEDIANA, i.t.preferencias.apariencia.first().letra)
-      sendPointerEvent(PointerEventType.Release, Offset(364f, 780f) * 2f)
+      sendPointerEvent(PointerEventType.Release, barra.centerRight)
       withTimeoutOrNull(5_000) { while (i.t.preferencias.apariencia.first().letra != TamanoLetra.entries.last()) pasar(1) } ?: throw AssertionError("No cambió la letra")
     }
   }
