@@ -11,6 +11,7 @@ import io.github.camilo13.tonada.youtube.ListaEnInternet
 import io.github.camilo13.tonada.youtube.Motivo
 import io.github.camilo13.tonada.youtube.NoSePudo
 import io.github.camilo13.tonada.youtube.TipoDeBusqueda
+import io.github.camilo13.tonada.youtube.mezclaDe
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Un género o un momento: sus canciones de muchos artistas y las listas que armó la gente. */
@@ -89,7 +90,7 @@ class Explorar(
   /** Una lista compartida desde YouTube, con su nombre. */
   suspend fun listaCompartida(url: String): ListaCompartida = recordado(llaveDeCompartida(url)) { descubrir.listaCompartida(url) }
 
-  suspend fun mezcla(video: String): List<EnInternet> = recordado(llaveDeMezcla(video)) { descubrir.mezcla(video) }
+  suspend fun mezcla(video: String): List<EnInternet> = recordado(llaveDeMezcla(video)) { descubrir.mezclaDe(video) }
 
   /** La mezcla de [semilla] o, si no se puede traer (sin internet, el robot, YouTube cambió algo), [canciones] al azar. */
   suspend fun mezclaAlAzar(canciones: List<EnInternet>, semilla: EnInternet = canciones.random()): List<EnInternet> =

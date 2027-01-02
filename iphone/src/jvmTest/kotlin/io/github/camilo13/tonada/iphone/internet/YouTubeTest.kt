@@ -123,6 +123,8 @@ class YouTubeTest {
   @Test
   fun `si youtube cambia algo, lo dice`() = runTest {
     for (leer in listOf(::leerArtistas, ::leerMezcla)) assertEquals(Motivo.CAMBIO, assertFailsWith<NoSePudo> { leer(Json.parseToJsonElement("{}")) }.motivo)
+    // El video está, pero sin mezcla.
+    assertEquals(Motivo.NO_SE_PUEDE, assertFailsWith<NoSePudo> { leerMezcla(Json.parseToJsonElement("""{"contents":{"twoColumnWatchNextResults":{"results":{}}}}""")) }.motivo)
     // Que no haya nada no es una falla.
     val nada = Json.parseToJsonElement("""{"contents":{"tabbedSearchResultsRenderer":{"tabs":[{"tabRenderer":{"content":{"sectionListRenderer":{"contents":[{"itemSectionRenderer":{}}]}}}}]}}}""")
     assertEquals(emptyList(), leerArtistas(nada))

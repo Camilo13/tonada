@@ -12,6 +12,7 @@ import io.github.camilo13.tonada.youtube.EnInternet
 import io.github.camilo13.tonada.youtube.Motivo
 import io.github.camilo13.tonada.youtube.NoSePudo
 import io.github.camilo13.tonada.youtube.TipoDeBusqueda
+import io.github.camilo13.tonada.youtube.mezclaDe
 import kotlinx.coroutines.delay
 
 /** De dónde saca el Inicio lo de internet (en la app, YouTube Music; en las pruebas, de mentiras). Lanzan NoSePudo. */
@@ -27,7 +28,7 @@ interface Fuentes {
 class FuentesDeYouTube(private val buscador: Busquedas, private val descubrir: Descubridor) : Fuentes {
   override suspend fun canciones(texto: String) = buscador.buscar(texto, TipoDeBusqueda.CANCIONES).canciones
 
-  override suspend fun mezcla(video: String) = descubrir.mezcla(video)
+  override suspend fun mezcla(video: String) = descubrir.mezclaDe(video)
 
   override suspend fun artistas(texto: String) = descubrir.artistas(texto)
 }

@@ -10,12 +10,14 @@ import io.github.camilo13.tonada.youtube.Motivo
 import io.github.camilo13.tonada.youtube.NoSePudo
 import io.github.camilo13.tonada.youtube.PaginaEnInternet
 import io.github.camilo13.tonada.youtube.TipoDeBusqueda
+import io.github.camilo13.tonada.youtube.mezclaDe
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 
 class ExplorarTest {
   private val pedidos = mutableListOf<String>()
@@ -111,4 +113,18 @@ class ExplorarTest {
   }
 
   private fun una(id: String, artista: String) = EnInternet(id, "Tema $id", artista, 200_000, null)
+
+  @Test
+  fun `si YouTube contesta sin la mezcla, se pide otra vez y ya`() = runTest {
+    falla = Motivo.NO_SE_PUEDE
+    assertEquals(Motivo.NO_SE_PUEDE, assertFailsWith<NoSePudo> { descubrir.mezclaDe("x") }.motivo)
+    assertEquals(listOf("mezcla:x", "mezcla:x"), pedidos)
+    // Con lo demás no se insiste: si pide comprobar que no es un robot, sería peor.
+    for (m in Motivo.entries - Motivo.NO_SE_PUEDE) {
+      pedidos.clear()
+      falla = m
+      assertEquals(m, assertFailsWith<NoSePudo> { descubrir.mezclaDe("x") }.motivo)
+      assertEquals(listOf("mezcla:x"), pedidos)
+    }
+  }
 }
