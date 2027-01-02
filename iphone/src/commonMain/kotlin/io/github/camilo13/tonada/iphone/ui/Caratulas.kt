@@ -18,18 +18,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import io.github.camilo13.tonada.datos.Cancion
+import io.github.camilo13.tonada.inicio.Mezcla
 import io.github.camilo13.tonada.iphone.Carpeta
 import io.github.camilo13.tonada.reglas.cuadroDeCaratula
 import io.github.camilo13.tonada.reglas.imagenGrande
 import io.github.camilo13.tonada.reproductor.EnLaCola
+import io.github.camilo13.tonada.ui.ArteDeMezcla
 import io.github.camilo13.tonada.ui.CuadroTonal
 import io.github.camilo13.tonada.ui.Iconos
 import io.github.camilo13.tonada.ui.LocalTemaClaro
+import io.github.camilo13.tonada.ui.MarcoDeArtista
 import io.github.camilo13.tonada.ui.MarcoDeInternet
 import io.github.camilo13.tonada.ui.colorDe
 import io.github.camilo13.tonada.ui.colorDeFondo
@@ -49,21 +53,26 @@ class Caratulas(private val carpeta: Carpeta, private val traer: suspend (String
   /** [imagen] es null si ya se sabe que no trae. */
   private class Leida(val imagen: ImageBitmap?)
 
+  /** Hasta [caben] puntos entre todas. */
   private class Guardadas(private val caben: Int) {
     private val todas = LinkedHashMap<String, Leida>()
+    private var puntos = 0
+
+    private fun Leida?.ocupa() = this?.imagen?.let { it.width * it.height } ?: 0
 
     operator fun get(llave: String): Leida? = todas.remove(llave)?.also { todas[llave] = it }
 
     operator fun set(llave: String, l: Leida) {
+      puntos += l.ocupa() - todas.remove(llave).ocupa()
       todas[llave] = l
-      // La que lleva más tiempo sin verse.
-      if (todas.size > caben) todas.remove(todas.keys.first())
+      // Salen las que llevan más tiempo sin verse.
+      while (puntos > caben && todas.size > 1) puntos -= todas.remove(todas.keys.first()).ocupa()
     }
   }
 
-  // Una grande ocupa casi 2 MB.
-  private val chicas = Guardadas(400)
-  private val grandes = Guardadas(20)
+  // Cada punto son 4 bytes: unos 40 MB de cada una. Caben 400 chicas de tu música y 20 grandes.
+  private val chicas = Guardadas(400 * CHICA * CHICA)
+  private val grandes = Guardadas(20 * GRANDE * GRANDE)
 
   private fun donde(grande: Boolean) = if (grande) grandes else chicas
 
@@ -77,7 +86,7 @@ class Caratulas(private val carpeta: Carpeta, private val traer: suspend (String
     val imagen =
       withContext(LECTORES) {
         // Una imagen dañada es como no tener.
-        carpeta.etiquetas(carpeta.rutaDe(c))?.caratula?.let { runCatching { cuadrada(it, if (grande) 720 else 160) }.getOrNull() }
+        carpeta.etiquetas(carpeta.rutaDe(c))?.caratula?.let { runCatching { cuadrada(it, if (grande) GRANDE else CHICA) }.getOrNull() }
       }
     donde(grande)[llave(c)] = Leida(imagen)
     return imagen
@@ -91,7 +100,7 @@ class Caratulas(private val carpeta: Carpeta, private val traer: suspend (String
     val imagen =
       withContext(LECTORES) {
         try {
-          traer(if (grande) imagenGrande(url) else url).let { runCatching { cuadrada(it, if (grande) 720 else 160) }.getOrNull() }
+          traer(if (grande) imagenGrande(url) else url).let { runCatching { cuadrada(it, if (grande) GRANDE else DE_TARJETA) }.getOrNull() }
         } catch (_: IOException) {
           null
         }
@@ -102,6 +111,11 @@ class Caratulas(private val carpeta: Carpeta, private val traer: suspend (String
 
   private companion object {
     val LECTORES = Dispatchers.IO.limitedParallelism(3)
+    const val GRANDE = 720
+    const val CHICA = 160
+
+    /** Las de internet también van en las tarjetas del Inicio. */
+    const val DE_TARJETA = 240
   }
 }
 
@@ -152,6 +166,16 @@ private fun imagenDeInternet(url: String, grande: Boolean): ImageBitmap? {
 fun CaratulaDeInternet(c: EnInternet, modifier: Modifier = Modifier, forma: Shape = RoundedCornerShape(6.dp), grande: Boolean = false) {
   MarcoDeInternet(c, modifier, forma) { url -> imagenDeInternet(url, grande)?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } }
 }
+
+/** Un artista de internet en redondo: su foto si la trae; mientras, sus iniciales. */
+@Composable
+fun RetratoDeArtista(nombre: String, url: String?, modifier: Modifier = Modifier, grande: Boolean = false) {
+  MarcoDeArtista(nombre, modifier) { url?.let { imagenDeInternet(it, grande) }?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } }
+}
+
+/** La carátula de una mezcla: cuatro de sus canciones. [n]: cuál de las mezclas es. */
+@Composable
+fun ArteDeMezcla(m: Mezcla, n: Int, modifier: Modifier) = ArteDeMezcla(m, n, modifier) { c, suyo -> CaratulaDeInternet(c, suyo, RectangleShape) }
 
 /** La de una de la cola, venga de donde venga. */
 @Composable

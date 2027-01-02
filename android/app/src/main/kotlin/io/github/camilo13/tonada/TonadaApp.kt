@@ -42,6 +42,7 @@ import io.github.camilo13.tonada.youtube.BuscadorEnLinea
 import io.github.camilo13.tonada.youtube.CacheEnLinea
 import io.github.camilo13.tonada.youtube.Descubrir
 import io.github.camilo13.tonada.youtube.DireccionesDeAudio
+import io.github.camilo13.tonada.youtube.conEspera
 import io.github.camilo13.tonada.youtube.EstadoDeGuardia
 import io.github.camilo13.tonada.youtube.Guardia
 import io.github.camilo13.tonada.youtube.LectorDeSpotify
@@ -133,14 +134,14 @@ class TonadaApp : Application(), SingletonImageLoader.Factory {
   val descubrir by lazy { Descubrir() }
 
   /** Las páginas de Explorar, guardadas un día en la memoria. */
-  val explorar by lazy { Explorar(buscador, descubrir, enPausa = { guardia.pausaHasta() != null }) }
+  val explorar by lazy { Explorar(buscador.conEspera(), descubrir, enPausa = { guardia.pausaHasta() != null }) }
 
   /** El video de YouTube de tus canciones y de las de Spotify (la tabla en_youtube). */
   private val idsDeYouTube by lazy { IdsEnLaBase(base.enYouTube()) }
 
   /** «Para ti» en el Inicio: lo de la última vez al abrir, y se renueva con Wi-Fi cada 12 horas. */
   val inicioEnLinea by lazy {
-    InicioEnLinea(File(filesDir, "inicio.json"), Recomendador(FuentesDeYouTube(buscador, descubrir), idsDeYouTube), alcance, enPausa = { guardia.pausaHasta() != null })
+    InicioEnLinea(FileSystem.SYSTEM, File(filesDir, "inicio.json").toOkioPath(), Recomendador(FuentesDeYouTube(buscador.conEspera(), descubrir), idsDeYouTube), alcance, enPausa = { guardia.pausaHasta() != null })
   }
 
   /** Lo que llega compartido desde Spotify: su página pública, sin cuenta. */

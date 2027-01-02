@@ -1,6 +1,7 @@
 package io.github.camilo13.tonada.youtube
 
 import java.io.File
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -117,7 +118,7 @@ class YouTubeEnVivoTest {
   }
 
   @Test
-  fun `descubrir trae mezclas, artistas, albumes y listas`() {
+  fun `descubrir trae mezclas, artistas, albumes y listas`() = runBlocking {
     assumeTrue(System.getenv("TONADA_EN_VIVO") == "1")
     val d = Descubrir()
     // «Celos», de Los Fantasmas del Caribe: la radio de YouTube Music trae muchos artistas.
@@ -128,7 +129,7 @@ class YouTubeEnVivoTest {
     assertTrue(mezcla.size >= 15)
     assertTrue(mezcla.mapNotNull { it.artista }.distinct().size >= 5)
     val artistas = d.artistas("Jhonny Rivera")
-    println("Artistas: " + artistas.take(6).joinToString { "${it.nombre} (${it.suscriptores}, imagen=${it.imagen != null})" })
+    println("Artistas: " + artistas.take(6).joinToString { "${it.nombre} (${it.oyentes}, imagen=${it.imagen != null})" })
     assertTrue(artistas.size >= 3)
     val albumes = d.albumes("Jhonny Rivera")
     println("Álbumes: " + albumes.take(5).joinToString { "${it.nombre} de ${it.de} (${it.canciones})" })

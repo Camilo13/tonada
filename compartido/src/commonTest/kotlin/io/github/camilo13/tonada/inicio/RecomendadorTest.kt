@@ -6,12 +6,12 @@ import io.github.camilo13.tonada.youtube.ArtistaEnInternet
 import io.github.camilo13.tonada.youtube.EnInternet
 import io.github.camilo13.tonada.youtube.Motivo
 import io.github.camilo13.tonada.youtube.NoSePudo
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
-import org.junit.Test
 
 class RecomendadorTest {
   private fun cancion(id: String, titulo: String, artista: String, veces: Int = 0, ms: Long = 200_000) =
@@ -35,7 +35,7 @@ class RecomendadorTest {
       if (falla != null && pedidos.size == 2) throw NoSePudo(falla)
     }
 
-    override fun canciones(texto: String): List<EnInternet> {
+    override suspend fun canciones(texto: String): List<EnInternet> {
       pedido("canciones:$texto")
       return when (texto) {
         "Los Fantasmas del Caribe Celos" -> listOf(yt("celos", "Celos", "Los Fantasmas del Caribe"))
@@ -45,12 +45,12 @@ class RecomendadorTest {
       }
     }
 
-    override fun mezcla(video: String): List<EnInternet> {
+    override suspend fun mezcla(video: String): List<EnInternet> {
       pedido("mezcla:$video")
       return listOf(yt(video, "Celos", "Los Fantasmas del Caribe")) + (1..9).map { yt("m$it", "Tema $it", "Artista $it") }
     }
 
-    override fun artistas(texto: String): List<ArtistaEnInternet> {
+    override suspend fun artistas(texto: String): List<ArtistaEnInternet> {
       pedido("artistas:$texto")
       // El buscado, uno que solo lleva su nombre (no es parecido) y un parecido de verdad.
       val iniciales = texto.split(" ").joinToString("") { it.take(1) }
@@ -106,12 +106,7 @@ class RecomendadorTest {
   @Test
   fun `sin internet o con el robot se para todo`() = runBlocking {
     for (motivo in listOf(Motivo.SIN_INTERNET, Motivo.ROBOT)) {
-      try {
-        Recomendador(Falsas(falla = motivo), Tabla(), respiro = {}).traer(tuyas)
-        fail("debió parar con $motivo")
-      } catch (e: NoSePudo) {
-        assertEquals(motivo, e.motivo)
-      }
+      assertEquals(motivo, assertFailsWith<NoSePudo> { Recomendador(Falsas(falla = motivo), Tabla(), respiro = {}).traer(tuyas) }.motivo)
     }
     // Si YouTube cambió algo en una parte, se sigue con las demás.
     val p = Recomendador(Falsas(falla = Motivo.CAMBIO), Tabla(), respiro = {}).traer(tuyas)
@@ -164,6 +159,9 @@ class RecomendadorTest {
         faltan = listOf(Falta("Jhonny Rivera", 6, emptyList())),
       )
     assertEquals(p, paraTiDeJson(p.comoJson()))
+    // Lo que guardó una versión de antes, con el nombre que tenía entonces.
+    val deAntes = """{"version":1,"cuando":5,"mezclas":[],"noTienes":[],"parecidos":[{"nombre":"Alzate","url":"u","imagen":null,"como":"Jhonny Rivera","suscriptores":5980000}],"faltan":[]}"""
+    assertEquals(ParaTi(5, parecidos = listOf(Parecido(ArtistaEnInternet("Alzate", "u", null, 5_980_000), "Jhonny Rivera"))), paraTiDeJson(deAntes))
     assertNull(paraTiDeJson("{\"version\":99}"))
     assertNull(paraTiDeJson("no es json"))
   }

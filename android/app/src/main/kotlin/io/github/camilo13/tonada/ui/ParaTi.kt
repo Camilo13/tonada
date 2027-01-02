@@ -1,31 +1,9 @@
 package io.github.camilo13.tonada.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -33,19 +11,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.github.camilo13.tonada.contenedor
@@ -53,20 +22,15 @@ import io.github.camilo13.tonada.datos.AjustesEnLinea
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.Preferencias
 import io.github.camilo13.tonada.importar.Importador
-import io.github.camilo13.tonada.inicio.Falta
-import io.github.camilo13.tonada.inicio.GENEROS
-import io.github.camilo13.tonada.inicio.MOMENTOS
 import io.github.camilo13.tonada.inicio.Mezcla
 import io.github.camilo13.tonada.inicio.ParaTi
-import io.github.camilo13.tonada.inicio.Parecido
-import io.github.camilo13.tonada.inicio.Rincon
-import io.github.camilo13.tonada.reglas.laTienes
 import io.github.camilo13.tonada.reglas.AlEscuchar
 import io.github.camilo13.tonada.reglas.EstadoEnInternet
 import io.github.camilo13.tonada.reglas.TEXTO_SOLO_CON_WIFI
 import io.github.camilo13.tonada.reglas.alEscucharEnLinea
 import io.github.camilo13.tonada.reglas.estadoEnInternet
 import io.github.camilo13.tonada.reglas.idEnLinea
+import io.github.camilo13.tonada.reglas.laTienes
 import io.github.camilo13.tonada.reglas.plural
 import io.github.camilo13.tonada.reglas.textoNoSeBusco
 import io.github.camilo13.tonada.reproductor.ColaQueCrece
@@ -214,17 +178,8 @@ fun LazyListScope.filasDeInternet(llave: String, filas: List<FilaDeInternet>, su
 // ---------- El Inicio con internet ----------
 
 /** Arriba en el Inicio: «Tus mezclas» y «Canciones que no tienes». */
-fun LazyListScope.paraTiArriba(p: ParaTi, filasNoTienes: List<FilaDeInternet>, todas: Boolean, verTodas: () -> Unit, suena: String?, fraccion: () -> Float?, alTocarNoTienes: (Int) -> Unit, alBoton: (FilaDeInternet) -> Unit) {
-  if (p.mezclas.isNotEmpty()) {
-    item(key = "mezclas") {
-      val nav = LocalAcciones.current.navegador
-      Seccion("Tus mezclas", "Hechas con tu música") {
-        Carrusel(p.mezclas, { it.video }) { m ->
-          Tarjeta(m.nombre, m.con, { nav.ir(Ruta.Mezcla(m.video)) }) { ArteDeMezcla(m, p.mezclas.indexOf(m), it) }
-        }
-      }
-    }
-  }
+fun LazyListScope.paraTiArriba(p: ParaTi, abrirMezcla: (Mezcla) -> Unit, filasNoTienes: List<FilaDeInternet>, todas: Boolean, verTodas: () -> Unit, suena: String?, fraccion: () -> Float?, alTocarNoTienes: (Int) -> Unit, alBoton: (FilaDeInternet) -> Unit) {
+  tusMezclas(p.mezclas, abrirMezcla) { c, m -> ImagenDe(c.imagen, m) }
   if (filasNoTienes.isNotEmpty()) {
     item(key = "no-tienes") {
       Seccion("Canciones que no tienes", "De tus mezclas · tócala y suena en línea", verTodas = if (todas || filasNoTienes.size <= POCAS) null else verTodas) {}
@@ -233,162 +188,19 @@ fun LazyListScope.paraTiArriba(p: ParaTi, filasNoTienes: List<FilaDeInternet>, t
   }
 }
 
-/** Abajo en el Inicio: los artistas que te pueden gustar y lo que te falta de los tuyos. */
-fun LazyListScope.paraTiAbajo(p: ParaTi) {
-  if (p.parecidos.isNotEmpty()) {
-    item(key = "parecidos") {
-      val nav = LocalAcciones.current.navegador
-      Seccion("Artistas que te pueden gustar", "Parecidos a los que escuchas") {
-        Carrusel(p.parecidos, { it.artista.url }) { a: Parecido ->
-          Tarjeta(a.artista.nombre, "Como ${a.como}", { nav.ir(Ruta.ArtistaDeInternet(a.artista.nombre)) }, redonda = true) {
-            CaratulaDeArtista(a.artista.nombre, a.artista.imagen, it)
-          }
-        }
-      }
-    }
-  }
-  p.faltan.forEach { f -> item(key = "falta:" + f.artista) { TarjetaFalta(f) } }
-}
-
+/** La carátula de una mezcla: cuatro de sus canciones. */
 @Composable
-private fun TarjetaFalta(f: Falta) {
-  val nav = LocalAcciones.current.navegador
-  Surface(
-    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    shape = MaterialTheme.shapes.medium,
-    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp).clip(MaterialTheme.shapes.medium).clickable { nav.ir(Ruta.ArtistaDeInternet(f.artista)) },
-  ) {
-    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-      CaratulaDeArtista(f.artista, f.canciones.firstOrNull()?.imagen, Modifier.size(52.dp))
-      Spacer(Modifier.width(14.dp))
-      Column(Modifier.weight(1f)) {
-        Text("De ${f.artista} te faltan ${f.canciones.size}", fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(
-          if (f.tienes > 0) "Tienes ${f.tienes} de sus canciones" else "Todavía no tienes ninguna",
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
-      Icon(Iconos.adelante, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.outline)
-    }
-  }
-}
-
-/** La carátula de una mezcla: cuatro de sus canciones y la etiqueta «Mezcla» del color de la app. */
-@Composable
-fun ArteDeMezcla(m: Mezcla, n: Int, modifier: Modifier) {
-  val acento = MaterialTheme.colorScheme.primary
-  val desde = girarTono(acento, 24f * n)
-  val hasta = girarTono(acento, 24f * n + 40f, 0.45f)
-  val fondo = Brush.linearGradient(listOf(desde, hasta))
-  val cuatro = m.canciones.drop(1).filter { it.imagen != null }.take(4)
-  Box(modifier.clip(RoundedCornerShape(8.dp)).background(fondo)) {
-    if (cuatro.size == 4) {
-      Column(Modifier.fillMaxSize()) {
-        for (fila in cuatro.chunked(2)) {
-          Row(Modifier.weight(1f).fillMaxWidth()) {
-            for (c in fila) {
-              AsyncImage(model = ImagenDeInternet(c.imagen!!), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.weight(1f).fillMaxSize())
-            }
-          }
-        }
-      }
-    } else {
-      Icon(Iconos.aleatorio, null, Modifier.align(Alignment.Center).size(48.dp), tint = tintaSobre(desde, hasta))
-    }
-    Text(
-      "Mezcla",
-      color = MaterialTheme.colorScheme.onPrimary,
-      fontSize = 12.sp,
-      fontWeight = FontWeight.Bold,
-      modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(4.dp)).background(acento).padding(horizontal = 6.dp, vertical = 2.dp),
-    )
-  }
-}
+fun ArteDeMezcla(m: Mezcla, n: Int, modifier: Modifier) = ArteDeMezcla(m, n, modifier) { c, suyo -> ImagenDe(c.imagen, suyo) }
 
 /** Un artista de internet en redondo: su foto si la trae; mientras, sus iniciales. */
 @Composable
-fun CaratulaDeArtista(nombre: String, imagen: String?, modifier: Modifier) {
-  val (fondo, tinta) = colorDe(nombre, LocalTemaClaro.current)
-  Box(modifier.clip(CircleShape).background(fondo), contentAlignment = Alignment.Center) {
-    Text(iniciales(nombre), color = tinta, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-    if (imagen != null) AsyncImage(model = ImagenDeInternet(imagen), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-  }
+fun CaratulaDeArtista(nombre: String, imagen: String?, modifier: Modifier) = MarcoDeArtista(nombre, modifier) { ImagenDe(imagen, Modifier.fillMaxSize()) }
+
+@Composable
+private fun ImagenDe(url: String?, modifier: Modifier) {
+  if (url != null) AsyncImage(model = ImagenDeInternet(url), contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
 }
 
 private const val POCAS = 4
-
-// ---------- Explorar ----------
-
-/** Explorar, al final del Inicio: Sorpréndeme y los géneros, artistas y momentos. */
-fun LazyListScope.explorar(sorpresa: EstadoSorpresa, alSorprender: () -> Unit, tusArtistas: List<String>, unoAlAzar: () -> String?) {
-  item(key = "explorar") {
-    Seccion("Explorar", "Para cuando quieres algo distinto") {
-      TarjetaSorprendeme(sorpresa, Modifier.padding(horizontal = 16.dp), alSorprender)
-    }
-  }
-  item(key = "explorar-pestanas") { PestanasExplorar(tusArtistas, unoAlAzar) }
-}
-
-@Composable
-private fun PestanasExplorar(tusArtistas: List<String>, unoAlAzar: () -> String?) {
-  val nav = LocalAcciones.current.navegador
-  var pestana by rememberSaveable { mutableStateOf(PestanaExplorar.GENEROS) }
-  Column(Modifier.padding(top = 16.dp)) {
-    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      PestanaExplorar.entries.forEach { p -> FilterChip(selected = pestana == p, onClick = { pestana = p }, label = { Text(p.nombre) }) }
-    }
-    Spacer(Modifier.height(12.dp))
-    when (pestana) {
-      PestanaExplorar.GENEROS -> Baldosas(GENEROS, Modifier.padding(horizontal = 16.dp)) { nav.ir(Ruta.Rincon(it.nombre, it.consulta)) }
-      PestanaExplorar.MOMENTOS -> Baldosas(MOMENTOS, Modifier.padding(horizontal = 16.dp), giro = 180f) { nav.ir(Ruta.Rincon(it.nombre, it.consulta)) }
-      PestanaExplorar.ARTISTAS -> BuscarArtista(tusArtistas, unoAlAzar)
-    }
-  }
-}
-
-@Composable
-private fun BuscarArtista(tusArtistas: List<String>, unoAlAzar: () -> String?) {
-  val nav = LocalAcciones.current.navegador
-  val foco = LocalFocusManager.current
-  var texto by rememberSaveable { mutableStateOf("") }
-  fun ir(nombre: String) {
-    if (nombre.isBlank()) return
-    foco.clearFocus()
-    nav.ir(Ruta.ArtistaDeInternet(nombre.trim()))
-  }
-  Column(Modifier.padding(horizontal = 16.dp)) {
-    CampoDeBusqueda(texto, { texto = it }, "Busca un artista", KeyboardActions(onSearch = { ir(texto) }), Iconos.persona, conBorrar = false, margen = 0.dp)
-    TextButton(onClick = { unoAlAzar()?.let(::ir) }) {
-      Icon(Iconos.aleatorio, null, Modifier.size(18.dp))
-      Spacer(Modifier.width(8.dp))
-      Text("Uno al azar")
-    }
-    if (tusArtistas.isNotEmpty()) {
-      FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        tusArtistas.forEach { a -> SuggestionChip(onClick = { ir(a) }, label = { Text(a) }) }
-      }
-    }
-  }
-}
-
-/** Sin internet, o con datos y escuchar en línea solo para Wi-Fi: una línea arriba, y lo de siempre. */
-@Composable
-fun LineaSinInternet(texto: String, alTocar: (() -> Unit)? = null) {
-  Row(
-    Modifier.fillMaxWidth()
-      .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
-      .clip(MaterialTheme.shapes.small)
-      .let { if (alTocar != null) it.clickable(onClick = alTocar) else it }
-      .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-      .padding(horizontal = 12.dp, vertical = 10.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Icon(Iconos.sinInternet, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    Spacer(Modifier.width(10.dp))
-    Text(texto, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-    if (alTocar != null) Icon(Iconos.adelante, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.outline)
-  }
-}
 
 private const val NINGUNA_EN_YOUTUBE = "No encontré esas canciones en YouTube Music."

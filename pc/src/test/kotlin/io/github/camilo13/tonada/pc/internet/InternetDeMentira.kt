@@ -77,17 +77,17 @@ class InternetDeMentira(private val audio: ByteArray = deRecurso("tono.webm"), p
   /** Lo de Explorar: las listas salen por su id; lo demás, siempre lo mismo. */
   override val descubrir =
     object : Descubridor {
-      override fun mezcla(video: String) = resultados
+      override suspend fun mezcla(video: String) = resultados
 
-      override fun deLista(lista: String) = listaCompartida(lista).canciones
+      override suspend fun deLista(lista: String) = listaCompartida(lista).canciones
 
-      override fun listaCompartida(lista: String) = listas[listaDeYouTube(lista)] ?: throw NoSePudo(Motivo.NO_SE_PUEDE)
+      override suspend fun listaCompartida(lista: String) = listas[listaDeYouTube(lista)] ?: throw NoSePudo(Motivo.NO_SE_PUEDE)
 
-      override fun artistas(texto: String) = artistas
+      override suspend fun artistas(texto: String) = artistas
 
-      override fun albumes(texto: String) = albumes
+      override suspend fun albumes(texto: String) = albumes
 
-      override fun listasDeLaGente(texto: String) = deLaGente
+      override suspend fun listasDeLaGente(texto: String) = deLaGente
     }
 
   override fun deSpotify(enlace: EnlaceDeSpotify) = deSpotify[enlace] ?: throw NoSePudo(Motivo.NO_SE_PUEDE)

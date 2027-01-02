@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
+import io.github.camilo13.tonada.inicio.Rincon
 import io.github.camilo13.tonada.reglas.EnlaceDeSpotify
 import io.github.camilo13.tonada.ui.Iconos
 
@@ -31,6 +32,15 @@ sealed interface Ruta {
   data class DeYouTube(val lista: String) : Ruta
 
   data class DeSpotify(val enlace: EnlaceDeSpotify) : Ruta
+
+  /** La mezcla de una canción, por el video. */
+  data class DeMezcla(val video: String) : Ruta
+
+  /** Un género o un momento de Explorar. */
+  data class DeRincon(val rincon: Rincon) : Ruta
+
+  /** Un artista de YouTube Music, por su nombre. */
+  data class ArtistaDeInternet(val nombre: String) : Ruta
 
   companion object {
     const val FAVORITAS = "favoritas"

@@ -119,6 +119,7 @@ class IphoneDeMentira(val raiz: File = createTempDirectory("tonada-iphone").toFi
         etiquetas = ::deFfmpeg,
         sonido = { _, _, avisar -> SonidoDeMentira(avisar).also { sonido = it } },
         version = "de prueba",
+        respiroMs = 0,
         elegirAudios = { eligioAudios++ },
       ),
       alcance,

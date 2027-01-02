@@ -4,11 +4,11 @@ import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.youtube.ArtistaEnInternet
 import io.github.camilo13.tonada.youtube.EnInternet
 import kotlin.random.Random
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ParaTiTest {
   private fun cancion(id: String, titulo: String, artista: String, ms: Long = 200_000) =
@@ -135,11 +135,11 @@ class ParaTiTest {
   }
 
   @Test
-  fun `suscriptores y cuantas de cuantos`() {
-    assertEquals("7,8 M de suscriptores", suscriptores(7_760_000))
-    assertEquals("14 M de suscriptores", suscriptores(14_000_000))
-    assertEquals("447 mil suscriptores", suscriptores(447_000))
-    assertEquals("950 suscriptores", suscriptores(950))
+  fun `oyentes y cuantas de cuantos`() {
+    assertEquals("7,8 M de oyentes", oyentes(7_760_000))
+    assertEquals("14 M de oyentes", oyentes(14_000_000))
+    assertEquals("447 mil oyentes", oyentes(447_000))
+    assertEquals("950 oyentes", oyentes(950))
     val m = listOf(yt("a", "A", "Rhapsodia"), yt("b", "B", "rhapsodia"), yt("c", "C", "Los Melódicos"), yt("d", "D", null))
     assertEquals("4 canciones de 2 artistas", cuantasDeCuantos(m))
     assertEquals("1 canción", cuantasDeCuantos(m.take(1)))

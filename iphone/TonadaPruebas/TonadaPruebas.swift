@@ -98,13 +98,16 @@ final class TonadaPruebas: XCTestCase {
     XCTAssert(ver("Cerrar el reproductor").waitForExistence(timeout: 5))
     sleep(1)
     foto("13-antes-de-esconderla")
-    // Escondida sigue sonando: en las dos fotos se ve cuánto avanzó el reloj.
+    // Escondida sigue sonando: el reloj avanza lo que estuvo escondida.
+    let antes = reloj()
     XCUIDevice.shared.press(.home)
     sleep(25)
     app.activate()
     sleep(2)
     foto("14-al-volver")
-    XCTAssert(ver("Pausa").exists, "Se quedó callada")
+    // En el reproductor grande el botón se llama «Pausar».
+    XCTAssert(ver("Pausar").exists, "Se quedó callada")
+    XCTAssertGreaterThan(reloj() - antes, 20, "No sonó mientras estaba escondida")
   }
 
   /// Buscar, y una de las que YouTube no les suelta a las máquinas de GitHub: en la foto tiene que salir el aviso de
@@ -125,6 +128,13 @@ final class TonadaPruebas: XCTestCase {
       sleep(4)
       foto("16-la-pausa-\(cuantos)")
     }
+  }
+
+  /// Por dónde va la que suena, en segundos: el primer «0:18» del reproductor grande; el otro es cuánto dura.
+  private func reloj() -> Int {
+    let va = app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", "[0-9]+:[0-9]{2}")).firstMatch.label
+    let partes = va.split(separator: ":").compactMap { Int($0) }
+    return partes.count == 2 ? partes[0] * 60 + partes[1] : -1
   }
 
   private func ver(_ texto: String) -> XCUIElement {

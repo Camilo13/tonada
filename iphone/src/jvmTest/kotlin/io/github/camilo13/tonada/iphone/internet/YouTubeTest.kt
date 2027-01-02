@@ -87,6 +87,57 @@ class YouTubeTest {
   }
 
   @Test
+  fun `la mezcla de una cancion`() = runTest {
+    val m = youtube.mezcla("O3sIuatzXC4")
+    assertEquals(8, m.size)
+    assertEquals(EnInternet("O3sIuatzXC4", "Son Tantas Noches", "Pacha", 230_000, m.first().imagen), m.first())
+    assertContains(m.first().imagen!!, "https://i.ytimg.com/")
+    assertEquals(listOf("Pacha", "Kjarkas Official", "Proyección Bolivia oficial"), m.map { it.artista }.distinct())
+    assertContains(internet.cuerpos.single(), "\"playlistId\":\"RDAMVMO3sIuatzXC4\"")
+  }
+
+  @Test
+  fun `artistas, con los que los oyen`() = runTest {
+    val a = youtube.artistas(" los kjarkas ")
+    assertEquals(listOf("Kjarkas", "Chila Jatun", "Savia Andina", "Los Kjarkas"), a.map { it.nombre })
+    // Unos traen los que oyeron este mes, y otros los suscriptores.
+    assertEquals(listOf<Long?>(3_440_000, 1_440_000, 52_600, 712_000), a.map { it.oyentes })
+    assertEquals("https://music.youtube.com/channel/UCYFv1lCvlHCziFULA_rsH1g", a.first().url)
+    assertNotNull(a.first().imagen)
+    assertContains(internet.cuerpos.single(), "\"query\":\"los kjarkas\"")
+  }
+
+  @Test
+  fun `albumes y listas de la gente, que se pueden abrir`() = runTest {
+    val albumes = youtube.albumes("los kjarkas")
+    assertEquals(listOf("Los Kjarkas", "Los Kjarkas", "Matamba"), albumes.map { it.de })
+    assertEquals("Lo Mejor de Los Kjarkas Vol. 3", albumes.first().nombre)
+    assertEquals("Por un Mundo Nuevo", youtube.listaCompartida(albumes.first().url).nombre)
+    assertEquals("Pacha", youtube.deLista(albumes.first().url).first().artista)
+    val deLaGente = youtube.listasDeLaGente("cumbia")
+    assertEquals("Salvador Hernández", deLaGente[1].de)
+    assertEquals("https://www.youtube.com/playlist?list=PLcaS978ni-AtNy0AdTXV2c2GgCC8GNc6S", deLaGente[1].url)
+    assertEquals(Motivo.NO_SE_PUEDE, assertFailsWith<NoSePudo> { youtube.deLista("https://ejemplo.com") }.motivo)
+  }
+
+  @Test
+  fun `si youtube cambia algo, lo dice`() = runTest {
+    for (leer in listOf(::leerArtistas, ::leerMezcla)) assertEquals(Motivo.CAMBIO, assertFailsWith<NoSePudo> { leer(Json.parseToJsonElement("{}")) }.motivo)
+    // Que no haya nada no es una falla.
+    val nada = Json.parseToJsonElement("""{"contents":{"tabbedSearchResultsRenderer":{"tabs":[{"tabRenderer":{"content":{"sectionListRenderer":{"contents":[{"itemSectionRenderer":{}}]}}}}]}}}""")
+    assertEquals(emptyList(), leerArtistas(nada))
+    assertEquals(emptyList(), leerListas(nada, deLaGente = true))
+  }
+
+  @Test
+  fun `cuantos oyentes`() {
+    assertEquals(950, cuantos("950 subscribers"))
+    assertEquals(3_440_000, cuantos("3.44m monthly audience"))
+    assertEquals(1_200, cuantos("1.2K subscribers"))
+    for (raro in listOf(null, "", "Artist", "muchos")) assertNull(cuantos(raro))
+  }
+
+  @Test
   fun `de un video, el audio original y normal`() = runTest {
     val v = youtube.video("073174eff5b")
     assertEquals(2_000, v.duracionMs)

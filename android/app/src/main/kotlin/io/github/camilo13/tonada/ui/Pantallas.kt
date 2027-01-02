@@ -68,6 +68,7 @@ import io.github.camilo13.tonada.datos.buscar
 import io.github.camilo13.tonada.datos.parecida
 import io.github.camilo13.tonada.inicio.GENEROS
 import io.github.camilo13.tonada.inicio.MOMENTOS
+import io.github.camilo13.tonada.inicio.Rincon
 import io.github.camilo13.tonada.inicio.Tuyas
 import io.github.camilo13.tonada.inicio.artistasTuyos
 import io.github.camilo13.tonada.inicio.puedeRenovarAMano
@@ -123,6 +124,8 @@ fun PantallaInicio(vista: Vista, sinRestriccion: Boolean, margen: PaddingValues)
   val paraSorprender = remember(tusArtistas, p) { tusArtistas + p?.parecidos.orEmpty().map { it.artista.nombre } }
   fun sorprender() =
     sorpresa.sorprender(paraSorprender, { canciones, origen -> sonar.sonar(conLasTuyas(canciones, vista.canciones), 0, origen) }) { acciones.decir(it, 5_000) }
+  fun abrir(r: Rincon) = nav.ir(Ruta.Rincon(r.nombre, r.consulta))
+  fun abrirArtista(nombre: String) = nav.ir(Ruta.ArtistaDeInternet(nombre))
   PullToRefreshBox(
     isRefreshing = renovando,
     onRefresh = {
@@ -151,7 +154,7 @@ fun PantallaInicio(vista: Vista, sinRestriccion: Boolean, margen: PaddingValues)
             "Aquí aparecen las canciones que ya tienes en el celular: las de WhatsApp, Bluetooth, Descargas o la tarjeta. Cuando llegue alguna, se verá sola.",
           )
         }
-        if (conInternet) explorar(sorpresa.estado, ::sorprender, emptyList()) { (GENEROS + MOMENTOS).map { it.nombre }.randomOrNull() }
+        if (conInternet) explorar(sorpresa.estado, ::sorprender, emptyList(), { (GENEROS + MOMENTOS).map { it.nombre }.randomOrNull() }, ::abrir, ::abrirArtista)
         return@LazyColumn
       }
       item(key = "accesos") { Accesos(vista) }
@@ -159,8 +162,9 @@ fun PantallaInicio(vista: Vista, sinRestriccion: Boolean, margen: PaddingValues)
       if (p != null) {
         paraTiArriba(
           p,
-          filasNoTienes,
-          todasNoTienes,
+          abrirMezcla = { nav.ir(Ruta.Mezcla(it.video)) },
+          filasNoTienes = filasNoTienes,
+          todas = todasNoTienes,
           verTodas = { todasNoTienes = true },
           suena = estado.idActual,
           fraccion = { bajada?.fraccion },
@@ -188,7 +192,7 @@ fun PantallaInicio(vista: Vista, sinRestriccion: Boolean, margen: PaddingValues)
           }
         }
       }
-      if (p != null) paraTiAbajo(p)
+      if (p != null) tePuedenGustar(p, ::abrirArtista) { nombre, imagen, m -> CaratulaDeArtista(nombre, imagen, m) }
       if (vista.recientes.size > 3) {
         item(key = "volver") {
           val pocas = vista.recientes.take(12)
@@ -199,7 +203,7 @@ fun PantallaInicio(vista: Vista, sinRestriccion: Boolean, margen: PaddingValues)
           }
         }
       }
-      if (conInternet) explorar(sorpresa.estado, ::sorprender, tusArtistas) { paraSorprender.randomOrNull() }
+      if (conInternet) explorar(sorpresa.estado, ::sorprender, tusArtistas, { paraSorprender.randomOrNull() }, ::abrir, ::abrirArtista)
       item(key = "pie") {
         Text(
           "${plural(vista.canciones.size, "canción", "canciones")} en el celular · ${formatoTamano(vista.tamanoTotal)}",

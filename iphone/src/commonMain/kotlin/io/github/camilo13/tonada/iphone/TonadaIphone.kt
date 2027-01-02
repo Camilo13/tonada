@@ -13,7 +13,12 @@ import io.github.camilo13.tonada.datos.BaseTonada
 import io.github.camilo13.tonada.datos.Biblioteca
 import io.github.camilo13.tonada.datos.Preferencias
 import io.github.camilo13.tonada.importar.Bajadas
+import io.github.camilo13.tonada.inicio.Explorar
+import io.github.camilo13.tonada.inicio.FuentesDeYouTube
 import io.github.camilo13.tonada.inicio.IdsEnLaBase
+import io.github.camilo13.tonada.inicio.InicioEnLinea
+import io.github.camilo13.tonada.inicio.RESPIRO_MS
+import io.github.camilo13.tonada.inicio.Recomendador
 import io.github.camilo13.tonada.iphone.audio.Etiquetas
 import io.github.camilo13.tonada.iphone.internet.EnEsteIphone
 import io.github.camilo13.tonada.iphone.internet.GuardarEnIphone
@@ -37,6 +42,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filterNotNull
@@ -78,6 +84,8 @@ class DeApple(
   val sonido: (Carpeta, OirEnLinea, (Aviso) -> Unit) -> Sonido,
   /** La versión de la app, para Ajustes. */
   val version: String = "",
+  /** Entre un pedido y otro al armar las mezclas. En las pruebas, nada. */
+  val respiroMs: Long = RESPIRO_MS,
   /** Que la persona elija audios en Archivos. */
   val elegirAudios: () -> Unit = {},
 )
@@ -109,8 +117,21 @@ class TonadaIphone(val apple: DeApple, private val alcance: CoroutineScope) {
   /** Lo que se lee de YouTube para oír o guardar: una vez por canción, mientras sirve, y sin pedir más seguidas de las que aguanta. */
   val lecturas = Lecturas(disco, lugares.deRepuesto / "lecturas", alPausar = { e -> alcance.launch { preferencias.guardarGuardia(e.comoTexto()) } }, leer = youtube::video)
 
+  /** El video de YouTube de tus canciones y de las de Spotify. */
+  private val idsDeYouTube = IdsEnLaBase(apple.base.enYouTube())
+
+  private fun enPausa() = lecturas.pausaHasta() != null
+
   /** Cada canción de Spotify en YouTube Music, buscada una vez y recordada. */
-  val spotifyEnYouTube = SpotifyEnYouTube({ youtube.buscar(it, TipoDeBusqueda.CANCIONES).canciones }, IdsEnLaBase(apple.base.enYouTube()), enPausa = { lecturas.pausaHasta() != null })
+  val spotifyEnYouTube = SpotifyEnYouTube({ youtube.buscar(it, TipoDeBusqueda.CANCIONES).canciones }, idsDeYouTube, enPausa = ::enPausa)
+
+  /** Las páginas de Explorar, guardadas un día en la memoria. */
+  val explorar = Explorar(youtube, youtube, enPausa = ::enPausa)
+
+  /** «Para ti» en el Inicio: lo de la última vez al abrir, y se renueva con Wi-Fi cada 12 horas. */
+  val inicioEnLinea by lazy {
+    InicioEnLinea(disco, lugares.deRepuesto / "inicio.json", Recomendador(FuentesDeYouTube(youtube, youtube), idsDeYouTube, respiro = { delay(apple.respiroMs) }), alcance, enPausa = ::enPausa)
+  }
 
   /** null mientras se leen. */
   val ajustesEnLinea = preferencias.ajustesEnLinea.stateIn(alcance, SharingStarted.Eagerly, null)

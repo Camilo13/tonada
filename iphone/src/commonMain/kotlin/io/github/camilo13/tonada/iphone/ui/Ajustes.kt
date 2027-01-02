@@ -71,12 +71,19 @@ fun PantallaAjustes(vista: Vista, apariencia: Apariencia, margen: PaddingValues)
           if (enLinea.conDatos) GASTO_EN_LINEA else "Apagado: escuchas en línea solo con Wi-Fi. Lo que ya tienes en el iPhone suena siempre.",
           arriba = 4.dp,
         ) { si -> alcance.launch { preferencias.ponerEnLineaConDatos(si) } }
+        Interruptor("Mezclas y Explorar en el Inicio", enLinea.inicio, if (enLinea.inicio) INICIO_PRENDIDO else INICIO_APAGADO, arriba = 12.dp) { si ->
+          alcance.launch { preferencias.ponerInicioConInternet(si) }
+        }
       }
     }
     item(key = "musica") { Seccion("Tu música") { TuMusica(vista, tonada.apple.elegirAudios) } }
     item(key = "acerca") { Seccion("Acerca de Tonada") { Acerca(tonada.apple.version) } }
   }
 }
+
+private const val INICIO_PRENDIDO =
+  "Con internet, el Inicio trae mezclas hechas con lo que más escuchas y Explorar. Para eso busca en YouTube Music, sin cuenta, el artista y el nombre de algunas de tus canciones; nada más sale del iPhone."
+private const val INICIO_APAGADO = "Apagado: el Inicio muestra solo lo de tu iPhone y no le pide nada a YouTube Music."
 
 @Composable
 private fun TuMusica(vista: Vista, elegirAudios: () -> Unit) {

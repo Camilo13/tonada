@@ -3,31 +3,33 @@ package io.github.camilo13.tonada.inicio
 import io.github.camilo13.tonada.datos.ARTISTA_DESCONOCIDO
 import io.github.camilo13.tonada.datos.Cancion
 import io.github.camilo13.tonada.datos.EnYouTube
+import io.github.camilo13.tonada.reglas.ahoraMs
 import io.github.camilo13.tonada.reglas.normalizar
 import io.github.camilo13.tonada.youtube.ArtistaEnInternet
-import io.github.camilo13.tonada.youtube.Buscador
+import io.github.camilo13.tonada.youtube.Busquedas
 import io.github.camilo13.tonada.youtube.Descubridor
 import io.github.camilo13.tonada.youtube.EnInternet
 import io.github.camilo13.tonada.youtube.Motivo
 import io.github.camilo13.tonada.youtube.NoSePudo
+import io.github.camilo13.tonada.youtube.TipoDeBusqueda
 import kotlinx.coroutines.delay
 
-/** De dónde saca el Inicio lo de internet (en la app, YouTube Music; en las pruebas, de mentiras). Bloquean. */
+/** De dónde saca el Inicio lo de internet (en la app, YouTube Music; en las pruebas, de mentiras). Lanzan NoSePudo. */
 interface Fuentes {
-  fun canciones(texto: String): List<EnInternet>
+  suspend fun canciones(texto: String): List<EnInternet>
 
-  fun mezcla(video: String): List<EnInternet>
+  suspend fun mezcla(video: String): List<EnInternet>
 
-  fun artistas(texto: String): List<ArtistaEnInternet>
+  suspend fun artistas(texto: String): List<ArtistaEnInternet>
 }
 
 /** Las de verdad: YouTube Music por el buscador de siempre (que guarda las búsquedas un rato) y [Descubridor]. */
-class FuentesDeYouTube(private val buscador: Buscador, private val descubrir: Descubridor) : Fuentes {
-  override fun canciones(texto: String) = buscador.buscar(texto).canciones
+class FuentesDeYouTube(private val buscador: Busquedas, private val descubrir: Descubridor) : Fuentes {
+  override suspend fun canciones(texto: String) = buscador.buscar(texto, TipoDeBusqueda.CANCIONES).canciones
 
-  override fun mezcla(video: String) = descubrir.mezcla(video)
+  override suspend fun mezcla(video: String) = descubrir.mezcla(video)
 
-  override fun artistas(texto: String) = descubrir.artistas(texto)
+  override suspend fun artistas(texto: String) = descubrir.artistas(texto)
 }
 
 /** Lo tuyo de donde sale «Para ti». [canciones] van con las recién llegadas primero. */
@@ -42,7 +44,7 @@ data class Tuyas(val canciones: List<Cancion>, val masEscuchadas: List<Cancion>,
 class Recomendador(
   private val fuentes: Fuentes,
   private val ids: IdsDeYouTube,
-  private val reloj: () -> Long = System::currentTimeMillis,
+  private val reloj: () -> Long = ::ahoraMs,
   private val respiro: suspend () -> Unit = { delay(RESPIRO_MS) },
 ) {
   private var pedidos = 0
@@ -80,7 +82,7 @@ class Recomendador(
   }
 
   /** Un pedido, con su respiro antes. Si YouTube cambió algo o no trajo nada, null y se sigue. */
-  private suspend fun <T> pedir(hacer: () -> T): T? {
+  private suspend fun <T> pedir(hacer: suspend () -> T): T? {
     if (pedidos++ > 0) respiro()
     return try {
       hacer()
