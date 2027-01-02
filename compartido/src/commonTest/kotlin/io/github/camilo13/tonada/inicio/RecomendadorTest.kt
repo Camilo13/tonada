@@ -69,7 +69,7 @@ class RecomendadorTest {
   }
 
   @Test
-  fun `arma mezclas, lo que no tienes, parecidos y lo que te falta`() = runBlocking {
+  fun `arma mezclas lo que no tienes parecidos y lo que te falta`() = runBlocking {
     val fuentes = Falsas()
     val tabla = Tabla()
     var respiros = 0
@@ -115,7 +115,7 @@ class RecomendadorTest {
   }
 
   @Test
-  fun `tus artistas primero los que mas escuchas, sin los desconocidos`() {
+  fun `tus artistas primero los que mas escuchas sin los desconocidos`() {
     val t =
       Tuyas(
         canciones = listOf(cancion("a", "x", "Rossy War"), cancion("b", "y", "Rossy War"), cancion("c", "z", "<unknown>"), cancion("d", "w", "Diomedes Díaz", veces = 2)),

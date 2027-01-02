@@ -17,7 +17,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.runTest
 
 class ExplorarTest {
   private val pedidos = mutableListOf<String>()
@@ -69,7 +68,7 @@ class ExplorarTest {
   }
 
   @Test
-  fun `volver a una pagina no la pide otra vez, hasta el otro dia`() = runBlocking {
+  fun `volver a una pagina no la pide otra vez hasta el otro dia`() = runBlocking {
     val cumbia = GENEROS.first()
     val p = e.rincon(cumbia)
     assertEquals(listOf("Alzate", "Yeison Jiménez"), p.artistas)
@@ -95,7 +94,7 @@ class ExplorarTest {
   }
 
   @Test
-  fun `de un artista, sus albumes y los parecidos`() = runBlocking {
+  fun `de un artista sus albumes y los parecidos`() = runBlocking {
     val p = e.artista("alzate")
     assertEquals("Alzate", p.artista?.nombre)
     assertEquals(listOf("De Alzate", "De null"), p.albumes.map { it.nombre })
@@ -104,7 +103,7 @@ class ExplorarTest {
   }
 
   @Test
-  fun `si la mezcla no se puede traer, suenan las canciones al azar`() = runBlocking {
+  fun `si la mezcla no se puede traer suenan las canciones al azar`() = runBlocking {
     val canciones = listOf(una("a", "A"), una("b", "B"))
     falla = Motivo.SIN_INTERNET
     assertEquals(canciones.toSet(), e.mezclaAlAzar(canciones).toSet())
@@ -115,7 +114,7 @@ class ExplorarTest {
   private fun una(id: String, artista: String) = EnInternet(id, "Tema $id", artista, 200_000, null)
 
   @Test
-  fun `si YouTube contesta sin la mezcla, se pide otra vez y ya`() = runTest {
+  fun `si YouTube contesta sin la mezcla se pide otra vez y ya`() = runBlocking {
     falla = Motivo.NO_SE_PUEDE
     assertEquals(Motivo.NO_SE_PUEDE, assertFailsWith<NoSePudo> { descubrir.mezclaDe("x") }.motivo)
     assertEquals(listOf("mezcla:x", "mezcla:x"), pedidos)
