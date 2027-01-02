@@ -64,7 +64,7 @@ class ParaTiTest {
   }
 
   @Test
-  fun `no tienes quita las tuyas, no repite y toma de cada mezcla por turno`() {
+  fun `no tienes quita las tuyas no repite y toma de cada mezcla por turno`() {
     val tuyas = listOf(cancion("1", "Celos", "Los Fantasmas del Caribe", 229_000))
     val a = listOf(yt("a1", "Celos", "Los Fantasmas del Caribe", 229_000), yt("a2", "Ay Amor", "Los Melódicos"), yt("a3", "Separados", "Los Hijos"))
     val b = listOf(yt("b1", "Dos Amores", "Jhonny Rivera"), yt("a2", "Ay Amor", "Los Melódicos"), yt("b3", "Soy Soltero", "Jhonny Rivera"))
