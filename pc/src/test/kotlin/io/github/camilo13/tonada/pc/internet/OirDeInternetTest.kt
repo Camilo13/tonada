@@ -78,14 +78,16 @@ class OirDeInternetTest {
 
   @Test
   fun `se puede adelantar y suena desde ahi`() {
-    val salida = ParlantesDeMentira(msPorPedazo = 5)
+    val salida = ParlantesDeMentira(msPorPedazo = 20)
     val t = abrir(InternetDeMentira(deRecurso("tono-fragmentos.m4a"), opus = false), salida)
     t.reproductor.tocarDeInternet(listOf(ParaSonar(una('a'))), 0)
     esperar("empezar") { t.reproductor.posicionMs > 50 }
     t.reproductor.irA(1_500)
     esperar("adelantar") { t.reproductor.posicionMs >= 1_500 }
     esperar("terminar") { !t.reproductor.estado.value.sonando }
-    assertTrue(salida.bytes / BYTES_POR_MS < 1_600, "Sonaron ${salida.bytes / BYTES_POR_MS} ms")
+    // Son 33 tramas de 64 ms: 2112 ms, y desde 1500 quedan 612. Lo de antes depende de qué tan rápida sea la máquina.
+    val sonaron = salida.bytesDesdeElSalto / BYTES_POR_MS
+    assertTrue(sonaron in 590..630, "Sonaron $sonaron ms")
   }
 
   @Test

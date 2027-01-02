@@ -84,14 +84,14 @@ final class TonadaPruebas: XCTestCase {
     foto("10-buscar")
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.16)).tap()
     sleep(2)
-    // Una que se pueda ver en el país de los Mac de GitHub: las de Los Kjarkas no.
-    app.typeText("rick astley never gonna\n")
-    XCTAssert(ver("Videos y mixes").waitForExistence(timeout: 20), "No buscó")
-    XCTAssert(ver("Never Gonna Give You Up").waitForExistence(timeout: 20), "No la encontró")
-    sleep(4)
-    foto("11-en-internet")
-    ver("Never Gonna Give You Up").tap()
-    sleep(15)
+    // Con un enlace: es de los pocos videos que YouTube les suelta a las máquinas de GitHub.
+    app.typeText("https://youtu.be/dQw4w9WgXcQ\n")
+    XCTAssert(ver("Escuchar").waitForExistence(timeout: 20), "No entendió el enlace")
+    sleep(2)
+    foto("11-un-enlace")
+    ver("Escuchar").tap()
+    // El botón dice «Pausa» desde que se toca; si no pudo sonar, a los 20 segundos ya volvió a «Reproducir».
+    sleep(20)
     foto("12-suena-de-internet")
     XCTAssert(ver("Pausa").exists, "No suena")
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.835)).tap()
@@ -105,6 +105,26 @@ final class TonadaPruebas: XCTestCase {
     sleep(2)
     foto("14-al-volver")
     XCTAssert(ver("Pausa").exists, "Se quedó callada")
+  }
+
+  /// Buscar, y una de las que YouTube no les suelta a las máquinas de GitHub: en la foto tiene que salir el aviso de
+  /// la pausa, sin saltar a la siguiente. No se exige, porque depende de YouTube.
+  func testSiYouTubePideComprobar() throws {
+    try XCTSkipUnless(ProcessInfo.processInfo.environment["TONADA_EN_VIVO"] == "1")
+    XCTAssert(ver("Buscar").waitForExistence(timeout: 60))
+    ver("Buscar").tap()
+    sleep(2)
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.16)).tap()
+    sleep(2)
+    app.typeText("los kjarkas llorando se fue\n")
+    XCTAssert(ver("Videos y mixes").waitForExistence(timeout: 20), "No buscó")
+    sleep(4)
+    foto("15-en-internet")
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.505)).tap()
+    for cuantos in 1...3 {
+      sleep(4)
+      foto("16-la-pausa-\(cuantos)")
+    }
   }
 
   private func ver(_ texto: String) -> XCUIElement {
