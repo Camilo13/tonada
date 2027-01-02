@@ -21,6 +21,7 @@ import io.github.camilo13.tonada.pc.audio.leerEtiquetas
 import io.github.camilo13.tonada.reproductor.Aviso
 import io.github.camilo13.tonada.reproductor.Sonido
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.io.path.createTempDirectory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +39,7 @@ import okio.Path.Companion.toPath
 /** Un sonido que no suena: cuenta lo que le piden. */
 class SonidoDeMentira(private val avisar: (Aviso) -> Unit) : Sonido {
   private var numero = 0
-  val abiertas = mutableListOf<String>()
+  val abiertas = CopyOnWriteArrayList<String>()
   var sonando = false
     private set
 
@@ -53,7 +54,7 @@ class SonidoDeMentira(private val avisar: (Aviso) -> Unit) : Sonido {
     return ++numero
   }
 
-  val preparadas = mutableListOf<String>()
+  val preparadas = CopyOnWriteArrayList<String>()
 
   override fun abrirDeInternet(video: String, desdeMs: Long): Int {
     abiertas += video

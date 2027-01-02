@@ -52,10 +52,10 @@ abstract class ConFotos {
   /** Todo en un solo hilo, como en la ventana de verdad: Compose no se puede tocar desde varios. */
   protected fun dibujar(ancho: Int, alto: Int, contenido: @Composable () -> Unit, usar: suspend (ImageComposeScene) -> Unit) = runBlocking {
     val escena = ImageComposeScene(ancho, alto, Density(1f), checkNotNull(coroutineContext[ContinuationInterceptor]), contenido)
-    try {
-      usar(escena)
-    } finally {
-      escena.close()
-    }
+    val dibujada = runCatching { usar(escena) }
+    // Si algo ya falló, cerrar suele fallar también: que no tape lo primero.
+    val alCerrar = runCatching { escena.close() }
+    dibujada.onFailure { e -> alCerrar.exceptionOrNull()?.let(e::addSuppressed) }.getOrThrow()
+    alCerrar.getOrThrow()
   }
 }

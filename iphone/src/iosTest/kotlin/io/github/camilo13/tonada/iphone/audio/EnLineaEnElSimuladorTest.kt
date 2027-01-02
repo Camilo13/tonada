@@ -166,14 +166,15 @@ class EnLineaEnElSimuladorTest {
         encontrada = p.canciones.first().id
         "${p.canciones.size} canciones, la primera «${p.canciones.first().titulo}»"
       }
-      for (id in listOfNotNull(encontrada, "dQw4w9WgXcQ")) {
+      // A las máquinas de GitHub YouTube les suelta la primera; con casi todas las demás pide comprobar que no son
+      // un robot, y ahí empieza la pausa: va de última.
+      for (id in listOfNotNull("dQw4w9WgXcQ", encontrada)) {
         var seLeyo = false
         contar("leer $id") {
           val v = runBlocking(Dispatchers.Default) { lecturas.video(id, Prioridad.ESCUCHAR) }
           seLeyo = true
           "${v.duracionMs} ms, ${v.audio.kbps} kbps"
         }
-        // A un Mac de GitHub YouTube a veces le pide comprobar que no es un robot.
         if (!seLeyo) continue
         contar("oír $id") {
           avisos.clear()

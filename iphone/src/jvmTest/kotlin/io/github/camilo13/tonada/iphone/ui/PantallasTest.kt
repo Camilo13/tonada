@@ -63,12 +63,14 @@ class PantallasTest {
           alEmpezar()
         }
       }
-    try {
+    val dibujada = runCatching {
       escena.pasar()
       escena.usar(acciones)
-    } finally {
-      escena.close()
     }
+    // Si algo ya falló, cerrar suele fallar también: que no tape lo primero.
+    val alCerrar = runCatching { escena.close() }
+    dibujada.onFailure { e -> alCerrar.exceptionOrNull()?.let(e::addSuppressed) }.getOrThrow()
+    alCerrar.getOrThrow()
   }
 
   private var reloj = 0L

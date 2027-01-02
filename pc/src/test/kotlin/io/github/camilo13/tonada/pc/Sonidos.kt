@@ -23,8 +23,15 @@ class ParlantesDeMentira(private val msPorPedazo: Long = 0) : Salida {
   val pedazos = CopyOnWriteArrayList<ByteArray>()
   @Volatile var sonando = false
 
+  /** Cuántos pedazos habían sonado cada vez que se botó lo pendiente: al adelantar, al cambiar de canción y al terminar. */
+  private val cortes = CopyOnWriteArrayList<Int>()
+
   val bytes: Int
     get() = pedazos.sumOf { it.size }
+
+  /** Lo que ha sonado desde la primera vez que se adelantó. */
+  val bytesDesdeElSalto: Int
+    get() = pedazos.drop(cortes.first()).sumOf { it.size }
 
   override fun escribir(sonido: ByteArray) {
     if (msPorPedazo > 0) Thread.sleep(msPorPedazo)
@@ -39,7 +46,9 @@ class ParlantesDeMentira(private val msPorPedazo: Long = 0) : Salida {
     sonando = true
   }
 
-  override fun vaciar() = Unit
+  override fun vaciar() {
+    cortes += pedazos.size
+  }
 
   override fun terminar() = Unit
 
